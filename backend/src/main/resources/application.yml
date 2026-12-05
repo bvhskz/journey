@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: journey-backend
+  profiles:
+    default: local
+  mvc:
+    problemdetails:
+      enabled: false
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  error:
+    include-message: never
+    include-stacktrace: never
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    url: /openapi.yaml
+
+app:
+  version: 0.1.0
+  invite-code: ${INVITE_CODE:}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+
+logging:
+  pattern:
+    level: "%5p [traceId:%X{traceId:-}]"
