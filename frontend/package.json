@@ -1,0 +1,26 @@
+{
+  "name": "journey-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@12.4.1",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "gen:types": "openapi-typescript ../docs/openapi.yaml -o src/api/types.gen.ts"
+  },
+  "dependencies": {
+    "vue": "^3.5.47"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.1",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.1",
+    "vue-tsc": "^3.4.0"
+  }
+}

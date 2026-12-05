@@ -1,0 +1,594 @@
+openapi: 3.0.3
+info:
+  title: 智能行程助手 API
+  version: 1.0.0
+  description: |
+    智能行程助手后端接口契约 v1（阶段一冻结，2026-12）。
+
+    统一响应：`{status, message, success, data, traceId}`。成功时 `status=0`、`message=""`；
+    失败时 `status` 为错误码、`data=null`。`traceId` 同时通过 `X-Trace-Id` 响应头返回。
+
+    本版只冻结：`POST /api/trips`、`GET /api/trips/{id}`、`GET /api/health` 与统一错误响应。
+    其余接口（generate/validate/repair/report 等）在后续阶段追加，前端与后端不得按聊天内容私改契约。
+    写接口（POST/PUT/PATCH/DELETE）必须携带 `X-Invite-Code`；阶段一骨架未配置邀请码时默认放行，
+    M10 接入后强制校验。
+servers:
+  - url: http://localhost:8080
+    description: 本地开发
+tags:
+  - name: Health
+    description: 健康检查
+  - name: Trips
+    description: 行程创建与查询
+
+paths:
+  /api/health:
+    get:
+      tags: [Health]
+      summary: 健康检查
+      operationId: getHealth
+      responses:
+        '200':
+          description: 服务正常
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '503':
+          description: 依赖不可用（数据库、配置未加载）
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/trips:
+    post:
+      tags: [Trips]
+      summary: 创建行程
+      description: |
+        创建行程并生成初始 trip_day 记录，返回 201 与 TripDto，状态为 DRAFT。
+        业务约束：单城市；天数 1–7；开始日期不早于今天且不超过 +90 天；预算 0–5000 且 budgetMin ≤ budgetMax。
+      operationId: createTrip
+      parameters:
+        - $ref: '#/components/parameters/InviteCode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripCreateReq'
+            example:
+              destinationCity: 广州
+              startDate: '2026-12-12'
+              days: 2
+              pace: STANDARD
+              budgetMin: 100
+              budgetMax: 300
+              tags: [博物馆, 历史街区]
+              origin:
+                name: 广州南站
+              transportMode: TRANSIT
+      responses:
+        '201':
+          description: 创建成功
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/trips/{id}:
+    get:
+      tags: [Trips]
+      summary: 获取行程详情
+      description: 返回行程及其 dayPlans/items 投影。items 投影可通过 includeItems=false 关闭。
+      operationId: getTrip
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 行程 ID
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: includeItems
+          in: query
+          required: false
+          description: 是否返回每天的项目列表，默认 true
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: 查询成功
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+components:
+  parameters:
+    InviteCode:
+      name: X-Invite-Code
+      in: header
+      required: true
+      description: 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。
+      schema:
+        type: string
+
+  headers:
+    XTraceId:
+      description: 请求追踪标识，与响应体中的 traceId 一致
+      schema:
+        type: string
+
+  responses:
+    BadRequest:
+      description: 请求参数缺失或格式错误（40001）
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: 未携带邀请码或会话失效（40101）
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: 邀请码错误或无权限（40301）
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: 行程、报告或任务不存在（40401）
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unprocessable:
+      description: 行程内容不满足业务约束（42201）
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: 服务内部错误（50001）
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    ErrorCode:
+      type: integer
+      description: 业务错误码；成功为 0
+      enum: [40001, 40101, 40301, 40401, 40901, 42201, 42901, 50001, 50201, 50301]
+
+    Pace:
+      type: string
+      description: 行程节奏；轻松 7h / 标准 9h / 紧凑 11h
+      enum: [EASY, STANDARD, COMPACT]
+
+    TransportMode:
+      type: string
+      description: 交通方式，默认 TRANSIT
+      enum: [WALKING, DRIVING, TRANSIT]
+      default: TRANSIT
+
+    TripStatus:
+      type: string
+      description: 行程状态
+      enum: [DRAFT, READY, VALIDATED]
+
+    Environment:
+      type: string
+      description: 项目环境
+      enum: [INDOOR, OUTDOOR, UNKNOWN]
+
+    Origin:
+      type: object
+      description: 出发地；可只给出名称，坐标缺失时相关通勤规则记 unknown
+      required: [name]
+      properties:
+        name:
+          type: string
+          maxLength: 128
+          example: 广州南站
+        lng:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        lat:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+
+    OpenPeriodSnapshot:
+      type: object
+      description: 开放时段快照
+      properties:
+        openTime:
+          type: string
+          example: '09:00'
+        closeTime:
+          type: string
+          example: '17:00'
+        lastEntryTime:
+          type: string
+          nullable: true
+          example: '16:00'
+        closed:
+          type: boolean
+        source:
+          type: string
+          example: MANUAL
+        knowledgeUpdatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    TripCreateReq:
+      type: object
+      required: [destinationCity, startDate, days, pace, budgetMin, budgetMax]
+      properties:
+        destinationCity:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: 目的地城市；MVP 仅支持单城市
+          example: 广州
+        startDate:
+          type: string
+          format: date
+          description: 开始日期；不早于今天，不超过 +90 天
+          example: '2026-12-12'
+        days:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: 行程天数
+          example: 2
+        pace:
+          $ref: '#/components/schemas/Pace'
+        budgetMin:
+          type: integer
+          minimum: 0
+          maximum: 5000
+          description: 人均每日预算下限（元）
+          example: 100
+        budgetMax:
+          type: integer
+          minimum: 0
+          maximum: 5000
+          description: 人均每日预算上限（元），须不小于 budgetMin
+          example: 300
+        tags:
+          type: array
+          maxItems: 5
+          description: 偏好标签，最多 5 个
+          items:
+            type: string
+            maxLength: 32
+          example: [博物馆, 历史街区]
+        origin:
+          description: 出发地，可空；缺失时 R2.4 记 unknown（MISSING_ORIGIN）
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Origin'
+        transportMode:
+          description: 交通方式，默认 TRANSIT
+          allOf:
+            - $ref: '#/components/schemas/TransportMode'
+
+    TripDto:
+      type: object
+      required:
+        - id
+        - destinationCity
+        - startDate
+        - days
+        - pace
+        - budgetMin
+        - budgetMax
+        - tags
+        - transportMode
+        - status
+        - createdAt
+        - dayPlans
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        destinationCity:
+          type: string
+          example: 广州
+        startDate:
+          type: string
+          format: date
+          example: '2026-12-12'
+        days:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: 行程总天数
+          example: 2
+        pace:
+          $ref: '#/components/schemas/Pace'
+        budgetMin:
+          type: integer
+          example: 100
+        budgetMax:
+          type: integer
+          example: 300
+        tags:
+          type: array
+          items:
+            type: string
+          example: [博物馆, 历史街区]
+        origin:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Origin'
+        transportMode:
+          $ref: '#/components/schemas/TransportMode'
+        status:
+          $ref: '#/components/schemas/TripStatus'
+        createdAt:
+          type: string
+          format: date-time
+          example: '2026-12-05T20:00:00+08:00'
+        dayPlans:
+          type: array
+          description: 按天投影；每天含项目列表
+          items:
+            $ref: '#/components/schemas/TripDayDto'
+
+    TripDayDto:
+      type: object
+      required: [id, date, dayStartTime, orderNo, items]
+      properties:
+        id:
+          type: integer
+          format: int64
+        date:
+          type: string
+          format: date
+        dayStartTime:
+          type: string
+          description: 当天开始时刻 HH:mm 或 HH:mm:ss
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$'
+          example: '09:00:00'
+        orderNo:
+          type: integer
+          minimum: 1
+          description: 天序号，从 1 开始
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TripItemDto'
+
+    TripItemDto:
+      type: object
+      required: [id, orderNo, poiName, durationMin, bufferMin, fixedBooking, mustVisit]
+      properties:
+        id:
+          type: integer
+          format: int64
+        orderNo:
+          type: integer
+          minimum: 1
+          description: 当天序号，从 1 开始
+        amapPoiId:
+          type: string
+          nullable: true
+        poiName:
+          type: string
+          example: 陈家祠
+        lng:
+          type: number
+          format: double
+          nullable: true
+        lat:
+          type: number
+          format: double
+          nullable: true
+        categoryRuleId:
+          type: integer
+          format: int64
+          nullable: true
+        durationMin:
+          type: integer
+          description: 游览时长（分钟）
+          example: 90
+        durationSource:
+          type: string
+          description: 时长来源，如 poi_category_rule@v1 / fallback_rule
+          example: poi_category_rule@v1
+        environment:
+          $ref: '#/components/schemas/Environment'
+        requestedStartTime:
+          type: string
+          nullable: true
+          description: 用户请求开始时刻
+          example: '10:00'
+        earliestStartTime:
+          type: string
+          nullable: true
+          description: 调度最早可开始时刻
+        computedStartTime:
+          type: string
+          nullable: true
+          description: 调度计算开始时刻
+        computedEndTime:
+          type: string
+          nullable: true
+          description: 调度计算结束时刻
+        commuteMin:
+          type: integer
+          nullable: true
+          description: 实际通勤时长（分钟）
+        bufferMin:
+          type: integer
+          default: 10
+          description: 项目间缓冲（分钟）
+        declaredCommuteMin:
+          type: integer
+          nullable: true
+          description: 用户声明的通勤时长（分钟）
+        transportMode:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/TransportMode'
+        openPeriodSnapshot:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/OpenPeriodSnapshot'
+        poiSource:
+          type: string
+          nullable: true
+          description: POI 数据来源
+        poiFetchedAt:
+          type: string
+          format: date-time
+          nullable: true
+        fixedBooking:
+          type: boolean
+          description: 固定预约项，不可移动或删除
+        mustVisit:
+          type: boolean
+          description: 必去项，修正时不可删除
+        rulesetVersion:
+          type: string
+          example: 1.0.0
+
+    HealthData:
+      type: object
+      required: [status, version, timestamp, components]
+      properties:
+        status:
+          type: string
+          example: UP
+        version:
+          type: string
+          example: 0.1.0
+        timestamp:
+          type: string
+          format: date-time
+        components:
+          type: object
+          description: 各依赖组件状态；阶段一仅含 app，后续补 db/cache/external
+          additionalProperties:
+            type: string
+          example:
+            app: UP
+
+    HealthResponse:
+      type: object
+      required: [status, message, success, data, traceId]
+      properties:
+        status:
+          type: integer
+          enum: [0]
+          example: 0
+        message:
+          type: string
+          enum: ['']
+          example: ''
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/HealthData'
+        traceId:
+          type: string
+          example: 6f1c2a9d4b7e4c1f8a3d5e7b9c0f2a4d
+
+    TripResponse:
+      type: object
+      required: [status, message, success, data, traceId]
+      properties:
+        status:
+          type: integer
+          enum: [0]
+          example: 0
+        message:
+          type: string
+          enum: ['']
+          example: ''
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/TripDto'
+        traceId:
+          type: string
+
+    ErrorResponse:
+      type: object
+      required: [status, message, success, data, traceId]
+      properties:
+        status:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          type: string
+          description: 可读错误消息，不含密钥与堆栈
+        success:
+          type: boolean
+          enum: [false]
+          example: false
+        data:
+          nullable: true
+          description: 失败时固定为 null
+          example: null
+        traceId:
+          type: string
+          description: 请求追踪标识
