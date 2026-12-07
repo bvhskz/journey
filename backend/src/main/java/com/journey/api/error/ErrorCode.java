@@ -10,7 +10,7 @@ public enum ErrorCode {
     FORBIDDEN(40301, HttpStatus.FORBIDDEN, "邀请码错误或无权限"),
     NOT_FOUND(40401, HttpStatus.NOT_FOUND, "行程、报告或任务不存在"),
     CONFLICT(40901, HttpStatus.CONFLICT, "任务重复提交或状态冲突"),
-    UNPROCESSABLE(42201, HttpStatus.UNPROCESSABLE_ENTITY, "行程内容不满足业务约束"),
+    UNPROCESSABLE(42201, HttpStatus.UNPROCESSABLE_CONTENT, "行程内容不满足业务约束"),
     TOO_MANY_REQUESTS(42901, HttpStatus.TOO_MANY_REQUESTS, "触发限流"),
     INTERNAL_ERROR(50001, HttpStatus.INTERNAL_SERVER_ERROR, "服务内部错误"),
     BAD_GATEWAY(50201, HttpStatus.BAD_GATEWAY, "外部接口返回异常"),
