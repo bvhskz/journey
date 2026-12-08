@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useRoute, useRouter } from 'vue-router'
+import {computed} from "vue"
 
 const route = useRoute()
 const router = useRouter()
@@ -12,9 +13,12 @@ const steps = [
   { title: '评分与修正', path: '/workspace/step5' },
 ]
 
-// 根据当前路由算 active step 号
-const activeStep = steps.findIndex(s => route.path === s.path)
-const currentStep = activeStep === -1 ? 0 : activeStep
+// 当前步骤号，跟随路由变化
+const currentStep=computed(()=>{
+  const i=steps.findIndex(s=>route.path ==s.path)
+  return i == -1?0:i
+})
+
 
 function goto(index: number) {
   router.push(steps[index].path)

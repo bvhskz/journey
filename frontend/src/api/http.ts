@@ -26,6 +26,13 @@ export function isBizError(e: unknown): e is BizError {
     return e instanceof BizError
 }
 
+// 错误提示统一带 traceId
+function toast(msg: string, traceId?: string) {
+    ElMessage.error(traceId ? `${msg}（traceId: ${traceId}）` : msg)
+}
+
+const TIMEOUT_MS = 15000
+
 export async function request<T>(
     url: string,
     init: RequestInit = {}
@@ -35,17 +42,24 @@ export async function request<T>(
         ...(init.headers as Record<string, string> | undefined),
     }
 
-    const inviteCode = import.meta.env.VITE_INVITE_CODE as string | undefined
-    if (inviteCode) headers['X-Invite-Code'] = inviteCode
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
 
     let res: Response
     try {
-        res = await fetch(url, { ...init, headers })
+        res = await fetch(url, { ...init, headers, signal: controller.signal })
     } catch (e) {
+        if ((e as Error).name === 'AbortError') {
+            const msg = `请求超时（${TIMEOUT_MS / 1000}s），请检查后端状态`
+            toast(msg)
+            throw new BizError('TIMEOUT', msg)
+        }
         const msg = '网络异常，请检查后端是否启动'
-        ElMessage.error(msg)
+        toast(msg)
         console.error('[API] 网络错误:', e)
         throw new BizError('NETWORK_ERROR', msg)
+    } finally {
+        clearTimeout(timer)
     }
 
     const responseTraceId = res.headers.get('X-Trace-Id') || ''
@@ -59,7 +73,7 @@ export async function request<T>(
                 msg = (body as { message: string }).message
             }
         } catch { /* ignore */ }
-        ElMessage.error(msg)
+        toast(msg, responseTraceId)
         console.error(`[API] HTTP ${res.status} traceId=${responseTraceId}`)
         throw new BizError(`HTTP_${res.status}`, msg, responseTraceId, body)
     }
@@ -69,7 +83,7 @@ export async function request<T>(
         body = await res.json()
     } catch (e) {
         const msg = '响应解析失败'
-        ElMessage.error(msg)
+        toast(msg, responseTraceId)
         throw new BizError('PARSE_ERROR', msg, responseTraceId)
     }
 
@@ -77,12 +91,9 @@ export async function request<T>(
         return body.data
     }
 
-    ElMessage.error(body.message || '请求失败')
-    console.error(`[API] traceId=${body.traceId || responseTraceId}`, body)
-    throw new BizError(
-        `BIZ_${body.status}`,
-        body.message || '请求失败',
-        body.traceId || responseTraceId,
-        body.data
-    )
+    const bizMsg = body.message || '请求失败'
+    const bizTraceId = body.traceId || responseTraceId
+    toast(bizMsg, bizTraceId)
+    console.error(`[API] traceId=${bizTraceId}`, body)
+    throw new BizError(`BIZ_${body.status}`, bizMsg, bizTraceId, body.data)
 }

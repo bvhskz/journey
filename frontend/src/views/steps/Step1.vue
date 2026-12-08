@@ -15,7 +15,6 @@ const formRef = ref<FormInstance>()
 const submitting = ref(false)
 const currentTrip = ref<TripDto | null>(null)
 
-// pace 的字面量联合类型："EASY" | "STANDARD" | "COMPACT"
 const paceLabels: Record<Pace, string> = {
   EASY: '轻松（7h）',
   STANDARD: '标准（9h）',
@@ -30,24 +29,21 @@ const transportLabels: Record<TransportMode, string> = {
 }
 const transportOptions: TransportMode[] = ['TRANSIT', 'DRIVING', 'WALKING']
 
-// 表单数据 — pace / transportMode 直接用字面量类型
 const form = reactive({
   destinationCity: '广州',
   startDate: '',
   days: 2 as number,
-  pace: 'STANDARD' as Pace,         // 关键：as Pace 让它是字面量不是 string
+  pace: 'STANDARD' as Pace,
   budgetMin: 100,
   budgetMax: 300,
   origin: '',
-  transportMode: 'TRANSIT' as TransportMode,  // 关键：as TransportMode
+  transportMode: 'TRANSIT' as TransportMode,
   tags: [] as string[],
   extraPref: '',
 })
 
-// 可选标签
 const presetTags = ['历史街区', '博物馆', '亲子', '自然风光', '美食']
 
-// 今天格式化
 function formatDate(d: Date) {
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')
@@ -55,11 +51,19 @@ function formatDate(d: Date) {
   return `${y}-${m}-${day}`
 }
 
+// 可选日期：今天 ~ +90 天
+function disabledDate(d: Date) {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const max = new Date(today)
+  max.setDate(max.getDate() + 90)
+  return d < today || d > max
+}
+
 onMounted(() => {
   form.startDate = formatDate(new Date())
 })
 
-// 表单校验
 const rules: FormRules = {
   destinationCity: [
     { required: true, message: '请填写目的地城市', trigger: 'blur' },
@@ -67,6 +71,8 @@ const rules: FormRules = {
   ],
   startDate: [{ required: true, message: '请选择开始日期', trigger: 'change' }],
   days: [{ required: true, type: 'number', min: 1, max: 7, trigger: 'change' }],
+  budgetMin: [{ required: true, type: 'number', message: '请填写预算下限', trigger: 'change' }],
+  budgetMax: [{ required: true, type: 'number', message: '请填写预算上限', trigger: 'change' }],
 }
 
 function validateBudget() {
@@ -78,11 +84,17 @@ function validateBudget() {
 }
 
 async function onSubmit() {
-  if (!validateBudget()) return
-  await formRef.value?.validate(() => {})
+  if (!formRef.value) return
 
-  if (form.tags.length > 5) {
-    ElMessage.warning('最多 5 个偏好标签')
+  // 表单校验失败时阻断提交
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+
+  if (!validateBudget()) return
+
+  const tooLong = form.tags.find(t => t.length > 32)
+  if (tooLong) {
+    ElMessage.warning('单个标签不超过 32 字')
     return
   }
 
@@ -111,8 +123,12 @@ async function onSubmit() {
 
 async function refreshCurrent() {
   if (!currentTrip.value) return
-  const trip = await getTrip(currentTrip.value.id)
-  currentTrip.value = trip
+  const id = currentTrip.value.id
+  try {
+    currentTrip.value = await getTrip(id)
+  } catch {
+    // http.ts 已经 toast 了
+  }
 }
 
 function nextStep() {
@@ -170,7 +186,7 @@ function nextStep() {
           <el-date-picker
               v-model="form.startDate"
               type="date"
-              :disabled-date="(d: Date) => d < new Date(new Date().setHours(0,0,0,0))"
+              :disabled-date="disabledDate"
               format="YYYY-MM-DD"
               value-format="YYYY-MM-DD"
               placeholder="选择日期"
@@ -180,7 +196,7 @@ function nextStep() {
       </div>
 
       <div class="row2">
-        <el-form-item label="天数">
+        <el-form-item label="天数" prop="days">
           <el-select v-model="form.days" style="width:100%">
             <el-option v-for="d in 7" :key="d" :label="d" :value="d" />
           </el-select>
@@ -195,13 +211,15 @@ function nextStep() {
       </div>
 
       <div class="row2">
-        <el-form-item label="预算区间（元/天·人）">
-          <div style="display:flex;gap:8px;align-items:center;width:100%">
-            <el-input-number v-model="form.budgetMin" :min="0" :max="5000" :step="50" style="flex:1" />
-            <span>—</span>
-            <el-input-number v-model="form.budgetMax" :min="0" :max="5000" :step="50" style="flex:1" />
-          </div>
+        <el-form-item label="预算下限（元/天·人）" prop="budgetMin">
+          <el-input-number v-model="form.budgetMin" :min="0" :max="5000" :step="50" style="width:100%" />
         </el-form-item>
+        <el-form-item label="预算上限（元/天·人）" prop="budgetMax">
+          <el-input-number v-model="form.budgetMax" :min="0" :max="5000" :step="50" style="width:100%" />
+        </el-form-item>
+      </div>
+
+      <div class="row2">
         <el-form-item label="交通方式">
           <el-select v-model="form.transportMode" style="width:100%">
             <el-option
@@ -212,13 +230,12 @@ function nextStep() {
             />
           </el-select>
         </el-form-item>
+        <el-form-item label="出发地">
+          <el-input v-model="form.origin" placeholder="例如：广州南站（选填）" />
+        </el-form-item>
       </div>
 
-      <el-form-item label="出发地">
-        <el-input v-model="form.origin" placeholder="例如：广州南站（选填）" />
-      </el-form-item>
-
-      <el-form-item label="偏好标签（最多 5 个）">
+      <el-form-item label="偏好标签（最多 5 个，单个不超过 32 字）">
         <el-select
             v-model="form.tags"
             multiple
@@ -227,6 +244,7 @@ function nextStep() {
             collapse-tags
             collapse-tags-tooltip
             :max-collapse-tags="2"
+            :multiple-limit="5"
             placeholder="选择或输入标签"
             style="width:100%"
         >

@@ -22,6 +22,11 @@ const router = createRouter({
         {
             path: '/report',
             component: () => import('@/views/ReportView.vue'),
+
+        },
+        {
+            path:'/:pathMatch(.*)*',
+            redirect:'/workspace',
         },
     ],
 })
