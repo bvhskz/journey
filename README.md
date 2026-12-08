@@ -45,14 +45,34 @@ journey/
 
 | 组件 | 版本 |
 |---|---|
-| JDK | 21（本机验证 21.0.6） |
-| Maven | 3.9+（本机验证 3.9.12） |
+| JDK | 21（本机验证 21.0.10） |
+| Maven | 3.9+（本机验证 3.9.14） |
 | Spring Boot | 4.1.1 |
 | springdoc-openapi | 3.2.1 |
-| MySQL | 9.4.0（Innovation 版；本机服务已运行） |
+| MySQL | 9.x（本机验证 9.7.4，服务名 MySQL97，端口 3307） |
 | Node | 20+（CI 20；本机验证 22.22.2） |
 | pnpm | 12.4.1 |
 | Vue / Vite / TypeScript | 3.5.47 / 8.4.1 / 5.9.3 |
+
+### 0.1 MySQL 环境记录（T1.9）
+
+按《编码实施计划》§3.2 验收要求，记录各机 `SELECT VERSION()`、字符集与时区。
+
+| 机器 | 机型 | MySQL 版本 | 端口 | 字符集 / 排序规则 | 时区 | Flyway 结果 | 记录时间 |
+|---|---|---|---|---|---|---|---|
+| 方梓权（D） | LAPTOP-OKHBICE3 | **9.7.4** | 3307 | utf8mb4 / utf8mb4_0900_ai_ci | Asia/Shanghai（`@@time_zone=SYSTEM`，连接串强制 serverTimezone） | V1+V2+V3 一次成功，14 张业务表 + 7 条类别规则 | 2026-12-08 |
+| 第二台机（B） | 待填 | 待填 | 待填 | 待填 | 待填 | 待填 | 待填 |
+
+> **说明**
+>
+> - 本机同时保留 MySQL 5.7.33（服务名 `MySQL`，端口 3306）作为退路；9.x 实例服务名为 `MySQL97`、端口 3307，两者并存互不影响。
+> - 验收文档原写 9.4.0，实际采用 **9.7.4**（9.x 系列更新版本）。Flyway 启动时提示
+>   `Using MySQL 9.7 which is newer than the version Flyway has been verified with.`
+>   `The latest verified version of MySQL is 9.4.`，属正常提示，迁移全部成功。
+> - 字符集统一 `utf8mb4`；9.x 默认排序规则为 `utf8mb4_0900_ai_ci`，与 5.7 的 `utf8mb4_general_ci` 不同，不影响本项目。
+> - 连接 9.x 实例需显式指定端口，例如 `jdbc:mysql://localhost:3307/journey?...`。
+> - 已知告警：`V1__init.sql` 中 `TINYINT(1)` 的显示宽度写法在 MySQL 8.0.17+/9.x 已废弃
+>   （`Error Code: 1681`），当前仅告警、不影响迁移；若后续版本移除该写法，需改为 `TINYINT`。
 
 ### 1. 后端
 
