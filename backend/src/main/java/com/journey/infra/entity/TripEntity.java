@@ -10,6 +10,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -21,6 +23,9 @@ import java.util.List;
  *
  * <p>字段与《详设工作底稿》§7 一一对应；tags / origin 在库中为 JSON，
  * 此处以原始 JSON 字符串承载，转换在应用层完成，避免实体耦合具体序列化实现。
+ *
+ * <p>{@code days} 在库中为 TINYINT，Java 侧用 Integer 承载并显式声明
+ * {@code @JdbcTypeCode(SqlTypes.TINYINT)}，否则 {@code ddl-auto=validate} 会判定类型不一致。
  */
 @Entity
 @Table(name = "trip")
@@ -41,7 +46,8 @@ public class TripEntity {
     @Column(name = "start_date", nullable = false)
     private LocalDate startDate;
 
-    /** 天数，业务约束 1–7。 */
+    /** 天数，业务约束 1–7。库中列为 TINYINT，显式声明 JdbcType 以通过 ddl-auto=validate。 */
+    @JdbcTypeCode(SqlTypes.TINYINT)
     @Column(name = "days", nullable = false)
     private Integer days;
 

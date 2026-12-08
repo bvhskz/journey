@@ -9,6 +9,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -19,6 +21,8 @@ import java.time.LocalTime;
  *
  * <p>本阶段（M1/M2 最小链路）只承载用户录入与回显所需字段；
  * 调度计算结果（earliest/computed 时刻、commuteMin 等）由阶段二 M3 写入，故均可空。
+ *
+ * <p>{@code order_no} 在库中为 TINYINT，显式声明 JdbcType 以通过 {@code ddl-auto=validate}。
  */
 @Entity
 @Table(name = "trip_item")
@@ -33,6 +37,8 @@ public class TripItemEntity {
     @JoinColumn(name = "day_id", nullable = false)
     private TripDayEntity day;
 
+    /** 当天序号，从 1 开始。库中列为 TINYINT。 */
+    @JdbcTypeCode(SqlTypes.TINYINT)
     @Column(name = "order_no", nullable = false)
     private Integer orderNo;
 

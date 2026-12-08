@@ -13,7 +13,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.hamcrest.Matchers.emptyString;
@@ -61,7 +62,8 @@ class TripControllerTest {
                 1L, "广州", LocalDate.of(2026, 12, 12), 2, "STANDARD", 100, 300,
                 List.of("博物馆", "历史街区"),
                 new OriginDto("广州南站", null, null),
-                "TRANSIT", "DRAFT", LocalDateTime.of(2026, 12, 7, 20, 0),
+                "TRANSIT", "DRAFT",
+                OffsetDateTime.of(2026, 12, 7, 20, 0, 0, 0, ZoneOffset.ofHours(8)),
                 List.of(
                         new TripDayDto(10L, LocalDate.of(2026, 12, 12), "09:00:00", 1, List.of()),
                         new TripDayDto(11L, LocalDate.of(2026, 12, 13), "09:00:00", 2, List.of())
@@ -92,7 +94,8 @@ class TripControllerTest {
                 .andExpect(jsonPath("$.data.origin.name").value("广州南站"))
                 .andExpect(jsonPath("$.data.transportMode").value("TRANSIT"))
                 .andExpect(jsonPath("$.data.status").value("DRAFT"))
-                .andExpect(jsonPath("$.data.createdAt").exists())
+                // createdAt 必须是带偏移的 ISO 8601
+                .andExpect(jsonPath("$.data.createdAt").value("2026-12-07T20:00:00+08:00"))
                 .andExpect(jsonPath("$.data.dayPlans.length()").value(2))
                 .andExpect(jsonPath("$.data.dayPlans[0].orderNo").value(1))
                 .andExpect(jsonPath("$.data.dayPlans[0].dayStartTime").value("09:00:00"))
@@ -141,6 +144,52 @@ class TripControllerTest {
                         .content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(40001));
+    }
+
+    /** 评审第 3 条：pace 必须是契约枚举，非法值 40001。 */
+    @Test
+    void createRejectsIllegalPaceWith40001() throws Exception {
+        String body = """
+                {"destinationCity":"广州","startDate":"2026-12-12","days":2,"pace":"FOO",
+                 "budgetMin":100,"budgetMax":300}
+                """;
+
+        mockMvc.perform(post("/api/trips")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(40001));
+    }
+
+    /** 评审第 3 条：transportMode 必须是契约枚举，非法值 40001。 */
+    @Test
+    void createRejectsIllegalTransportModeWith40001() throws Exception {
+        String body = """
+                {"destinationCity":"广州","startDate":"2026-12-12","days":2,"pace":"STANDARD",
+                 "budgetMin":100,"budgetMax":300,"transportMode":"ROCKET"}
+                """;
+
+        mockMvc.perform(post("/api/trips")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(40001));
+    }
+
+    /** transportMode 允许缺省，由 Service 兜底为 TRANSIT。 */
+    @Test
+    void createAllowsMissingTransportMode() throws Exception {
+        given(tripAppService.create(any(TripCreateReq.class))).willReturn(sampleDto());
+
+        String body = """
+                {"destinationCity":"广州","startDate":"2026-12-12","days":2,"pace":"STANDARD",
+                 "budgetMin":100,"budgetMax":300}
+                """;
+
+        mockMvc.perform(post("/api/trips")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated());
     }
 
     @Test
