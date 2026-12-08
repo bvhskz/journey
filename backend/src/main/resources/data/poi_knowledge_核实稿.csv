@@ -1,0 +1,8 @@
+﻿poi_key,amap_poi_id,name,city,category_rule_key,closed_dates_json,duration_override_min,environment_override,price_min,price_max,source,confidence,checked_at,ruleset_version
+chenjiaci,B00140B59N,陈家祠,广州,museum_art,[],60,INDOOR,10,10,https://gz.bendibao.com/edu/2010519/edu370420.shtml ; 高德POI实测typecode=140100,MEDIUM,2026-12-08,1.0.0
+guangdong_museum,B00140U6L3,广东省博物馆,广州,museum_art,[],120,INDOOR,0,0,https://www.gdmuseum.org.cn/col666/list ; 高德POI实测typecode=140100,MEDIUM,2026-12-08,1.0.0
+canton_tower,B00140WBI1,广州塔,广州,temple_tower,[],90,INDOOR,150,228,https://gz.bendibao.com/tour/2014823/332933.html ; 高德POI实测typecode=110202,MEDIUM,2026-12-08,1.0.0
+shamian,B0FFHOSSGH,沙面,广州,historic_street,[],90,OUTDOOR,0,0,https://m.ly.com/scenery_2/ ; 高德POI实测typecode=190700,MEDIUM,2026-12-08,1.0.0
+yongqingfang,B0IUPDSJHU,永庆坊,广州,historic_street,[],60,OUTDOOR,0,0,https://m.ctrip.com/ ; 高德POI实测typecode=110200,MEDIUM,2026-12-08,1.0.0
+baiyunshan,B0014014AD,白云山,广州,garden_park,[],180,OUTDOOR,5,5,https://www.baiyunshan.com.cn/bys/jqzn/jqzn.shtml ; 高德POI实测typecode=110202,MEDIUM,2026-12-08,1.0.0
+nanyuewang,B00140USZS,南越王博物院,广州,museum_art,[],90,INDOOR,0,10,https://www.nywmuseum.org.cn/ ; 高德POI实测typecode=140100,MEDIUM,2026-12-08,1.0.0

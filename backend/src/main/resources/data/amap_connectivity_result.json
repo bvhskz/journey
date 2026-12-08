@@ -1,0 +1,73 @@
+{
+  "checked_at": "2026-12-08T22:49:35",
+  "config": {
+    "timeout_seconds": 5,
+    "retry_total_attempts": 3
+  },
+  "poi_search": {
+    "pass": true,
+    "latency_ms": 196.0
+  },
+  "direction": {
+    "pass": true,
+    "latency_ms": 80.7
+  },
+  "demo_poi_types": {
+    "陈家祠": {
+      "amap_poi_id": "B00140B59N",
+      "name": "广东民间工艺博物馆",
+      "typecode": "140100",
+      "type": "科教文化服务;博物馆;博物馆",
+      "search_keyword": "广东民间工艺博物馆",
+      "cost_ms": 125.1
+    },
+    "广东省博物馆": {
+      "amap_poi_id": "B00140U6L3",
+      "name": "广东省博物馆",
+      "typecode": "140100",
+      "type": "科教文化服务;博物馆;博物馆",
+      "search_keyword": "广东省博物馆",
+      "cost_ms": 188.7
+    },
+    "广州塔": {
+      "amap_poi_id": "B00140WBI1",
+      "name": "广州塔",
+      "typecode": "110202",
+      "type": "风景名胜;风景名胜;国家级景点",
+      "search_keyword": "广州塔",
+      "cost_ms": 175.5
+    },
+    "沙面": {
+      "amap_poi_id": "B0FFHOSSGH",
+      "name": "沙面",
+      "typecode": "190700",
+      "type": "地名地址信息;热点地名;热点地名",
+      "search_keyword": "沙面",
+      "cost_ms": 195.2
+    },
+    "永庆坊": {
+      "amap_poi_id": "B0IUPDSJHU",
+      "name": "永庆坊",
+      "typecode": "110200",
+      "type": "风景名胜;风景名胜;风景名胜",
+      "search_keyword": "永庆坊",
+      "cost_ms": 187.3
+    },
+    "白云山": {
+      "amap_poi_id": "B0014014AD",
+      "name": "广州市白云山风景名胜区",
+      "typecode": "110202",
+      "type": "风景名胜;风景名胜;国家级景点",
+      "search_keyword": "广州市白云山风景名胜区",
+      "cost_ms": 201.0
+    },
+    "南越王博物院": {
+      "amap_poi_id": "B00140USZS",
+      "name": "南越王博物院(王宫展区)",
+      "typecode": "140100",
+      "type": "科教文化服务;博物馆;博物馆",
+      "search_keyword": "南越王博物院",
+      "cost_ms": 178.1
+    }
+  }
+}
