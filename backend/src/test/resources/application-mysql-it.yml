@@ -1,9 +1,25 @@
+# 仓储集成测试专用 profile。
+#
+# 注意：@DataJpaTest 只加载 JPA 切片，不会读取 application-local.yml。
+# 因此在 @ActiveProfiles 里同时激活 local 与 mysql-it 时，这里只需覆盖
+# 「测试必须真连 MySQL」相关的开关；datasource 仍可复用 local 的默认值。
+#
+# 这里显式声明 datasource，使单独激活 mysql-it（不带 local）时也能跑通：
+# 未设置 DB_URL 时默认连本机 journey 库。
 spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/journey?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    driver-class-name: com.mysql.cj.jdbc.Driver
   flyway:
     enabled: true
+    locations: classpath:db/migration
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: validate
+    database-platform: org.hibernate.dialect.MySQLDialect
     properties:
       hibernate:
         boot:

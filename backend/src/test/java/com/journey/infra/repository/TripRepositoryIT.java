@@ -20,15 +20,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * 仓储集成测试：需要真实 MySQL，<b>不进默认 CI 测试集</b>。
  *
- * <p>按《编码实施计划》§3.3，CI 无数据库，故以 {@code @Tag("mysql")} 与
- * {@code mysql-it} profile 双重隔离。本地执行：
- * <pre>
- * mvn test -Dgroups=mysql
- * </pre>
- * 需要环境变量 DB_URL / DB_USERNAME / DB_PASSWORD 指向已跑过 V1 迁移的库。
+ * <p>按《编码实施计划》§3.3，CI 无数据库，故以 {@code @Tag("mysql")}、
+ * {@code mysql-it} profile 与 {@code *IT} 类名三重隔离。
  *
- * <p>本测试只验证「实体与表字段对齐、写入后可按三步查询读回」，
- * 不使用 JOIN FETCH，避免 {@code MultipleBagFetchException}。
+ * <p><b>如何执行</b>（Surefire 默认不扫描 {@code *IT} 结尾的类，{@code -Dgroups} 不会扩大扫描范围）：
+ * <pre>
+ * cd backend
+ * mvn test -Dtest=TripRepositoryIT
+ * </pre>
+ * 连接参数取 {@code application-mysql-it.yml} 的默认值（本机 journey 库），
+ * 也可用环境变量 DB_URL / DB_USERNAME / DB_PASSWORD 覆盖。
+ *
+ * <p>本测试同时承担 {@code ddl-auto=validate} 的实体-表一致性校验：
+ * 实体字段类型与 V1/V3 建表不一致时会直接启动失败。
  */
 @Tag("mysql")
 @DataJpaTest

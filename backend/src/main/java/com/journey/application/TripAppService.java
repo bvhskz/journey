@@ -25,6 +25,8 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -47,6 +49,9 @@ import java.util.Objects;
 public class TripAppService {
 
     private static final Logger log = LoggerFactory.getLogger(TripAppService.class);
+
+    /** 业务时区：数据库与对外输出统一按 Asia/Shanghai 解释。 */
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
     /** 开始日期允许的最远天数：今天起 +90 天内。 */
     private static final int MAX_START_DATE_OFFSET_DAYS = 90;
@@ -101,7 +106,7 @@ public class TripAppService {
         trip.setOrigin(req.origin() == null ? null : writeJson(req.origin()));
         trip.setTransportMode(transportMode);
         trip.setStatus(STATUS_DRAFT);
-        trip.setCreatedAt(LocalDateTime.now());
+        trip.setCreatedAt(LocalDateTime.now(BUSINESS_ZONE));
 
         for (int dayNo = 1; dayNo <= req.days(); dayNo++) {
             LocalDate date = req.startDate().plusDays(dayNo - 1L);
@@ -147,7 +152,7 @@ public class TripAppService {
      * 业务约束判定，违反时抛 42201。
      */
     private void validateBusinessRules(TripCreateReq req) {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(BUSINESS_ZONE);
         LocalDate startDate = req.startDate();
         if (startDate.isBefore(today)) {
             throw new BizException(ErrorCode.UNPROCESSABLE, "开始日期不得早于今天");
@@ -169,7 +174,7 @@ public class TripAppService {
         for (TripDayEntity day : days) {
             List<TripItemDto> items = includeItems
                     ? itemsByDay.getOrDefault(day.getId(), List.of()).stream()
-                            .map(TripAppService::toItemDto).toList()
+                            .map(this::toItemDto).toList()
                     : List.of();
             dayPlans.add(new TripDayDto(
                     day.getId(),
@@ -191,11 +196,11 @@ public class TripAppService {
                 readOrigin(trip.getOrigin()),
                 trip.getTransportMode(),
                 trip.getStatus(),
-                trip.getCreatedAt(),
+                toOffsetDateTime(trip.getCreatedAt()),
                 dayPlans);
     }
 
-    private static TripItemDto toItemDto(TripItemEntity item) {
+    private TripItemDto toItemDto(TripItemEntity item) {
         return new TripItemDto(
                 item.getId(),
                 item.getOrderNo(),
@@ -215,12 +220,17 @@ public class TripAppService {
                 item.getBufferMin(),
                 item.getDeclaredCommuteMin(),
                 item.getTransportMode(),
-                null,
+                readOpenPeriodSnapshot(item.getOpenPeriodSnapshot()),
                 item.getPoiSource(),
                 item.getPoiFetchedAt(),
                 item.getFixedBooking(),
                 item.getMustVisit(),
                 item.getRulesetVersion());
+    }
+
+    /** 库中 DATETIME 为本地墙钟时间，对外按业务时区补上偏移。 */
+    private static OffsetDateTime toOffsetDateTime(LocalDateTime dateTime) {
+        return dateTime == null ? null : dateTime.atZone(BUSINESS_ZONE).toOffsetDateTime();
     }
 
     private static String formatTime(LocalTime time) {
@@ -255,6 +265,18 @@ public class TripAppService {
             return objectMapper.readValue(json, OriginDto.class);
         } catch (JacksonException ex) {
             log.warn("Unable to parse origin json: {}", json);
+            return null;
+        }
+    }
+
+    private OpenPeriodSnapshotDto readOpenPeriodSnapshot(String json) {
+        if (isBlank(json)) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(json, OpenPeriodSnapshotDto.class);
+        } catch (JacksonException ex) {
+            log.warn("Unable to parse open_period_snapshot json: {}", json);
             return null;
         }
     }

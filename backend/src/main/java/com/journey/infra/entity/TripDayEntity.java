@@ -12,6 +12,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -22,6 +24,7 @@ import java.util.List;
  * 行程分天实体，对应表 {@code trip_day}。
  *
  * <p>唯一约束 (trip_id, order_no) 由 V1__init.sql 保证；orderNo 从 1 开始。
+ * {@code order_no} 在库中为 TINYINT，显式声明 JdbcType 以通过 {@code ddl-auto=validate}。
  */
 @Entity
 @Table(name = "trip_day")
@@ -43,7 +46,8 @@ public class TripDayEntity {
     @Column(name = "day_start_time", nullable = false)
     private LocalTime dayStartTime;
 
-    /** 天序号，从 1 开始。 */
+    /** 天序号，从 1 开始。库中列为 TINYINT。 */
+    @JdbcTypeCode(SqlTypes.TINYINT)
     @Column(name = "order_no", nullable = false)
     private Integer orderNo;
 
