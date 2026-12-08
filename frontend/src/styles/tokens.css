@@ -1,0 +1,28 @@
+:root {
+    /* 主色体系 */
+    --color-primary: #409EFF;
+    --color-primary-hover: #79BBFF;
+    --color-primary-dark: #337ECC;
+    --color-primary-weak: #ECF5FF;
+
+    /* 语义色 */
+    --color-pass: #67C23A;
+    --color-pass-weak: #F0F9EB;
+    --color-warn: #E6A23C;
+    --color-warn-weak: #FDF6EC;
+    --color-fail: #F56C6C;
+    --color-fail-weak: #FEF0F0;
+    --color-info: #909399;
+    --color-na: #C0C4CC;
+
+    /* 背景 */
+    --color-bg: #F5F7FA;
+    --color-card: #FFFFFF;
+
+    /* Element Plus 主题覆盖 */
+    --el-color-primary: var(--color-primary);
+    --el-color-success: var(--color-pass);
+    --el-color-warning: var(--color-warn);
+    --el-color-danger: var(--color-fail);
+    --el-color-info: var(--color-info);
+}
