@@ -15,7 +15,7 @@ journey/
 ├─ frontend/      Vue 3 + TypeScript + Vite
 ├─ docs/          openapi.yaml（接口契约）
 ├─ .mvn/          settings.xml（阿里云 Maven 镜像）
-├─ .github/       CI（后端 mvn test + 前端 pnpm build）
+├─ .github/       CI（后端 mvn test + 前端 pnpm build/test）
 └─ .npmrc         npmmirror 源
 ```
 
@@ -23,18 +23,19 @@ journey/
 
 已完成：
 
-- GitHub Actions 两个 job：后端 `mvn test`、前端 `pnpm build`（PR 与任意分支 push 均触发）
+- GitHub Actions 两个 job：后端 `mvn test`、前端 `pnpm build` + `pnpm test`（PR 与任意分支 push 均触发）
 - Spring Boot 4.1.1 骨架、`application.yml`（local）、`GET /api/health`
 - 统一响应 `{status,message,success,data,traceId}`、10 个错误码、`GlobalExceptionHandler`
 - `TraceIdFilter`（响应头 `X-Trace-Id` + 日志 MDC）、`InviteCodeFilter` 骨架（未配置邀请码时放行）
 - `docs/openapi.yaml` v1：`POST /api/trips`、`GET /api/trips/{id}`、`GET /api/health` + 统一错误响应
 - 前端类型生成脚本、MockMvc 契约冒烟测试
+- D：Flyway V1–V3、Trip/TripDay/TripItem 实体与仓储、`POST/GET /api/trips`
+- C：五步导航壳、步骤 1 表单与回显、API 封装、Vitest 冒烟（PR #6 待合并）
 
 待办（按实施计划分工）：
 
-- D：Flyway `V1__init.sql`（14 表）、Trip/TripDay/TripItem 实体与仓储、`POST/GET /api/trips`
-- C：五步导航壳、步骤 1 表单、API 封装（类型取自本仓库生成）
-- B：POI 数据、高德/大模型连通性
+- B：POI 数据、高德/大模型连通性（T1.10–T1.12，与 C 并行）
+- T1.17 真库联调、阶段验收与 tag `v0.1.0`
 
 > 阶段一骨架不连接数据库也能启动：Flyway 默认关闭，Hikari 延迟建连，JPA 不做启动期元数据探测。
 > D 落 `V1__init.sql` 后，用 `FLYWAY_ENABLED=true` 与 `DB_*` 环境变量开启真实迁移。
@@ -50,9 +51,10 @@ journey/
 | Spring Boot | 4.1.1 |
 | springdoc-openapi | 3.2.1 |
 | MySQL | 9.4.0（Innovation 版；本机服务已运行） |
-| Node | 20+（CI 20；本机验证 22.22.2） |
+| Node | 22.12+（CI 22；本机验证 22.22.2；Vitest 5 要求） |
 | pnpm | 12.4.1 |
 | Vue / Vite / TypeScript | 3.5.47 / 8.4.1 / 5.9.3 |
+| Vitest | 5.1.2 |
 
 ### 1. 后端
 
@@ -111,10 +113,12 @@ pnpm --dir frontend build
 
 ```bash
 mvn -s .mvn/settings.xml -f backend/pom.xml test
+pnpm --dir frontend test
 ```
 
 MockMvc 冒烟样板见 `backend/src/test/java/com/journey/api/ContractSmokeTest.java`：验证统一响应、
 traceId 透传、非法请求（405）与未知路径（404）的统一错误格式。
+前端 Vitest 冒烟见 `frontend/src/StepNav.spec.ts`：五步渲染、路由跳转与步骤高亮同步。
 
 ## 接口约定
 
@@ -131,8 +135,8 @@ traceId 透传、非法请求（405）与未知路径（404）的统一错误格
 `.github/workflows/ci.yml`：任意分支 push 与 PR 触发。
 
 - `backend`：Temurin JDK 21 + Maven 缓存，使用 `.mvn/settings.xml` 阿里云镜像，执行 `mvn test`
-- `frontend`：pnpm 12.4.1 + Node 20 + pnpm 缓存，执行 `pnpm install --frozen-lockfile`、
-  `pnpm gen:types`、`pnpm build`
+- `frontend`：pnpm 12.4.1 + Node 22 + pnpm 缓存，执行 `pnpm install --frozen-lockfile`、
+  `pnpm gen:types`、`pnpm build`、`pnpm test`
 
 ## 协作约定
 
