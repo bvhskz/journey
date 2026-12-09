@@ -1,30 +1,38 @@
 {
-  "checked_at": "2026-12-08T23:04:35",
+  "checked_at": "2026-12-09T12:42:39",
   "endpoint": "https://api.deepseek.com",
   "model": "deepseek-flash",
   "timeout_seconds": 30,
   "sample_input": "想周末去广州玩两天，轻松点别太赶，预算大概每人500到800，喜欢博物馆和老街区，不吃辣。",
-  "latency_ms": 1476.6,
+  "latency_ms": 998.0,
   "usage": {
-    "prompt_tokens": 168,
-    "completion_tokens": 265,
-    "total_tokens": 433,
+    "prompt_tokens": 226,
+    "completion_tokens": 164,
+    "total_tokens": 390,
     "prompt_tokens_details": {
       "cached_tokens": 0
     },
     "completion_tokens_details": {
-      "reasoning_tokens": 237
+      "reasoning_tokens": 137
     },
     "prompt_cache_hit_tokens": 0,
-    "prompt_cache_miss_tokens": 168
+    "prompt_cache_miss_tokens": 226
   },
   "pass": true,
   "parsed": {
-    "pace": "relaxed",
-    "budget": {
-      "min": 500,
-      "max": 800
-    },
+    "pace": "EASY",
+    "budgetMin": 500,
+    "budgetMax": 800,
+    "tags": [
+      "museum",
+      "history"
+    ],
+    "degraded": false
+  },
+  "raw": {
+    "pace": "EASY",
+    "budgetMin": 500,
+    "budgetMax": 800,
     "tags": [
       "museum",
       "history"

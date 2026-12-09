@@ -6,7 +6,7 @@ T1.10 高德 Key 连通性验证脚本
 
 用法：
   export AMAP_KEY="你的高德Web服务Key"     # Windows PowerShell: $env:AMAP_KEY="..."
-  python integration/amap_connectivity.py
+  python data/connectivity/amap_connectivity.py
 
 依赖：仅 Python 标准库（urllib），无需 pip install。
 配置口径：技术方案 v2.4 §6.6 / D-阶段一交接 §4 —— external.amap.timeout-seconds=5, retry-total-attempts=3
@@ -148,7 +148,7 @@ def main():
         print("ERROR: 请先设置环境变量 AMAP_KEY（高德开放平台 → 应用管理 → 添加 Key → Web服务）")
         sys.exit(2)
     print(f"开始时间: {datetime.now().isoformat(timespec='seconds')}")
-    print(f"Key 前缀: {KEY[:6]}...（已隐藏）  超时={TIMEOUT}s  重试={RETRIES}次")
+    print(f"Key 已设置（不打印前缀）  超时={TIMEOUT}s  重试={RETRIES}次")
 
     ok1, c1, _ = check_poi_search()
     ok2, c2, _ = check_direction("113.264385,23.129112", "113.324520,23.099994")

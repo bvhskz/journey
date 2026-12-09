@@ -2,7 +2,7 @@
 
 > 实测时间：2026-12-08 22:49　｜　Key：高德 Web服务（32位，已验证可用）
 > 依据：D-阶段一交接 §4「匹配口径」与「种子数据」；高德开放平台 v3/place/text 实际返回。
-> 原始证据：`integration/amap_connectivity_result.json`
+> 原始证据：`data/connectivity/amap_connectivity_result.json`
 
 ## 1. 结论先行
 
@@ -72,6 +72,6 @@ D 交接 §4 明确写：`poi_knowledge.duration_override_min / environment_over
 
 ## 6. 归档数据
 
-- 完整 JSON（含每个 POI 的 id/typecode/type/时延）：`integration/amap_connectivity_result.json`
+- 完整 JSON（含每个 POI 的 id/typecode/type/时延）：`data/connectivity/amap_connectivity_result.json`
 - 已回填 amap_poi_id 的知识库 CSV：`data/poi_knowledge_核实稿.csv`
 - QPS 实测：连续请求约第 4 次触发 `CUQPS_HAS_EXCEEDED_THE_LIMIT`，加 0.4s 间隔后稳定。说明个人 Key QPS 配额很低（约 3 次/秒），**阶段三务必做限流**（配置项 `external.*.rate-limit`）。

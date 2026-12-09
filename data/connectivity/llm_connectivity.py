@@ -6,14 +6,14 @@ T1.11 大模型 Key 连通性验证脚本（偏好解析最小调用一次）
 
 用法（组里定的是 DeepSeek，默认值已配好，只需填 Key）：
   export LLM_API_KEY="你的Key"
-  python integration/llm_connectivity.py
+  python data/connectivity/llm_connectivity.py
 
 若要临时测别家服务，覆盖下面两个环境变量即可：
   export LLM_BASE_URL="https://api.deepseek.com"
   export LLM_MODEL="deepseek-flash"
 
 Windows PowerShell:
-  $env:LLM_API_KEY="你的Key"; python integration/llm_connectivity.py
+  $env:LLM_API_KEY="你的Key"; python data/connectivity/llm_connectivity.py
 
 依赖：仅 Python 标准库。
 配置口径：详设工作底稿 §基线 external.llm.timeout-seconds=30, fallback-template=true
@@ -36,13 +36,38 @@ TIMEOUT = 30  # 秒，与 external.llm.timeout-seconds 一致
 SAMPLE_INPUT = "想周末去广州玩两天，轻松点别太赶，预算大概每人500到800，喜欢博物馆和老街区，不吃辣。"
 
 SYSTEM_PROMPT = (
-    "你是行程偏好解析器。把用户的中文偏好解析成 JSON，只输出 pace/budget/tags 三个字段，不要输出其它文字。"
-    "pace 取 relaxed|normal|tight；budget 是对象含 min/max 两个整数（人民币元/人）；"
+    "你是行程偏好解析器。把用户的中文偏好解析成 JSON，只输出契约字段，不要输出其它文字。"
+    "字段口径（与 openapi.yaml 一致）："
+    "pace 只能是 EASY|STANDARD|COMPACT 三者之一（轻松=EASY、正常=STANDARD、紧凑=COMPACT）；"
+    "budgetMin 和 budgetMax 是顶层扁平整数（人民币元/人），不得嵌套成 budget 对象；"
     "tags 是字符串数组，最多5个，从 museum/history/food/nature/nightlife/shopping/photography 中选。"
+    "输出示例：{\"pace\":\"EASY\",\"budgetMin\":500,\"budgetMax\":800,\"tags\":[\"museum\"]}"
 )
 
-# 失败退模板：按配置 fallback-template=true，保证不可用时有确定输出
-FALLBACK = {"pace": "normal", "budget": {"min": 0, "max": 5000}, "tags": [], "source": "fallback_template"}
+# 失败退模板：与 openapi.yaml 契约一致（degraded=true 标记降级）
+FALLBACK = {"pace": "STANDARD", "budgetMin": 0, "budgetMax": 5000, "tags": [], "degraded": True}
+
+# 模型原始输出的容错归一化（防止模型不遵守 prompt 时的字段漂移）
+_ENUM_MAP = {"relaxed": "EASY", "easy": "EASY", "normal": "STANDARD", "standard": "STANDARD",
+             "tight": "COMPACT", "compact": "COMPACT"}
+
+
+def normalize(parsed):
+    """把模型输出归一化为 openapi.yaml 契约结构。"""
+    pace = str(parsed.get("pace", "STANDARD")).strip().lower()
+    pace = _ENUM_MAP.get(pace, "STANDARD")
+    budget = parsed.get("budget") if isinstance(parsed.get("budget"), dict) else {}
+    bmin = parsed.get("budgetMin", budget.get("min", 0))
+    bmax = parsed.get("budgetMax", budget.get("max", 5000))
+    try:
+        bmin, bmax = int(bmin), int(bmax)
+    except (TypeError, ValueError):
+        bmin, bmax = 0, 5000
+    if bmin > bmax:
+        bmin, bmax = bmax, bmin
+    tags = parsed.get("tags", [])
+    tags = [str(t) for t in tags[:5]] if isinstance(tags, list) else []
+    return {"pace": pace, "budgetMin": bmin, "budgetMax": bmax, "tags": tags}
 
 
 def call_llm():
@@ -83,7 +108,7 @@ def main():
         print("ERROR: 请先设置环境变量 LLM_API_KEY")
         sys.exit(2)
     print(f"开始时间: {datetime.now().isoformat(timespec='seconds')}")
-    print(f"端点: {BASE_URL}  模型: {MODEL}  超时={TIMEOUT}s  Key前缀: {API_KEY[:6]}...")
+    print(f"端点: {BASE_URL}  模型: {MODEL}  超时={TIMEOUT}s  Key 已设置（不打印前缀）")
 
     content, cost, usage, err = call_llm()
     result = {"checked_at": datetime.now().isoformat(timespec="seconds"),
@@ -101,10 +126,11 @@ def main():
         print(f"token 用量: {usage}")
         try:
             parsed = json.loads(content)
-            # 只保留契约字段 pace/budget/tags
-            clean = {k: parsed.get(k) for k in ("pace", "budget", "tags")}
-            print(f"解析结果: {json.dumps(clean, ensure_ascii=False)}")
-            result.update({"pass": True, "parsed": clean})
+            # 归一化为 openapi.yaml 契约：pace 枚举 + 扁平 budgetMin/Max + degraded
+            clean = normalize(parsed)
+            clean["degraded"] = False
+            print(f"契约输出: {json.dumps(clean, ensure_ascii=False)}")
+            result.update({"pass": True, "parsed": clean, "raw": parsed})
             status = 0
         except json.JSONDecodeError as je:
             print(f"JSON 解析失败（{je}），退模板: {json.dumps(FALLBACK, ensure_ascii=False)}")
