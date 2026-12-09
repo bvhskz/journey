@@ -1,15 +1,17 @@
 openapi: 3.0.3
 info:
   title: 智能行程助手 API
-  version: 1.0.0
+  version: 2.0.0
   description: |
-    智能行程助手后端接口契约 v1（阶段一冻结，2026-12）。
+    智能行程助手后端接口契约 v2（阶段二，2026-12）。
 
     统一响应：`{status, message, success, data, traceId}`。成功时 `status=0`、`message=""`；
     失败时 `status` 为错误码、`data=null`。`traceId` 同时通过 `X-Trace-Id` 响应头返回。
 
-    本版只冻结：`POST /api/trips`、`GET /api/trips/{id}`、`GET /api/health` 与统一错误响应。
-    其余接口（generate/validate/repair/report 等）在后续阶段追加，前端与后端不得按聊天内容私改契约。
+    v1 冻结：`POST /api/trips`、`GET /api/trips/{id}`、`GET /api/health` 与统一错误响应。
+    v2 追加阶段二四端点：`PUT /api/trips/{id}/items`、`POST /api/trips/{id}/validate`、
+    `GET /api/validation-jobs/{jobId}`、`GET /api/trips/{id}/report`。
+    其余接口（generate/repair/export/admin 等）在后续阶段追加，前端与后端不得按聊天内容私改契约。
     写接口（POST/PUT/PATCH/DELETE）必须携带 `X-Invite-Code`；阶段一骨架未配置邀请码时默认放行，
     M10 接入后强制校验。
 servers:
@@ -19,7 +21,11 @@ tags:
   - name: Health
     description: 健康检查
   - name: Trips
-    description: 行程创建与查询
+    description: 行程创建、编辑与查询
+  - name: Validation
+    description: 校验任务提交与轮询
+  - name: Reports
+    description: 校验报告读取
 
 paths:
   /api/health:
@@ -132,6 +138,158 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/trips/{id}/items:
+    put:
+      tags: [Trips]
+      summary: 保存编辑并锁定行程输入
+      description: |
+        覆盖式保存行程项（按天分组）。用于步骤 1 编辑与确认：用户完成增删改、排序、跨天移动后一次性提交。
+
+        约束：每天 ≤10 项；固定预约项（fixedBooking=true）不可删除、跨天移动或换序；行程存在运行中的
+        校验/修正任务时返回 40901。`lock=true` 表示确认并锁定输入（DRAFT→READY），后续校验以锁定后的
+        行程快照为唯一输入。请求体只接收用户编辑字段，durationMin / environment 等解析字段由服务端补齐。
+      operationId: updateTripItems
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/InviteCode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripItemsUpdateReq'
+      responses:
+        '200':
+          description: 保存成功，返回更新后的行程投影
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/trips/{id}/validate:
+    post:
+      tags: [Validation]
+      summary: 提交校验任务
+      description: |
+        创建异步校验任务并立即返回 202 与 jobId；进度与结果通过 `GET /api/validation-jobs/{jobId}` 轮询。
+
+        幂等：同一行程同一输入哈希在 10 秒内重复提交返回已有 jobId；`force=true` 时忽略幂等复用。
+        行程不存在返回 40401；行程没有可校验的项目返回 42201；已有运行中的任务返回 40901；触发限流返回 42901。
+      operationId: submitValidation
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/InviteCode'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidationSubmitReq'
+      responses:
+        '202':
+          description: 任务已受理
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAcceptedResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/validation-jobs/{jobId}:
+    get:
+      tags: [Validation]
+      summary: 轮询校验任务状态
+      description: |
+        返回任务类型、阶段（DATA/LOCAL/NETWORK/DONE）、状态（六态）、进度百分比与结果摘要。
+        任务完成后 `runId` 可用于读取报告；失败时 `errorCode` 给出错误码。
+
+        界面五阶段（受理任务、POI 解析、时间轴调度、规则判定、生成报告）是展示口径，
+        由 status/stage/progress 推导：QUEUED 对应受理任务，DATA 对应 POI 解析，
+        LOCAL/NETWORK 对应时间轴调度与规则判定（节点推进可结合 progress），DONE 对应生成报告。
+        机器阶段枚举仍为四个值，不额外增加第五个阶段值。
+      operationId: getValidationJob
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '200':
+          description: 查询成功
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobStatusResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/trips/{id}/report:
+    get:
+      tags: [Reports]
+      summary: 获取校验报告
+      description: |
+        只读最近一次（或指定 runId）的校验运行快照，不重算：findings 按天分组由 `itemRef.dayNo` 表达。
+        阶段二报告雏形包含 findings 与输入快照，`score` 在评分接入前为 null。
+      operationId: getReport
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - name: runId
+          in: query
+          required: false
+          description: 运行 ID；缺省返回该行程最近一次运行
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        '200':
+          description: 查询成功
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   parameters:
     InviteCode:
@@ -141,6 +299,24 @@ components:
       description: 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。
       schema:
         type: string
+    TripId:
+      name: id
+      in: path
+      required: true
+      description: 行程 ID
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      description: 校验任务 ID
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
 
   headers:
     XTraceId:
@@ -176,6 +352,15 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: 任务重复提交或状态冲突（40901）
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     NotFound:
       description: 行程、报告或任务不存在（40401）
       headers:
@@ -187,6 +372,15 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
     Unprocessable:
       description: 行程内容不满足业务约束（42201）
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: 触发限流（42901），按 Retry-After 退避
       headers:
         X-Trace-Id:
           $ref: '#/components/headers/XTraceId'
@@ -225,6 +419,50 @@ components:
       type: string
       description: 行程状态
       enum: [DRAFT, READY, VALIDATED]
+
+    FindingLevel:
+      type: string
+      description: 判定级别；显示层 unknown / N-A，不参与扣分与 pass 统计
+      enum: [PASS, WARN, FAIL, UNKNOWN, NA]
+
+    RuleCode:
+      type: string
+      description: 规则码；R1.1–R4.2 为主规则，W1 天气，其余为辅助项
+      enum:
+        - R1.1
+        - R1.2
+        - R2.1
+        - R2.2
+        - R2.3
+        - R2.4
+        - R3.1
+        - R3.2
+        - R4.1
+        - R4.2
+        - W1
+        - UNKNOWN_CATEGORY
+        - MISSING_ORIGIN
+        - MISSING_MEAL
+
+    JobType:
+      type: string
+      description: 任务类型
+      enum: [VALIDATE, REPAIR]
+
+    JobStage:
+      type: string
+      description: 任务阶段
+      enum: [DATA, LOCAL, NETWORK, DONE]
+
+    JobStatus:
+      type: string
+      description: 任务状态；PARTIAL 表示部分有效结果仍可用
+      enum: [QUEUED, RUNNING, PARTIAL, DONE, FAILED, CANCELLED]
+
+    RunStatus:
+      type: string
+      description: 校验运行收敛状态
+      enum: [CONVERGED, NOT_CONVERGED]
 
     Environment:
       type: string
@@ -510,6 +748,271 @@ components:
           type: string
           example: 1.0.0
 
+    TripDayInput:
+      type: object
+      required: [dayNo]
+      properties:
+        dayNo:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: 天序号，从 1 开始
+        dayStartTime:
+          type: string
+          description: 当天开始时刻 HH:mm 或 HH:mm:ss；缺省沿用 09:00
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$'
+          example: '09:00'
+
+    TripItemInput:
+      type: object
+      required: [dayNo, poiName]
+      properties:
+        dayNo:
+          type: integer
+          minimum: 1
+          maximum: 7
+          description: 所属天序号
+        orderNo:
+          type: integer
+          minimum: 1
+          maximum: 10
+          description: 当天序号；缺省按 items 数组内的出现顺序由服务端赋值
+        amapPoiId:
+          type: string
+          nullable: true
+          description: 高德 POI ID；缺失时按名称与坐标校验
+        poiName:
+          type: string
+          minLength: 1
+          maxLength: 128
+          example: 陈家祠
+        lng:
+          type: number
+          format: double
+          nullable: true
+          minimum: -180
+          maximum: 180
+        lat:
+          type: number
+          format: double
+          nullable: true
+          minimum: -90
+          maximum: 90
+        requestedStartTime:
+          type: string
+          nullable: true
+          description: 用户请求开始时刻
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: '10:00'
+        declaredCommuteMin:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 600
+          description: 用户声明的通勤时长（分钟），用于 R2.1 对比
+        transportMode:
+          description: 该项交通方式；缺省沿用行程级设置
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/TransportMode'
+        fixedBooking:
+          type: boolean
+          description: 固定预约项；锁定后不可删除、跨天移动或换序；缺省 false
+        mustVisit:
+          type: boolean
+          description: 必去项，修正时不可删除；缺省 false
+
+    TripItemsUpdateReq:
+      type: object
+      required: [days, items]
+      description: |
+        步骤 1 的编辑集。服务端按 `dayNo` 覆盖保存 `trip_day` 与 `trip_item` 初稿；
+        durationMin / environment 等解析字段不接受客户端输入，由类别规则补齐。
+      properties:
+        days:
+          type: array
+          minItems: 1
+          maxItems: 7
+          items:
+            $ref: '#/components/schemas/TripDayInput'
+        items:
+          type: array
+          maxItems: 70
+          description: 全部天的行程项，每天最多 10 项
+          items:
+            $ref: '#/components/schemas/TripItemInput'
+        lock:
+          type: boolean
+          description: 是否确认并锁定输入；true 时行程状态由 DRAFT 置为 READY；缺省 false
+
+    ValidationSubmitReq:
+      type: object
+      description: 提交校验任务的可选请求体；空体等价于 force=false
+      properties:
+        force:
+          type: boolean
+          description: 忽略 10 秒幂等复用，强制新建任务；缺省 false
+
+    JobAccepted:
+      type: object
+      required: [jobId]
+      properties:
+        jobId:
+          type: integer
+          format: int64
+          example: 12
+
+    JobStatusDto:
+      type: object
+      required: [jobId, type, stage, status, progress]
+      properties:
+        jobId:
+          type: integer
+          format: int64
+          example: 12
+        type:
+          $ref: '#/components/schemas/JobType'
+        stage:
+          $ref: '#/components/schemas/JobStage'
+        status:
+          $ref: '#/components/schemas/JobStatus'
+        progress:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: 进度百分比
+          example: 60
+        runId:
+          type: integer
+          format: int64
+          nullable: true
+          description: 任务完成后的运行 ID，可用于读取报告
+          example: 34
+        resultSummary:
+          type: string
+          nullable: true
+          description: 结果摘要，例如发现条数与 fail 数量
+          example: 共 6 条发现，2 条 fail
+        errorCode:
+          type: string
+          nullable: true
+          description: 失败时的业务错误码（如 50001/50201）
+          example: '50001'
+
+    ItemRef:
+      type: object
+      required: [dayNo, orderNo]
+      properties:
+        dayNo:
+          type: integer
+          minimum: 1
+          maximum: 7
+        orderNo:
+          type: integer
+          minimum: 1
+          maximum: 10
+
+    Finding:
+      type: object
+      required: [ruleCode, ruleVersion, level, evidence, penalty, capped]
+      properties:
+        itemRef:
+          description: 关联行程项；trip 级规则（如 R4.1）可为空
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ItemRef'
+        ruleCode:
+          $ref: '#/components/schemas/RuleCode'
+        ruleVersion:
+          type: string
+          example: 1.0.0
+        level:
+          $ref: '#/components/schemas/FindingLevel'
+        evidence:
+          type: object
+          additionalProperties: true
+          description: 判定证据 facts；键随规则而定
+        suggestion:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: 修正建议
+        penalty:
+          type: integer
+          minimum: 0
+          description: 原始扣分；unknown / NA 为 0
+          example: 12
+        capped:
+          type: boolean
+          description: 是否受封顶影响（仅展示、不扣分）
+        durationSource:
+          type: string
+          nullable: true
+          description: 时长来源，如 poi_category_rule@v1 / fallback_rule
+          example: poi_category_rule@v1
+
+    Report:
+      type: object
+      required:
+        - runId
+        - tripId
+        - rulesetVersion
+        - configHash
+        - iterations
+        - findings
+        - inputSnapshot
+      properties:
+        runId:
+          type: integer
+          format: int64
+          example: 34
+        tripId:
+          type: integer
+          format: int64
+          example: 7
+        rulesetVersion:
+          type: string
+          example: 1.0.0
+        configHash:
+          type: string
+          example: 8f3ac27d
+        score:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+          description: 可行性评分；阶段二评分接入前为 null
+          example: 92
+        status:
+          description: 运行收敛状态；阶段二可为 null
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/RunStatus'
+        iterations:
+          type: integer
+          minimum: 0
+          default: 0
+          description: 修正迭代次数
+        findings:
+          type: array
+          description: 按天分组的判定结果由 itemRef.dayNo 表达
+          items:
+            $ref: '#/components/schemas/Finding'
+        inputSnapshot:
+          type: object
+          additionalProperties: true
+          description: 完整 TripInput（trip/days/items），只读快照
+        reportSnapshot:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: 渲染快照 {days[{dayNo,date,bbox,items[]}]}
+        datasourceVersions:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: 数据源版本（高德、知识库、规则集等）
+
     HealthData:
       type: object
       required: [status, version, timestamp, components]
@@ -569,6 +1072,66 @@ components:
           enum: [true]
         data:
           $ref: '#/components/schemas/TripDto'
+        traceId:
+          type: string
+
+    JobAcceptedResponse:
+      type: object
+      required: [status, message, success, data, traceId]
+      properties:
+        status:
+          type: integer
+          enum: [0]
+          example: 0
+        message:
+          type: string
+          enum: ['']
+          example: ''
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/JobAccepted'
+        traceId:
+          type: string
+
+    JobStatusResponse:
+      type: object
+      required: [status, message, success, data, traceId]
+      properties:
+        status:
+          type: integer
+          enum: [0]
+          example: 0
+        message:
+          type: string
+          enum: ['']
+          example: ''
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/JobStatusDto'
+        traceId:
+          type: string
+
+    ReportResponse:
+      type: object
+      required: [status, message, success, data, traceId]
+      properties:
+        status:
+          type: integer
+          enum: [0]
+          example: 0
+        message:
+          type: string
+          enum: ['']
+          example: ''
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/Report'
         traceId:
           type: string
 

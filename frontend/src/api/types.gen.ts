@@ -62,6 +62,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 保存编辑并锁定行程输入
+         * @description 覆盖式保存行程项（按天分组）。用于步骤 1 编辑与确认：用户完成增删改、排序、跨天移动后一次性提交。
+         *
+         *     约束：每天 ≤10 项；固定预约项（fixedBooking=true）不可删除、跨天移动或换序；行程存在运行中的
+         *     校验/修正任务时返回 40901。`lock=true` 表示确认并锁定输入（DRAFT→READY），后续校验以锁定后的
+         *     行程快照为唯一输入。请求体只接收用户编辑字段，durationMin / environment 等解析字段由服务端补齐。
+         */
+        put: operations["updateTripItems"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 提交校验任务
+         * @description 创建异步校验任务并立即返回 202 与 jobId；进度与结果通过 `GET /api/validation-jobs/{jobId}` 轮询。
+         *
+         *     幂等：同一行程同一输入哈希在 10 秒内重复提交返回已有 jobId；`force=true` 时忽略幂等复用。
+         *     行程不存在返回 40401；行程没有可校验的项目返回 42201；已有运行中的任务返回 40901；触发限流返回 42901。
+         */
+        post: operations["submitValidation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/validation-jobs/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 轮询校验任务状态
+         * @description 返回任务类型、阶段（DATA/LOCAL/NETWORK/DONE）、状态（六态）、进度百分比与结果摘要。
+         *     任务完成后 `runId` 可用于读取报告；失败时 `errorCode` 给出错误码。
+         *
+         *     界面五阶段（受理任务、POI 解析、时间轴调度、规则判定、生成报告）是展示口径，
+         *     由 status/stage/progress 推导：QUEUED 对应受理任务，DATA 对应 POI 解析，
+         *     LOCAL/NETWORK 对应时间轴调度与规则判定（节点推进可结合 progress），DONE 对应生成报告。
+         *     机器阶段枚举仍为四个值，不额外增加第五个阶段值。
+         */
+        get: operations["getValidationJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 获取校验报告
+         * @description 只读最近一次（或指定 runId）的校验运行快照，不重算：findings 按天分组由 `itemRef.dayNo` 表达。
+         *     阶段二报告雏形包含 findings 与输入快照，`score` 在评分接入前为 null。
+         */
+        get: operations["getReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -87,6 +181,36 @@ export interface components {
          * @enum {string}
          */
         TripStatus: "DRAFT" | "READY" | "VALIDATED";
+        /**
+         * @description 判定级别；显示层 unknown / N-A，不参与扣分与 pass 统计
+         * @enum {string}
+         */
+        FindingLevel: "PASS" | "WARN" | "FAIL" | "UNKNOWN" | "NA";
+        /**
+         * @description 规则码；R1.1–R4.2 为主规则，W1 天气，其余为辅助项
+         * @enum {string}
+         */
+        RuleCode: "R1.1" | "R1.2" | "R2.1" | "R2.2" | "R2.3" | "R2.4" | "R3.1" | "R3.2" | "R4.1" | "R4.2" | "W1" | "UNKNOWN_CATEGORY" | "MISSING_ORIGIN" | "MISSING_MEAL";
+        /**
+         * @description 任务类型
+         * @enum {string}
+         */
+        JobType: "VALIDATE" | "REPAIR";
+        /**
+         * @description 任务阶段
+         * @enum {string}
+         */
+        JobStage: "DATA" | "LOCAL" | "NETWORK" | "DONE";
+        /**
+         * @description 任务状态；PARTIAL 表示部分有效结果仍可用
+         * @enum {string}
+         */
+        JobStatus: "QUEUED" | "RUNNING" | "PARTIAL" | "DONE" | "FAILED" | "CANCELLED";
+        /**
+         * @description 校验运行收敛状态
+         * @enum {string}
+         */
+        RunStatus: "CONVERGED" | "NOT_CONVERGED";
         /**
          * @description 项目环境
          * @enum {string}
@@ -269,6 +393,168 @@ export interface components {
             /** @example 1.0.0 */
             rulesetVersion?: string;
         };
+        TripDayInput: {
+            /** @description 天序号，从 1 开始 */
+            dayNo: number;
+            /**
+             * @description 当天开始时刻 HH:mm 或 HH:mm:ss；缺省沿用 09:00
+             * @example 09:00
+             */
+            dayStartTime?: string;
+        };
+        TripItemInput: {
+            /** @description 所属天序号 */
+            dayNo: number;
+            /** @description 当天序号；缺省按 items 数组内的出现顺序由服务端赋值 */
+            orderNo?: number;
+            /** @description 高德 POI ID；缺失时按名称与坐标校验 */
+            amapPoiId?: string | null;
+            /** @example 陈家祠 */
+            poiName: string;
+            /** Format: double */
+            lng?: number | null;
+            /** Format: double */
+            lat?: number | null;
+            /**
+             * @description 用户请求开始时刻
+             * @example 10:00
+             */
+            requestedStartTime?: string | null;
+            /** @description 用户声明的通勤时长（分钟），用于 R2.1 对比 */
+            declaredCommuteMin?: number | null;
+            /** @description 该项交通方式；缺省沿用行程级设置 */
+            transportMode?: components["schemas"]["TransportMode"] | null;
+            /** @description 固定预约项；锁定后不可删除、跨天移动或换序；缺省 false */
+            fixedBooking?: boolean;
+            /** @description 必去项，修正时不可删除；缺省 false */
+            mustVisit?: boolean;
+        };
+        /**
+         * @description 步骤 1 的编辑集。服务端按 `dayNo` 覆盖保存 `trip_day` 与 `trip_item` 初稿；
+         *     durationMin / environment 等解析字段不接受客户端输入，由类别规则补齐。
+         */
+        TripItemsUpdateReq: {
+            days: components["schemas"]["TripDayInput"][];
+            /** @description 全部天的行程项，每天最多 10 项 */
+            items: components["schemas"]["TripItemInput"][];
+            /** @description 是否确认并锁定输入；true 时行程状态由 DRAFT 置为 READY；缺省 false */
+            lock?: boolean;
+        };
+        /** @description 提交校验任务的可选请求体；空体等价于 force=false */
+        ValidationSubmitReq: {
+            /** @description 忽略 10 秒幂等复用，强制新建任务；缺省 false */
+            force?: boolean;
+        };
+        JobAccepted: {
+            /**
+             * Format: int64
+             * @example 12
+             */
+            jobId: number;
+        };
+        JobStatusDto: {
+            /**
+             * Format: int64
+             * @example 12
+             */
+            jobId: number;
+            type: components["schemas"]["JobType"];
+            stage: components["schemas"]["JobStage"];
+            status: components["schemas"]["JobStatus"];
+            /**
+             * @description 进度百分比
+             * @example 60
+             */
+            progress: number;
+            /**
+             * Format: int64
+             * @description 任务完成后的运行 ID，可用于读取报告
+             * @example 34
+             */
+            runId?: number | null;
+            /**
+             * @description 结果摘要，例如发现条数与 fail 数量
+             * @example 共 6 条发现，2 条 fail
+             */
+            resultSummary?: string | null;
+            /**
+             * @description 失败时的业务错误码（如 50001/50201）
+             * @example 50001
+             */
+            errorCode?: string | null;
+        };
+        ItemRef: {
+            dayNo: number;
+            orderNo: number;
+        };
+        Finding: {
+            /** @description 关联行程项；trip 级规则（如 R4.1）可为空 */
+            itemRef?: components["schemas"]["ItemRef"] | null;
+            ruleCode: components["schemas"]["RuleCode"];
+            /** @example 1.0.0 */
+            ruleVersion: string;
+            level: components["schemas"]["FindingLevel"];
+            /** @description 判定证据 facts；键随规则而定 */
+            evidence: {
+                [key: string]: unknown;
+            };
+            /** @description 修正建议 */
+            suggestion?: string | null;
+            /**
+             * @description 原始扣分；unknown / NA 为 0
+             * @example 12
+             */
+            penalty: number;
+            /** @description 是否受封顶影响（仅展示、不扣分） */
+            capped: boolean;
+            /**
+             * @description 时长来源，如 poi_category_rule@v1 / fallback_rule
+             * @example poi_category_rule@v1
+             */
+            durationSource?: string | null;
+        };
+        Report: {
+            /**
+             * Format: int64
+             * @example 34
+             */
+            runId: number;
+            /**
+             * Format: int64
+             * @example 7
+             */
+            tripId: number;
+            /** @example 1.0.0 */
+            rulesetVersion: string;
+            /** @example 8f3ac27d */
+            configHash: string;
+            /**
+             * @description 可行性评分；阶段二评分接入前为 null
+             * @example 92
+             */
+            score?: number | null;
+            /** @description 运行收敛状态；阶段二可为 null */
+            status?: components["schemas"]["RunStatus"] | null;
+            /**
+             * @description 修正迭代次数
+             * @default 0
+             */
+            iterations: number;
+            /** @description 按天分组的判定结果由 itemRef.dayNo 表达 */
+            findings: components["schemas"]["Finding"][];
+            /** @description 完整 TripInput（trip/days/items），只读快照 */
+            inputSnapshot: {
+                [key: string]: unknown;
+            };
+            /** @description 渲染快照 {days[{dayNo,date,bbox,items[]}]} */
+            reportSnapshot?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description 数据源版本（高德、知识库、规则集等） */
+            datasourceVersions?: {
+                [key: string]: unknown;
+            } | null;
+        };
         HealthData: {
             /** @example UP */
             status: string;
@@ -317,6 +603,54 @@ export interface components {
             /** @enum {boolean} */
             success: true;
             data: components["schemas"]["TripDto"];
+            traceId: string;
+        };
+        JobAcceptedResponse: {
+            /**
+             * @example 0
+             * @enum {integer}
+             */
+            status: 0;
+            /**
+             * @example
+             * @enum {string}
+             */
+            message: "";
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["JobAccepted"];
+            traceId: string;
+        };
+        JobStatusResponse: {
+            /**
+             * @example 0
+             * @enum {integer}
+             */
+            status: 0;
+            /**
+             * @example
+             * @enum {string}
+             */
+            message: "";
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["JobStatusDto"];
+            traceId: string;
+        };
+        ReportResponse: {
+            /**
+             * @example 0
+             * @enum {integer}
+             */
+            status: 0;
+            /**
+             * @example
+             * @enum {string}
+             */
+            message: "";
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["Report"];
             traceId: string;
         };
         ErrorResponse: {
@@ -368,6 +702,16 @@ export interface components {
                 "application/json": components["schemas"]["ErrorResponse"];
             };
         };
+        /** @description 任务重复提交或状态冲突（40901） */
+        Conflict: {
+            headers: {
+                "X-Trace-Id": components["headers"]["XTraceId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
         /** @description 行程、报告或任务不存在（40401） */
         NotFound: {
             headers: {
@@ -380,6 +724,16 @@ export interface components {
         };
         /** @description 行程内容不满足业务约束（42201） */
         Unprocessable: {
+            headers: {
+                "X-Trace-Id": components["headers"]["XTraceId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description 触发限流（42901），按 Retry-After 退避 */
+        TooManyRequests: {
             headers: {
                 "X-Trace-Id": components["headers"]["XTraceId"];
                 [name: string]: unknown;
@@ -402,6 +756,10 @@ export interface components {
     parameters: {
         /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
         InviteCode: string;
+        /** @description 行程 ID */
+        TripId: number;
+        /** @description 校验任务 ID */
+        JobId: number;
     };
     requestBodies: never;
     headers: {
@@ -517,6 +875,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TripResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateTripItems: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                "X-Invite-Code": components["parameters"]["InviteCode"];
+            };
+            path: {
+                /** @description 行程 ID */
+                id: components["parameters"]["TripId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripItemsUpdateReq"];
+            };
+        };
+        responses: {
+            /** @description 保存成功，返回更新后的行程投影 */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    submitValidation: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                "X-Invite-Code": components["parameters"]["InviteCode"];
+            };
+            path: {
+                /** @description 行程 ID */
+                id: components["parameters"]["TripId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ValidationSubmitReq"];
+            };
+        };
+        responses: {
+            /** @description 任务已受理 */
+            202: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAcceptedResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getValidationJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 校验任务 ID */
+                jobId: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 查询成功 */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStatusResponse"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getReport: {
+        parameters: {
+            query?: {
+                /** @description 运行 ID；缺省返回该行程最近一次运行 */
+                runId?: number;
+            };
+            header?: never;
+            path: {
+                /** @description 行程 ID */
+                id: components["parameters"]["TripId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 查询成功 */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportResponse"];
                 };
             };
             404: components["responses"]["NotFound"];

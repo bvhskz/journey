@@ -19,9 +19,9 @@ journey/
 └─ .npmrc         npmmirror 源
 ```
 
-## 当前进度（阶段一）
+## 当前进度
 
-已完成：
+阶段一已完成：
 
 - GitHub Actions 两个 job：后端 `mvn test`、前端 `pnpm build` + `pnpm test`（PR 与任意分支 push 均触发）
 - Spring Boot 4.1.1 骨架、`application.yml`（local）、`GET /api/health`
@@ -30,12 +30,18 @@ journey/
 - `docs/openapi.yaml` v1：`POST /api/trips`、`GET /api/trips/{id}`、`GET /api/health` + 统一错误响应
 - 前端类型生成脚本、MockMvc 契约冒烟测试
 - D：Flyway V1–V3、Trip/TripDay/TripItem 实体与仓储、`POST/GET /api/trips`
-- C：五步导航壳、步骤 1 表单与回显、API 封装、Vitest 冒烟（PR #6 待合并）
+- C：五步导航壳、步骤 1 表单与回显、API 封装、Vitest 冒烟
 
-待办（按实施计划分工）：
+阶段二进行中：
 
-- B：POI 数据、高德/大模型连通性（T1.10–T1.12，与 C 并行）
-- T1.17 真库联调、阶段验收与 tag `v0.1.0`
+- 2.1 契约与域接口：openapi v2 追加 `items / validate / job / report` 四端点，
+  Finding / Job / Report DTO 与枚举入库，前端类型重新生成
+
+待办（阶段二，实施计划附录 B）：
+
+- 2.2 知识库与开放时段（B）、2.3 三页界面 mock（C）、2.4 任务链机制（D）
+- 2.5 调度器与六条规则（A）、2.6 演示数据包（B）
+- 2.7 编排器接线（D）、2.8 全链真数据接线（C）、2.9 M3 验收与 tag `v0.2.0`
 
 > 阶段一骨架不连接数据库也能启动：Flyway 默认关闭，Hikari 延迟建连，JPA 不做启动期元数据探测。
 > D 落 `V1__init.sql` 后，用 `FLYWAY_ENABLED=true` 与 `DB_*` 环境变量开启真实迁移。
@@ -127,8 +133,9 @@ traceId 透传、非法请求（405）与未知路径（404）的统一错误格
 - 错误码：`40001/40101/40301/40401/40901/42201/42901/50001/50201/50301`（含义与 HTTP 映射见详设表 6-2）。
 - 写接口（POST/PUT/PATCH/DELETE）需携带 `X-Invite-Code`；阶段一 `app.invite-code` 为空时整体放行，
   M10 接入后强制校验，邀请码不得进入前端 bundle 与日志。
-- v1 冻结范围：`POST /api/trips`、`GET /api/trips/{id}`、`GET /api/health` 与统一错误响应。
-  其余接口（generate/validate/repair/report 等）在阶段二起追加，变更必须先改 `docs/openapi.yaml`。
+- v2（阶段二）在 v1 基础上追加：`PUT /api/trips/{id}/items`、`POST /api/trips/{id}/validate`、
+  `GET /api/validation-jobs/{jobId}`、`GET /api/trips/{id}/report`。
+  其余接口（generate/repair/export/admin 等）在后续阶段追加，变更必须先改 `docs/openapi.yaml`。
 
 ## CI
 
