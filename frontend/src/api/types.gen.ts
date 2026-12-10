@@ -485,10 +485,11 @@ export interface components {
         };
         ItemRef: {
             dayNo: number;
+            /** @description 当天序号；0 表示日级规则（作用于该天整体），1–10 表示具体行程项 */
             orderNo: number;
         };
         Finding: {
-            /** @description 关联行程项；trip 级规则（如 R4.1）可为空 */
+            /** @description 关联行程项；trip 级规则（如 R4.1）可为空；日级规则（如 R2.4）的 orderNo 为 0 */
             itemRef?: components["schemas"]["ItemRef"] | null;
             ruleCode: components["schemas"]["RuleCode"];
             /** @example 1.0.0 */

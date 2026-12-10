@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: 智能行程助手 API
-  version: 2.0.0
+  version: 2.0.1
   description: |
     智能行程助手后端接口契约 v2（阶段二，2026-12）。
 
@@ -909,15 +909,16 @@ components:
           maximum: 7
         orderNo:
           type: integer
-          minimum: 1
+          minimum: 0
           maximum: 10
+          description: 当天序号；0 表示日级规则（作用于该天整体），1–10 表示具体行程项
 
     Finding:
       type: object
       required: [ruleCode, ruleVersion, level, evidence, penalty, capped]
       properties:
         itemRef:
-          description: 关联行程项；trip 级规则（如 R4.1）可为空
+          description: 关联行程项；trip 级规则（如 R4.1）可为空；日级规则（如 R2.4）的 orderNo 为 0
           nullable: true
           allOf:
             - $ref: '#/components/schemas/ItemRef'
