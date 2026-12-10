@@ -5,6 +5,7 @@ import com.journey.api.dto.TripCreateReq;
 import com.journey.api.dto.TripDayDto;
 import com.journey.api.dto.TripDto;
 import com.journey.application.TripAppService;
+import com.journey.application.TripItemAppService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -56,6 +57,9 @@ class TripControllerTest {
 
     @MockitoBean
     private TripAppService tripAppService;
+
+    @MockitoBean
+    private TripItemAppService tripItemAppService;
 
     private static TripDto sampleDto() {
         return new TripDto(

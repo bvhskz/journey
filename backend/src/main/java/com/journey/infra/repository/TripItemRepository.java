@@ -14,4 +14,7 @@ public interface TripItemRepository extends JpaRepository<TripItemEntity, Long> 
     List<TripItemEntity> findByDayIdInOrderByDayIdAscOrderNoAsc(Collection<Long> dayIds);
 
     long countByDayId(Long dayId);
+
+    /** 批量统计多天的行程项总数（用于「无项目不进校验」判定）。 */
+    long countByDayIdIn(Collection<Long> dayIds);
 }
