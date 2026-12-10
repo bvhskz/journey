@@ -1,0 +1,180 @@
+{
+  "_meta": {
+    "purpose": "B-2.6 手写通勤 fixture：阶段二无真实路径规划，D 2.7 RuleDataProvider.commuteMinutes 按 amapPoiId 查表",
+    "built_by": "B（陈俊铭）",
+    "built_at": "2026-12-10",
+    "units": "minutes",
+    "key": "amapPoiId（缺失时退 name:<POI名称>）",
+    "failed_legs": [],
+    "caveat": "分钟数由 haversine 直线距离按 TRANSIT 25km/h + 5 分钟候车估算；非高德实测，阶段三换真实路径时替换。缺失 leg 返回 null（禁止默认通勤），与 D 2.7 口径一致。"
+  },
+  "origin": {
+    "name": "广州南站",
+    "lng": 113.269,
+    "lat": 22.988
+  },
+  "legs": [
+    {
+      "from": "ORIGIN",
+      "to": "B00140B59N",
+      "fromName": "广州南站",
+      "toName": "陈家祠",
+      "minutes": 43,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "B00140B59N",
+      "to": "B0IUPDSJHU",
+      "fromName": "陈家祠",
+      "toName": "永庆坊",
+      "minutes": 9,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "B0IUPDSJHU",
+      "to": "B0FFHOSSGH",
+      "fromName": "永庆坊",
+      "toName": "沙面",
+      "minutes": 14,
+      "mode": "WALKING",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "B0FFHOSSGH",
+      "to": "B00140WBI1",
+      "fromName": "沙面",
+      "toName": "广州塔",
+      "minutes": 25,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "ORIGIN",
+      "to": "B00140U6L3",
+      "fromName": "广州南站",
+      "toName": "广东省博物馆",
+      "minutes": 42,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "B00140U6L3",
+      "to": "B00140USZS",
+      "fromName": "广东省博物馆",
+      "toName": "南越王博物院",
+      "minutes": 19,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "B00140USZS",
+      "to": "B0014014AD",
+      "fromName": "南越王博物院",
+      "toName": "白云山",
+      "minutes": 21,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "ORIGIN",
+      "to": "B00140UHIZ",
+      "fromName": "广州南站",
+      "toName": "石室圣心大教堂",
+      "minutes": 40,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "B00140B59N",
+      "to": "B0FFHOSSGH",
+      "fromName": "陈家祠",
+      "toName": "沙面",
+      "minutes": 10,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "B00140WBI1",
+      "to": "B0IUPDSJHU",
+      "fromName": "广州塔",
+      "toName": "永庆坊",
+      "minutes": 26,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "B0IUPDSJHU",
+      "to": "B00140B59N",
+      "fromName": "永庆坊",
+      "toName": "陈家祠",
+      "minutes": 9,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "ORIGIN",
+      "to": "B0FFHOSSGH",
+      "fromName": "广州南站",
+      "toName": "沙面",
+      "minutes": 38,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "B00140WBI1",
+      "to": "B0014014AD",
+      "fromName": "广州塔",
+      "toName": "白云山",
+      "minutes": 26,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "ORIGIN",
+      "to": "name:测试未知POI",
+      "fromName": "广州南站",
+      "toName": "测试未知POI",
+      "minutes": 43,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "B00140B59N",
+      "to": "B00140WBI1",
+      "fromName": "陈家祠",
+      "toName": "广州塔",
+      "minutes": 25,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "B00140WBI1",
+      "to": "B00140B59N",
+      "fromName": "广州塔",
+      "toName": "陈家祠",
+      "minutes": 25,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "B0FFHOSSGH",
+      "to": "B0014014AD",
+      "fromName": "沙面",
+      "toName": "白云山",
+      "minutes": 28,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "B0014014AD",
+      "to": "B0IUPDSJHU",
+      "fromName": "白云山",
+      "toName": "永庆坊",
+      "minutes": 28,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    }
+  ]
+}

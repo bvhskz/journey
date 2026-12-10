@@ -1,0 +1,946 @@
+{
+  "_meta": {
+    "purpose": "B-2.6 expected 由 main 的 ValidationEngine 内存 provider 实跑生成（B26Replay），逐条对齐",
+    "built_at": "2026-12-10",
+    "provider": "B-2.2 CSV + commute_fixture.json，缺 origin 返回 null（与 D 2.7 一致）"
+  },
+  "expected": {
+    "C01_BASE_PASS": [
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 1
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 2
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 3
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 4
+        }
+      },
+      {
+        "ruleCode": "R2.4",
+        "level": "PASS",
+        "reason": "daySpan=510",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 2,
+          "orderNo": 1
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 2,
+          "orderNo": 2
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 2,
+          "orderNo": 3
+        }
+      },
+      {
+        "ruleCode": "R2.4",
+        "level": "PASS",
+        "reason": "daySpan=502",
+        "itemRef": {
+          "dayNo": 2,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.1",
+        "level": "PASS",
+        "reason": "index=1.0 actual=10819.58 best=10819.58",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.2",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.1",
+        "level": "PASS",
+        "reason": "index=1.0 actual=12487.36 best=12487.36",
+        "itemRef": {
+          "dayNo": 2,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.2",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 2,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R4.1",
+        "level": "PASS",
+        "reason": "coverage=1.0"
+      },
+      {
+        "ruleCode": "R4.2",
+        "level": "PASS",
+        "reason": "perCapita=199.00",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R4.2",
+        "level": "PASS",
+        "reason": "perCapita=10.00",
+        "itemRef": {
+          "dayNo": 2,
+          "orderNo": 0
+        }
+      }
+    ],
+    "C02_CLOSED_MONDAY": [
+      {
+        "ruleCode": "R2.3",
+        "level": "FAIL",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 1
+        }
+      },
+      {
+        "ruleCode": "R2.4",
+        "level": "PASS",
+        "reason": "daySpan=172",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.1",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.2",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R4.1",
+        "level": "PASS",
+        "reason": "coverage=1.0"
+      },
+      {
+        "ruleCode": "R4.2",
+        "level": "PASS",
+        "reason": "perCapita=0.00",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      }
+    ],
+    "C03_LUNCH_SEGMENT": [
+      {
+        "ruleCode": "R2.3",
+        "level": "FAIL",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 1
+        }
+      },
+      {
+        "ruleCode": "R2.4",
+        "level": "PASS",
+        "reason": "daySpan=270",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.1",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.2",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R4.1",
+        "level": "PASS",
+        "reason": "coverage=1.0"
+      },
+      {
+        "ruleCode": "R4.2",
+        "level": "PASS",
+        "reason": "perCapita=0.00",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      }
+    ],
+    "C04_LAST_ENTRY": [
+      {
+        "ruleCode": "R2.3",
+        "level": "FAIL",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 1
+        }
+      },
+      {
+        "ruleCode": "R2.4",
+        "level": "FAIL",
+        "reason": "daySpan=570",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.1",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.2",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R4.1",
+        "level": "PASS",
+        "reason": "coverage=1.0"
+      },
+      {
+        "ruleCode": "R4.2",
+        "level": "PASS",
+        "reason": "perCapita=0.00",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      }
+    ],
+    "C05_DAYSPAN_FAIL": [
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 1
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 2
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 3
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 4
+        }
+      },
+      {
+        "ruleCode": "R2.4",
+        "level": "FAIL",
+        "reason": "daySpan=690",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.1",
+        "level": "PASS",
+        "reason": "index=1.0 actual=10819.58 best=10819.58",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.2",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R4.1",
+        "level": "PASS",
+        "reason": "coverage=1.0"
+      },
+      {
+        "ruleCode": "R4.2",
+        "level": "PASS",
+        "reason": "perCapita=199.00",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      }
+    ],
+    "C06_MISSING_ORIGIN": [
+      {
+        "ruleCode": "MISSING_ORIGIN",
+        "level": "WARN",
+        "reason": "MISSING_ORIGIN",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "UNKNOWN",
+        "reason": "PATH_FAILED",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 1
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "UNKNOWN",
+        "reason": "PATH_FAILED",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 2
+        }
+      },
+      {
+        "ruleCode": "R2.4",
+        "level": "UNKNOWN",
+        "reason": "MISSING_ORIGIN",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.1",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.2",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R4.1",
+        "level": "PASS",
+        "reason": "coverage=1.0"
+      },
+      {
+        "ruleCode": "R4.2",
+        "level": "PASS",
+        "reason": "perCapita=10.00",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      }
+    ],
+    "C07_DETOUR": [
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 1
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 2
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 3
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 4
+        }
+      },
+      {
+        "ruleCode": "R2.4",
+        "level": "PASS",
+        "reason": "daySpan=444",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.1",
+        "level": "WARN",
+        "reason": "index=1.7796 actual=19254.53 best=10819.58",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.2",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R4.1",
+        "level": "PASS",
+        "reason": "coverage=1.0"
+      },
+      {
+        "ruleCode": "R4.2",
+        "level": "PASS",
+        "reason": "perCapita=199.00",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      }
+    ],
+    "C08_BACKTRACK": [
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 1
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 2
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 3
+        }
+      },
+      {
+        "ruleCode": "R2.4",
+        "level": "PASS",
+        "reason": "daySpan=271",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.1",
+        "level": "WARN",
+        "reason": "index=2.0 actual=3188.03 best=1594.02",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.2",
+        "level": "WARN",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R4.1",
+        "level": "PASS",
+        "reason": "coverage=1.0"
+      },
+      {
+        "ruleCode": "R4.2",
+        "level": "PASS",
+        "reason": "perCapita=20.00",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      }
+    ],
+    "C09_PREFERENCE_MISS": [
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 1
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 2
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 3
+        }
+      },
+      {
+        "ruleCode": "R2.4",
+        "level": "PASS",
+        "reason": "daySpan=479",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.1",
+        "level": "PASS",
+        "reason": "index=1.0 actual=16850.25 best=16850.25",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.2",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R4.1",
+        "level": "WARN",
+        "reason": "coverage=0.0"
+      },
+      {
+        "ruleCode": "R4.2",
+        "level": "PASS",
+        "reason": "perCapita=194.00",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      }
+    ],
+    "C10_BUDGET_WARN": [
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 1
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 2
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 3
+        }
+      },
+      {
+        "ruleCode": "R2.4",
+        "level": "PASS",
+        "reason": "daySpan=306",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.1",
+        "level": "PASS",
+        "reason": "index=1.0 actual=2645.0 best=2645.0",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.2",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R4.1",
+        "level": "PASS",
+        "reason": "coverage=1.0"
+      },
+      {
+        "ruleCode": "R4.2",
+        "level": "WARN",
+        "reason": "perCapita=10.00",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      }
+    ],
+    "C11_BUDGET_UNKNOWN": [
+      {
+        "ruleCode": "UNKNOWN_CATEGORY",
+        "level": "WARN",
+        "reason": "UNKNOWN_CATEGORY",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 1
+        }
+      },
+      {
+        "ruleCode": "R2.3",
+        "level": "UNKNOWN",
+        "reason": "PATH_FAILED",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 1
+        }
+      },
+      {
+        "ruleCode": "R2.4",
+        "level": "UNKNOWN",
+        "reason": "PATH_FAILED",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.1",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.2",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R4.1",
+        "level": "WARN",
+        "reason": "coverage=0.0"
+      },
+      {
+        "ruleCode": "R4.2",
+        "level": "UNKNOWN",
+        "reason": "PRICE_MISSING",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      }
+    ],
+    "C12_REQUEST_TIME": [
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 1
+        }
+      },
+      {
+        "ruleCode": "R2.4",
+        "level": "PASS",
+        "reason": "daySpan=113",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.1",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.2",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R4.1",
+        "level": "PASS",
+        "reason": "coverage=1.0"
+      },
+      {
+        "ruleCode": "R4.2",
+        "level": "PASS",
+        "reason": "perCapita=10.00",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      }
+    ],
+    "C13_NA_BRANCHES": [
+      {
+        "ruleCode": "R2.3",
+        "level": "PASS",
+        "reason": "",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 1
+        }
+      },
+      {
+        "ruleCode": "R2.4",
+        "level": "PASS",
+        "reason": "daySpan=150",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R2.4",
+        "level": "NA",
+        "reason": "EMPTY_DAY",
+        "itemRef": {
+          "dayNo": 2,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.1",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.2",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.1",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 2,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R3.2",
+        "level": "NA",
+        "reason": "LESS_THAN_3_POINTS",
+        "itemRef": {
+          "dayNo": 2,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R4.1",
+        "level": "NA",
+        "reason": "NO_PREFERENCES"
+      },
+      {
+        "ruleCode": "R4.2",
+        "level": "PASS",
+        "reason": "perCapita=10.00",
+        "itemRef": {
+          "dayNo": 1,
+          "orderNo": 0
+        }
+      },
+      {
+        "ruleCode": "R4.2",
+        "level": "NA",
+        "reason": "EMPTY_DAY",
+        "itemRef": {
+          "dayNo": 2,
+          "orderNo": 0
+        }
+      }
+    ]
+  }
+}

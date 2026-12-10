@@ -1,0 +1,2187 @@
+{
+  "_meta": {
+    "purpose": "阶段二 B-2.6 演示数据包：六条本地规则 + T3/T4/T5/T6/T7/T19/T20 场景",
+    "built_by": "B（陈俊铭）",
+    "built_at": "2026-12-10",
+    "schema_ref": "docs/openapi.yaml#/components/schemas/TripItemsUpdateReq（trip_input 可回放）",
+    "ruleset_version": "1.0.0",
+    "expected_format": "契约枚举（PASS/WARN/FAIL/UNKNOWN/NA）+ evidence.reason 码 + itemRef（dayNo/orderNo）",
+    "caveat": "石室圣心/赵少昂坐标为演示估算；expected 已按 main 的 ValidationEngine 内存 provider 实跑对齐。"
+  },
+  "cases": [
+    {
+      "caseId": "C01_BASE_PASS",
+      "name": "两日游全 pass 基线",
+      "purpose": "T7 / 六条规则全绿",
+      "rules": [
+        "R2.3",
+        "R2.4",
+        "R3.1",
+        "R3.2",
+        "R4.1",
+        "R4.2"
+      ],
+      "date": "2026-12-12",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": 2,
+        "pace": "STANDARD",
+        "budgetMin": 0,
+        "budgetMax": 800,
+        "tags": [
+          "博物馆",
+          "历史街区",
+          "城市地标"
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "trip_input": {
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          },
+          {
+            "dayNo": 2,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B00140B59N",
+            "poiName": "陈家祠",
+            "lng": 113.245448,
+            "lat": 23.12715,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": true,
+            "requestedStartTime": "10:30"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 2,
+            "amapPoiId": "B0IUPDSJHU",
+            "poiName": "永庆坊",
+            "lng": 113.237495,
+            "lat": 23.114821,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 3,
+            "amapPoiId": "B0FFHOSSGH",
+            "poiName": "沙面",
+            "lng": 113.244611,
+            "lat": 23.108002,
+            "transportMode": "WALKING",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 4,
+            "amapPoiId": "B00140WBI1",
+            "poiName": "广州塔",
+            "lng": 113.324521,
+            "lat": 23.106428,
+            "transportMode": "TRANSIT",
+            "fixedBooking": true,
+            "mustVisit": true,
+            "requestedStartTime": "16:00"
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 1,
+            "amapPoiId": "B00140U6L3",
+            "poiName": "广东省博物馆",
+            "lng": 113.326369,
+            "lat": 23.114763,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": true,
+            "requestedStartTime": "09:30"
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 2,
+            "amapPoiId": "B00140USZS",
+            "poiName": "南越王博物院",
+            "lng": 113.269853,
+            "lat": 23.126878,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 3,
+            "amapPoiId": "B0014014AD",
+            "poiName": "白云山",
+            "lng": 113.297041,
+            "lat": 23.180245,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          }
+        ],
+        "lock": true
+      },
+      "expected": {
+        "findings": [
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 2
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 3
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 4
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=510",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 2
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 3
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=502",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "PASS",
+            "reason": "index=1.0 actual=10819.58 best=10819.58",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "PASS",
+            "reason": "index=1.0 actual=12487.36 best=12487.36",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=199.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=10.00",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
+          }
+        ]
+      },
+      "engine_hints": {
+        "B00140B59N": {
+          "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆",
+            "历史文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
+        },
+        "B0IUPDSJHU": {
+          "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区",
+            "岭南文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "OUTDOOR"
+        },
+        "B0FFHOSSGH": {
+          "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区",
+            "欧式建筑"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "OUTDOOR"
+        },
+        "B00140WBI1": {
+          "categoryRuleKey": "temple_tower",
+          "tags": [
+            "城市地标",
+            "观景"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "INDOOR"
+        },
+        "B00140U6L3": {
+          "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆",
+            "历史文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 120,
+          "environment": "INDOOR"
+        },
+        "B00140USZS": {
+          "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆",
+            "历史文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "INDOOR"
+        },
+        "B0014014AD": {
+          "categoryRuleKey": "garden_park",
+          "tags": [
+            "自然公园",
+            "登高"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 180,
+          "environment": "OUTDOOR"
+        }
+      },
+      "notes": "B-2.2 快照终版；周末避开闭馆，Day1/Day2 均 < 9h。"
+    },
+    {
+      "caseId": "C02_CLOSED_MONDAY",
+      "name": "周一闭馆馆",
+      "purpose": "T3 / R2.3 closedDay",
+      "rules": [
+        "R2.3"
+      ],
+      "date": "2026-12-14",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-14",
+        "days": 1,
+        "pace": "STANDARD",
+        "budgetMin": 0,
+        "budgetMax": 800,
+        "tags": [
+          "博物馆"
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "trip_input": {
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B00140U6L3",
+            "poiName": "广东省博物馆",
+            "lng": 113.326369,
+            "lat": 23.114763,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false,
+            "requestedStartTime": "09:30"
+          }
+        ],
+        "lock": true
+      },
+      "expected": {
+        "findings": [
+          {
+            "ruleCode": "R2.3",
+            "level": "FAIL",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=172",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=0.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          }
+        ]
+      },
+      "engine_hints": {
+        "B00140U6L3": {
+          "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆",
+            "历史文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 120,
+          "environment": "INDOOR"
+        }
+      },
+      "notes": "广东省博物馆周一无开放时段行，引擎读 closedDay=weekly_closed。"
+    },
+    {
+      "caseId": "C03_LUNCH_SEGMENT",
+      "name": "跨午休时段",
+      "purpose": "T19 / R2.3 多开放段",
+      "rules": [
+        "R2.3"
+      ],
+      "date": "2026-12-15",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-15",
+        "days": 1,
+        "pace": "STANDARD",
+        "budgetMin": 0,
+        "budgetMax": 800,
+        "tags": [
+          "历史建筑"
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "trip_input": {
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B00140UHIZ",
+            "poiName": "石室圣心大教堂",
+            "lng": 113.251,
+            "lat": 23.118,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false,
+            "requestedStartTime": "12:30"
+          }
+        ],
+        "lock": true
+      },
+      "expected": {
+        "findings": [
+          {
+            "ruleCode": "R2.3",
+            "level": "FAIL",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=270",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=0.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          }
+        ]
+      },
+      "engine_hints": {
+        "B00140UHIZ": {
+          "categoryRuleKey": "temple_tower",
+          "tags": [
+            "历史建筑",
+            "宗教"
+          ],
+          "coordSource": "demo_estimated",
+          "durationMin": 60,
+          "environment": "INDOOR"
+        }
+      },
+      "notes": "石室周二 09:00–11:00 / 15:00–17:00 两段，12:30 不落在任一开放段。"
+    },
+    {
+      "caseId": "C04_LAST_ENTRY",
+      "name": "超过停止入场（任务书原样本）",
+      "purpose": "T3 / R2.3 lastEntry + R2.4 daySpan",
+      "rules": [
+        "R2.3",
+        "R2.4"
+      ],
+      "date": "2026-12-13",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-13",
+        "days": 1,
+        "pace": "STANDARD",
+        "budgetMin": 0,
+        "budgetMax": 800,
+        "tags": [
+          "博物馆"
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "trip_input": {
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B00140U6L3",
+            "poiName": "广东省博物馆",
+            "lng": 113.326369,
+            "lat": 23.114763,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false,
+            "requestedStartTime": "16:30"
+          }
+        ],
+        "lock": true
+      },
+      "expected": {
+        "findings": [
+          {
+            "ruleCode": "R2.3",
+            "level": "FAIL",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "FAIL",
+            "reason": "daySpan=570",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=0.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          }
+        ]
+      },
+      "engine_hints": {
+        "B00140U6L3": {
+          "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆",
+            "历史文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 120,
+          "environment": "INDOOR"
+        }
+      },
+      "notes": "任务书原样本：广东省博物馆周日 09:00–17:00、lastEntry 16:00、时长 120min；16:30 > lastEntry 且 18:30 > close → R2.3 FAIL；daySpan 09:00–18:30=9h30 > STANDARD 9h → R2.4 FAIL。"
+    },
+    {
+      "caseId": "C05_DAYSPAN_FAIL",
+      "name": "单日跨度超限",
+      "purpose": "T4/T20 / R2.4 daySpan",
+      "rules": [
+        "R2.4"
+      ],
+      "date": "2026-12-12",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": 1,
+        "pace": "STANDARD",
+        "budgetMin": 0,
+        "budgetMax": 800,
+        "tags": [
+          "历史街区",
+          "城市地标"
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "trip_input": {
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B00140B59N",
+            "poiName": "陈家祠",
+            "lng": 113.245448,
+            "lat": 23.12715,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false,
+            "requestedStartTime": "10:30"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 2,
+            "amapPoiId": "B0IUPDSJHU",
+            "poiName": "永庆坊",
+            "lng": 113.237495,
+            "lat": 23.114821,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 3,
+            "amapPoiId": "B0FFHOSSGH",
+            "poiName": "沙面",
+            "lng": 113.244611,
+            "lat": 23.108002,
+            "transportMode": "WALKING",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 4,
+            "amapPoiId": "B00140WBI1",
+            "poiName": "广州塔",
+            "lng": 113.324521,
+            "lat": 23.106428,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false,
+            "requestedStartTime": "19:00"
+          }
+        ],
+        "lock": true
+      },
+      "expected": {
+        "findings": [
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 2
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 3
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 4
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "FAIL",
+            "reason": "daySpan=690",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "PASS",
+            "reason": "index=1.0 actual=10819.58 best=10819.58",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=199.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          }
+        ]
+      },
+      "engine_hints": {
+        "B00140B59N": {
+          "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆",
+            "历史文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
+        },
+        "B0IUPDSJHU": {
+          "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区",
+            "岭南文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "OUTDOOR"
+        },
+        "B0FFHOSSGH": {
+          "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区",
+            "欧式建筑"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "OUTDOOR"
+        },
+        "B00140WBI1": {
+          "categoryRuleKey": "temple_tower",
+          "tags": [
+            "城市地标",
+            "观景"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "INDOOR"
+        }
+      },
+      "notes": "组长原违规样本：广州塔 19:00 + 90min，daySpan 11h30 > 9h。"
+    },
+    {
+      "caseId": "C06_MISSING_ORIGIN",
+      "name": "缺出发地",
+      "purpose": "R2.4 unknown + MISSING_ORIGIN",
+      "rules": [
+        "R2.4",
+        "MISSING_ORIGIN"
+      ],
+      "date": "2026-12-12",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": 1,
+        "pace": "STANDARD",
+        "budgetMin": 0,
+        "budgetMax": 800,
+        "tags": [
+          "历史街区"
+        ],
+        "origin": null,
+        "transportMode": "TRANSIT"
+      },
+      "trip_input": {
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B00140B59N",
+            "poiName": "陈家祠",
+            "lng": 113.245448,
+            "lat": 23.12715,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false,
+            "requestedStartTime": "10:30"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 2,
+            "amapPoiId": "B0IUPDSJHU",
+            "poiName": "永庆坊",
+            "lng": 113.237495,
+            "lat": 23.114821,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          }
+        ],
+        "lock": true
+      },
+      "expected": {
+        "findings": [
+          {
+            "ruleCode": "MISSING_ORIGIN",
+            "level": "WARN",
+            "reason": "MISSING_ORIGIN",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "UNKNOWN",
+            "reason": "PATH_FAILED",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "UNKNOWN",
+            "reason": "PATH_FAILED",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 2
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "UNKNOWN",
+            "reason": "MISSING_ORIGIN",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=10.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          }
+        ]
+      },
+      "engine_hints": {
+        "B00140B59N": {
+          "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆",
+            "历史文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
+        },
+        "B0IUPDSJHU": {
+          "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区",
+            "岭南文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "OUTDOOR"
+        }
+      },
+      "notes": "缺 origin：首段通勤不可判 → 各项 R2.3 PATH_FAILED unknown、R2.4 MISSING_ORIGIN unknown，另有 MISSING_ORIGIN WARN。"
+    },
+    {
+      "caseId": "C07_DETOUR",
+      "name": "陈家祠→沙面→广州塔→永庆坊几何绕行",
+      "purpose": "T5 / R3.1 detour > 1.20",
+      "rules": [
+        "R3.1"
+      ],
+      "date": "2026-12-12",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": 1,
+        "pace": "STANDARD",
+        "budgetMin": 0,
+        "budgetMax": 800,
+        "tags": [
+          "历史街区",
+          "城市地标"
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "trip_input": {
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B00140B59N",
+            "poiName": "陈家祠",
+            "lng": 113.245448,
+            "lat": 23.12715,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 2,
+            "amapPoiId": "B0FFHOSSGH",
+            "poiName": "沙面",
+            "lng": 113.244611,
+            "lat": 23.108002,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 3,
+            "amapPoiId": "B00140WBI1",
+            "poiName": "广州塔",
+            "lng": 113.324521,
+            "lat": 23.106428,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 4,
+            "amapPoiId": "B0IUPDSJHU",
+            "poiName": "永庆坊",
+            "lng": 113.237495,
+            "lat": 23.114821,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          }
+        ],
+        "lock": true
+      },
+      "expected": {
+        "findings": [
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 2
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 3
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 4
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=444",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "WARN",
+            "reason": "index=1.7796 actual=19254.53 best=10819.58",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=199.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          }
+        ]
+      },
+      "engine_hints": {
+        "B00140B59N": {
+          "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆",
+            "历史文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
+        },
+        "B0FFHOSSGH": {
+          "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区",
+            "欧式建筑"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "OUTDOOR"
+        },
+        "B00140WBI1": {
+          "categoryRuleKey": "temple_tower",
+          "tags": [
+            "城市地标",
+            "观景"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "INDOOR"
+        },
+        "B0IUPDSJHU": {
+          "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区",
+            "岭南文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "OUTDOOR"
+        }
+      },
+      "notes": "4 项交错顺序，固定首点 2-opt 指数≈1.78 > 1.20。"
+    },
+    {
+      "caseId": "C08_BACKTRACK",
+      "name": "A→B→A 折返",
+      "purpose": "T6 / R3.2 backtrack + R3.1 detour",
+      "rules": [
+        "R3.2",
+        "R3.1"
+      ],
+      "date": "2026-12-12",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": 1,
+        "pace": "STANDARD",
+        "budgetMin": 0,
+        "budgetMax": 800,
+        "tags": [
+          "博物馆",
+          "历史街区"
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "trip_input": {
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B00140B59N",
+            "poiName": "陈家祠",
+            "lng": 113.245448,
+            "lat": 23.12715,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 2,
+            "amapPoiId": "B0IUPDSJHU",
+            "poiName": "永庆坊",
+            "lng": 113.237495,
+            "lat": 23.114821,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 3,
+            "amapPoiId": "B00140B59N",
+            "poiName": "陈家祠",
+            "lng": 113.245448,
+            "lat": 23.12715,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          }
+        ],
+        "lock": true
+      },
+      "expected": {
+        "findings": [
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 2
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 3
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=271",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "WARN",
+            "reason": "index=2.0 actual=3188.03 best=1594.02",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "WARN",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=20.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          }
+        ]
+      },
+      "engine_hints": {
+        "B00140B59N": {
+          "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆",
+            "历史文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
+        },
+        "B0IUPDSJHU": {
+          "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区",
+            "岭南文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "OUTDOOR"
+        }
+      },
+      "notes": "陈家祠→永庆坊→陈家祠：R3.2 折返 WARN（index 2.0），同时 R3.1 绕行 WARN。"
+    },
+    {
+      "caseId": "C09_PREFERENCE_MISS",
+      "name": "偏好标签未覆盖",
+      "purpose": "R4.1 coverage",
+      "rules": [
+        "R4.1"
+      ],
+      "date": "2026-12-12",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": 1,
+        "pace": "STANDARD",
+        "budgetMin": 0,
+        "budgetMax": 800,
+        "tags": [
+          "博物馆"
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "trip_input": {
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B0FFHOSSGH",
+            "poiName": "沙面",
+            "lng": 113.244611,
+            "lat": 23.108002,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 2,
+            "amapPoiId": "B00140WBI1",
+            "poiName": "广州塔",
+            "lng": 113.324521,
+            "lat": 23.106428,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 3,
+            "amapPoiId": "B0014014AD",
+            "poiName": "白云山",
+            "lng": 113.297041,
+            "lat": 23.180245,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          }
+        ],
+        "lock": true
+      },
+      "expected": {
+        "findings": [
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 2
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 3
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=479",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "PASS",
+            "reason": "index=1.0 actual=16850.25 best=16850.25",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "WARN",
+            "reason": "coverage=0.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=194.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          }
+        ]
+      },
+      "engine_hints": {
+        "B0FFHOSSGH": {
+          "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区",
+            "欧式建筑"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "OUTDOOR"
+        },
+        "B00140WBI1": {
+          "categoryRuleKey": "temple_tower",
+          "tags": [
+            "城市地标",
+            "观景"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "INDOOR"
+        },
+        "B0014014AD": {
+          "categoryRuleKey": "garden_park",
+          "tags": [
+            "自然公园",
+            "登高"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 180,
+          "environment": "OUTDOOR"
+        }
+      },
+      "notes": "tags 要求博物馆，三项 tags 均无博物馆，覆盖率 0 < 0.50。"
+    },
+    {
+      "caseId": "C10_BUDGET_WARN",
+      "name": "人均低于预算下界",
+      "purpose": "R4.2 budgetMin",
+      "rules": [
+        "R4.2"
+      ],
+      "date": "2026-12-12",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": 1,
+        "pace": "STANDARD",
+        "budgetMin": 100,
+        "budgetMax": 300,
+        "tags": [
+          "博物馆",
+          "历史街区"
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "trip_input": {
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B00140B59N",
+            "poiName": "陈家祠",
+            "lng": 113.245448,
+            "lat": 23.12715,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 2,
+            "amapPoiId": "B0IUPDSJHU",
+            "poiName": "永庆坊",
+            "lng": 113.237495,
+            "lat": 23.114821,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 3,
+            "amapPoiId": "B0FFHOSSGH",
+            "poiName": "沙面",
+            "lng": 113.244611,
+            "lat": 23.108002,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          }
+        ],
+        "lock": true
+      },
+      "expected": {
+        "findings": [
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 2
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 3
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=306",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "PASS",
+            "reason": "index=1.0 actual=2645.0 best=2645.0",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "WARN",
+            "reason": "perCapita=10.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          }
+        ]
+      },
+      "engine_hints": {
+        "B00140B59N": {
+          "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆",
+            "历史文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
+        },
+        "B0IUPDSJHU": {
+          "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区",
+            "岭南文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "OUTDOOR"
+        },
+        "B0FFHOSSGH": {
+          "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区",
+            "欧式建筑"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "OUTDOOR"
+        }
+      },
+      "notes": "人均约 7 < budgetMin 100。"
+    },
+    {
+      "caseId": "C11_BUDGET_UNKNOWN",
+      "name": "价格未知",
+      "purpose": "R4.2 unknown + UNKNOWN_CATEGORY + R2.3",
+      "rules": [
+        "R4.2",
+        "UNKNOWN_CATEGORY",
+        "R2.3"
+      ],
+      "date": "2026-12-12",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": 1,
+        "pace": "STANDARD",
+        "budgetMin": 0,
+        "budgetMax": 800,
+        "tags": [
+          "城市地标"
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "trip_input": {
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "TEST_UNKNOWN",
+            "poiName": "测试未知POI",
+            "lng": 113.27,
+            "lat": 23.13,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          }
+        ],
+        "lock": true
+      },
+      "expected": {
+        "findings": [
+          {
+            "ruleCode": "UNKNOWN_CATEGORY",
+            "level": "WARN",
+            "reason": "UNKNOWN_CATEGORY",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "UNKNOWN",
+            "reason": "PATH_FAILED",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "UNKNOWN",
+            "reason": "PATH_FAILED",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "WARN",
+            "reason": "coverage=0.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "UNKNOWN",
+            "reason": "PRICE_MISSING",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          }
+        ]
+      },
+      "engine_hints": {
+        "TEST_UNKNOWN": {
+          "categoryRuleKey": null,
+          "tags": [],
+          "coordSource": "demo_estimated",
+          "durationMin": null,
+          "environment": null
+        }
+      },
+      "notes": "TEST_UNKNOWN 不在知识库：UNKNOWN_CATEGORY WARN、R2.3 NO_OPEN_PERIOD unknown、R4.2 PRICE_MISSING unknown。"
+    },
+    {
+      "caseId": "C12_REQUEST_TIME",
+      "name": "声明时刻早于最早可达",
+      "purpose": "T13/T14 / R2.2（阶段三）",
+      "rules": [
+        "R2.2"
+      ],
+      "date": "2026-12-12",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": 1,
+        "pace": "STANDARD",
+        "budgetMin": 0,
+        "budgetMax": 800,
+        "tags": [
+          "博物馆"
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "trip_input": {
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B00140B59N",
+            "poiName": "陈家祠",
+            "lng": 113.245448,
+            "lat": 23.12715,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false,
+            "requestedStartTime": "09:00"
+          }
+        ],
+        "lock": true
+      },
+      "expected": {
+        "findings": [
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=113",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=10.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          }
+        ]
+      },
+      "engine_hints": {
+        "B00140B59N": {
+          "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆",
+            "历史文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
+        }
+      },
+      "notes": "R2.2 阶段二引擎不产出 finding；阶段三接真实通勤后复验，接线时跳过本 case 断言。"
+    },
+    {
+      "caseId": "C13_NA_BRANCHES",
+      "name": "N/A 分支全覆盖",
+      "purpose": "V6_NA / R2.4、R3.1、R3.2、R4.1 N/A",
+      "rules": [
+        "R2.4",
+        "R3.1",
+        "R3.2",
+        "R4.1"
+      ],
+      "date": "2026-12-12",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": 2,
+        "pace": "STANDARD",
+        "budgetMin": 0,
+        "budgetMax": 800,
+        "tags": [],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "trip_input": {
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          },
+          {
+            "dayNo": 2,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B00140B59N",
+            "poiName": "陈家祠",
+            "lng": 113.245448,
+            "lat": 23.12715,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false,
+            "requestedStartTime": "10:30"
+          }
+        ],
+        "lock": true
+      },
+      "expected": {
+        "findings": [
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=150",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "NA",
+            "reason": "EMPTY_DAY",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "NA",
+            "reason": "NO_PREFERENCES"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=10.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "NA",
+            "reason": "EMPTY_DAY",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
+          }
+        ]
+      },
+      "engine_hints": {
+        "B00140B59N": {
+          "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆",
+            "历史文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
+        }
+      },
+      "notes": "Day1 仅 1 项 → R3.1/R3.2 N/A；tags=[] → R4.1 N/A；Day2 空日 → R2.4/R4.2/R3.1/R3.2 N/A。"
+    }
+  ]
+}
