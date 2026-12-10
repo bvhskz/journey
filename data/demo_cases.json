@@ -651,7 +651,7 @@
     },
     {
       "caseId": "C07_DETOUR",
-      "name": "北—西—东折返绕行",
+      "name": "陈家祠→沙面→广州塔→永庆坊几何绕行",
       "purpose": "T5 / R3.1 detour > 1.20",
       "rules": [
         "R3.1"
@@ -665,7 +665,6 @@
         "budgetMin": 0,
         "budgetMax": 800,
         "tags": [
-          "自然公园",
           "历史街区",
           "城市地标"
         ],
@@ -687,10 +686,10 @@
           {
             "dayNo": 1,
             "orderNo": 1,
-            "amapPoiId": "B0014014AD",
-            "poiName": "白云山",
-            "lng": 113.297041,
-            "lat": 23.180245,
+            "amapPoiId": "B00140B59N",
+            "poiName": "陈家祠",
+            "lng": 113.245448,
+            "lat": 23.12715,
             "transportMode": "TRANSIT",
             "fixedBooking": false,
             "mustVisit": false
@@ -716,6 +715,17 @@
             "transportMode": "TRANSIT",
             "fixedBooking": false,
             "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 4,
+            "amapPoiId": "B0IUPDSJHU",
+            "poiName": "永庆坊",
+            "lng": 113.237495,
+            "lat": 23.114821,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
           }
         ],
         "lock": true
@@ -725,16 +735,16 @@
           {
             "ruleCode": "R3.1",
             "level": "warn",
-            "reason": "实际路径约 1.5× 最优 2-opt 路径，> 1.20 阈值"
+            "reason": "固定首点 2-opt 指数≈1.78 > 1.20 阈值"
           }
         ]
       },
       "engine_hints": {
-        "B0014014AD": {
-          "categoryRuleKey": "garden_park",
+        "B00140B59N": {
+          "categoryRuleKey": "museum_art",
           "tags": [
-            "自然公园",
-            "登高"
+            "博物馆",
+            "历史文化"
           ],
           "coordSource": "amap_measured"
         },
@@ -753,9 +763,17 @@
             "观景"
           ],
           "coordSource": "amap_measured"
+        },
+        "B0IUPDSJHU": {
+          "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区",
+            "岭南文化"
+          ],
+          "coordSource": "amap_measured"
         }
       },
-      "notes": "origin 广州南站→白云山(北)→沙面(西)→广州塔(东)，明显绕行。"
+      "notes": "4 项交错顺序；按引擎口径（相邻项直线距离、固定首点 2-opt）实算指数 1.78。"
     },
     {
       "caseId": "C08_BACKTRACK",

@@ -230,16 +230,17 @@ def build_cases() -> list[dict]:
 
     # C07 绕行指数 > 1.20
     cases.append(case(
-        "C07_DETOUR", "北—西—东折返绕行", "T5 / R3.1 detour > 1.20",
+        "C07_DETOUR", "陈家祠→沙面→广州塔→永庆坊几何绕行", "T5 / R3.1 detour > 1.20",
         ["R3.1"], "2026-12-12",
-        trip("2026-12-12", ["自然公园", "历史街区", "城市地标"], 0, 800),
+        trip("2026-12-12", ["历史街区", "城市地标"], 0, 800),
         payload([
-            item("baiyunshan", 1),
+            item("chenjiaci", 1),
             item("shamian", 2),
             item("canton_tower", 3),
+            item("yongqingfang", 4),
         ]),
-        expected({"R3.1": "warn"}, {"R3.1": "实际路径约 1.5× 最优 2-opt 路径，> 1.20 阈值"}),
-        "origin 广州南站→白云山(北)→沙面(西)→广州塔(东)，明显绕行。",
+        expected({"R3.1": "warn"}, {"R3.1": "固定首点 2-opt 指数≈1.78 > 1.20 阈值"}),
+        "4 项交错顺序；按引擎口径（相邻项直线距离、固定首点 2-opt）实算指数 1.78。",
     ))
 
     # C08 折返 A→B→A

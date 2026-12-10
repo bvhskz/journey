@@ -87,20 +87,20 @@
       "source": "handwritten_fixture_haversine_25kmh_plus5"
     },
     {
-      "from": "ORIGIN",
-      "to": "baiyunshan",
-      "fromName": "广州南站",
-      "toName": "白云山",
-      "minutes": 57,
+      "from": "chenjiaci",
+      "to": "shamian",
+      "fromName": "陈家祠",
+      "toName": "沙面",
+      "minutes": 10,
       "mode": "TRANSIT",
       "source": "handwritten_fixture_haversine_25kmh_plus5"
     },
     {
-      "from": "baiyunshan",
-      "to": "shamian",
-      "fromName": "白云山",
-      "toName": "沙面",
-      "minutes": 28,
+      "from": "canton_tower",
+      "to": "yongqingfang",
+      "fromName": "广州塔",
+      "toName": "永庆坊",
+      "minutes": 26,
       "mode": "TRANSIT",
       "source": "handwritten_fixture_haversine_25kmh_plus5"
     },

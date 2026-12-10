@@ -5,7 +5,7 @@
 ### 改动内容
 
 1. **`data/demo_commute_fixture.json`** — A 明确点名的「2.6 手写通勤 fixture」：14 条 leg，分钟数由 haversine 按 TRANSIT 25km/h + 5min 候车估算；默认通勤 15、failedLegs 空，D 2.7 `RuleDataProvider.commuteMinutes` 可直接查表。
-2. **`data/demo_cases.json`** — 12 个演示场景：C01 全 pass 基线；C02 周一闭馆、C03 跨午休、C04 超 lastEntry（R2.3）；C05 daySpan 超限、C06 缺 origin（R2.4）；C07 绕行 >1.20（R3.1）；C08 A→B→A（R3.2）；C09 偏好覆盖不足（R4.1）；C10 预算下界、C11 价格缺失（R4.2）；C12 R2.2 阶段三预备样本。每 case 含 `trip` / `trip_input`（契约 v2 可回放）/ `engine_hints`（tags + categoryRuleKey）/ `expected`。
+2. **`data/demo_cases.json`** — 12 个演示场景：C01 全 pass 基线；C02 周一闭馆、C03 跨午休、C04 超 lastEntry（R2.3）；C05 daySpan 超限、C06 缺 origin（R2.4）；C07 绕行指数≈1.78（R3.1）；C08 A→B→A（R3.2）；C09 偏好覆盖不足（R4.1）；C10 预算下界、C11 价格缺失（R4.2）；C12 R2.2 阶段三预备样本。每 case 含 `trip` / `trip_input`（契约 v2 可回放）/ `engine_hints`（tags + categoryRuleKey）/ `expected`。
 3. **`data/gen_demo_data.py`** — 可复算生成脚本，重跑覆盖上述两个 JSON。
 4. **`docs/b-handover/B-2.6-交付说明.md`** — 数据口径、场景清单、给 D 2.7 的接线指引、自检结果。
 
