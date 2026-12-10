@@ -66,7 +66,8 @@ export function nextJob(scenario: Scenario, current: JobStatusDto): JobStatusDto
 // 由 status/stage 推导 UI 五节点下标
 export function deriveStageIndex(j: JobStatusDto): number {
     if (j.status === 'QUEUED') return 0
-    if (j.status === 'DONE' || j.status === 'PARTIAL') return 4
+    if (j.status === 'DONE') return 5     // 全部完成，5 个节点都不再是「进行中」
+    if (j.status === 'PARTIAL') return 4  // 部分成功，停在最后一步
     const map: Record<JobStage, number> = { DATA: 1, LOCAL: 2, NETWORK: 3, DONE: 4 }
     return map[j.stage]
 }

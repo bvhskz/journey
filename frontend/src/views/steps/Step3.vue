@@ -97,7 +97,7 @@ function switchMode(mode: 'list' | 'map') {
         <el-alert type="info" title="交互地图为 P1，本阶段展示静态示意" show-icon :closable="false" />
         <div v-for="d in state.days" :key="d.id" class="map-day">
           <b>Day {{ d.orderNo }}</b>
-          <span v-for="i in d.items" :key="i.id" class="poi-dot">
+          <span v-for="i in d.items" :key="i.id" class="poi-dot" @click="locate(d.orderNo,i.orderNo)">
             {{ i.orderNo }}. {{ i.poiName }}
             <template v-if="i.lng">（{{ i.lng }}, {{ i.lat }}）</template>
           </span>
@@ -134,6 +134,9 @@ function switchMode(mode: 'list' | 'map') {
             {{ f.ruleCode }} · {{ LEVEL_LABEL[f.level] }}
           </el-tag>
         </div>
+
+        <!-- key 里拼 highlight：el-table 的行 class 不会随 row-class-name 的输入变化重算，
+             只能靠重挂载强制刷新高亮，勿删 -->
 
         <el-table :data="d.items" :key = "`${d.id}-${state.highlight?.dayNo ?? 0}-${state.highlight?.orderNo ?? 0}`" :row-class-name="rowClass" size="small">
           <el-table-column prop="orderNo" label="#" width="50" />
@@ -201,7 +204,7 @@ function switchMode(mode: 'list' | 'map') {
 .day-rules { margin-bottom: 10px; font-size: 13px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .rule-chip { cursor: pointer; margin-right: 4px; }
 .map-day { margin: 12px 0; display: flex; gap: 10px; flex-wrap: wrap; }
-.poi-dot { background: var(--color-bg, #f5f7fa); padding: 4px 10px; border-radius: 12px; font-size: 13px; }
+.poi-dot { background: var(--color-bg, #f5f7fa); padding: 4px 10px; border-radius: 12px; font-size: 13px; cursor: pointer;}
 .map-failed { text-align: center; }
 :deep(.is-highlight) td { background: #ffe1a8 !important; }
 :deep(.is-highlight) td:first-child { box-shadow: inset 3px 0 0 #e6a23c; }

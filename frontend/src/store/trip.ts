@@ -37,6 +37,9 @@ export function useTripStore() {
     }
 
     function setHighlight(dayNo: number, orderNo: number) {
+        // 值未变化时不重新赋值：highlight 对象身份一变，Step3 的 watcher 会再次触发 locate，
+        // locate 又调 setHighlight，形成自触发的无限递归
+        if (state.highlight?.dayNo === dayNo && state.highlight?.orderNo === orderNo) return
         state.highlight = { dayNo, orderNo }
     }
 

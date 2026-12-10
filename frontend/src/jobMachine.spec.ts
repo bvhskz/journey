@@ -45,7 +45,7 @@ describe('jobMachine', () => {
         expect(deriveStageIndex({ ...base, status: 'RUNNING', stage: 'DATA' })).toBe(1)
         expect(deriveStageIndex({ ...base, status: 'RUNNING', stage: 'LOCAL' })).toBe(2)
         expect(deriveStageIndex({ ...base, status: 'RUNNING', stage: 'NETWORK' })).toBe(3)
-        expect(deriveStageIndex({ ...base, status: 'DONE', stage: 'DONE' })).toBe(4)
+        expect(deriveStageIndex({ ...base, status: 'DONE', stage: 'DONE' })).toBe(5)
     })
 
     it('FAILED 停在出错的 stage', () => {
