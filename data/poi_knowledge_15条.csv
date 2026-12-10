@@ -1,0 +1,16 @@
+﻿poi_key,amap_poi_id,name,city,category_rule_key,closed_dates_json,duration_override_min,environment_override,price_min,price_max,source,confidence,checked_at,ruleset_version
+chenjiaci,B00140B59N,陈家祠,广州,museum_art,[],60,INDOOR,10,10,https://gz.bendibao.com/edu/2010519/edu370420.shtml ; 高德POI实测typecode=140100,MEDIUM,2026-12-08,1.0.0
+guangdong_museum,B00140U6L3,广东省博物馆,广州,museum_art,[],120,INDOOR,0,0,https://www.gdmuseum.org.cn/col666/list ; 高德POI实测typecode=140100,MEDIUM,2026-12-08,1.0.0
+canton_tower,B00140WBI1,广州塔,广州,temple_tower,[],90,INDOOR,150,228,https://gz.bendibao.com/tour/2014823/332933.html ; 高德POI实测typecode=110202,MEDIUM,2026-12-08,1.0.0
+shamian,B0FFHOSSGH,沙面,广州,historic_street,[],90,OUTDOOR,0,0,https://m.ly.com/scenery_2/ ; 高德POI实测typecode=190700,MEDIUM,2026-12-08,1.0.0
+yongqingfang,B0IUPDSJHU,永庆坊,广州,historic_street,[],60,OUTDOOR,0,0,https://m.ctrip.com/ ; 高德POI实测typecode=110200,MEDIUM,2026-12-08,1.0.0
+baiyunshan,B0014014AD,白云山,广州,garden_park,[],180,OUTDOOR,5,5,https://www.baiyunshan.com.cn/bys/jqzn/jqzn.shtml ; 高德POI实测typecode=110202,MEDIUM,2026-12-08,1.0.0
+nanyuewang,B00140USZS,南越王博物院,广州,museum_art,[],90,INDOOR,0,10,https://www.nywmuseum.org.cn/ ; 高德POI实测typecode=140100,MEDIUM,2026-12-08,1.0.0
+yuexiu_park,B00140BNNF,越秀公园,广州,garden_park,[],90,OUTDOOR,0,0,https://news.qq.com/rain/a/20260728A00X3F00 ; 高德POI实测typecode=110101,MEDIUM,2026-12-10,1.0.0
+sun_yat_sen_memorial,B00140UFHC,中山纪念堂,广州,temple_tower,[],60,INDOOR,10,10,https://www.yuexiu.gov.cn/zjyx/yxjd/gzjdgms/content/post_8659223.html ; 高德POI实测typecode=110204|110202,MEDIUM,2026-12-10,1.0.0
+beijing_road,B00141RH20,北京路步行街,广州,commercial_street,[],60,OUTDOOR,0,0,高德POI实测typecode=110200 ; 全天开放步行街,MEDIUM,2026-12-10,1.0.0
+cantonese_opera_museum,B0FFF2FCXB,粤剧艺术博物馆,广州,museum_art,[],90,INDOOR,0,0,https://mp.weixin.qq.com/s?__biz=MzYzMTM0NDA1NA==&mid=2247539451 ; 高德POI实测typecode=140100,MEDIUM,2026-12-10,1.0.0
+guangzhou_museum,B00140T14E,广州博物馆(镇海楼展区),广州,museum_art,[],60,INDOOR,10,10,https://www.gz.gov.cn/zt/hcwl/ycdy/csdb/content/post_11065014.html ; 高德POI实测typecode=140200|140100,MEDIUM,2026-12-10,1.0.0
+sacred_heart_cathedral,B00140UHIZ,石室圣心大教堂,广州,temple_tower,[{"date":"2026-12-20","reason":"每月第三个周日全天不开放","source":"去哪儿景点说明","checked_at":"2026-12-10"}],60,INDOOR,0,0,https://travelnews.qunar.com/ugc/guangzhou-sacred-heart-cathedral-half-day ; 高德POI实测typecode=110206,MEDIUM,2026-12-10,1.0.0
+guangxiao_temple,B00140BAAA,光孝寺,广州,temple_tower,[],60,OUTDOOR,0,0,https://m.ly.com/scenery_2/ ; 高德POI实测typecode=110205,MEDIUM,2026-12-10,1.0.0
+zhao_shaoang_residence,B0M6VAIWB9,赵少昂旧居陈列馆,广州,museum_art,[],45,INDOOR,0,0,https://mp.weixin.qq.com/s?__biz=MzYzMTM0NDA1NA==&mid=2247539451 ; 高德POI实测typecode=110200 ; 午休分段场馆,MEDIUM,2026-12-10,1.0.0
