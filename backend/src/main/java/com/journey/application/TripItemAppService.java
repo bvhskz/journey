@@ -25,6 +25,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -68,9 +70,14 @@ public class TripItemAppService {
 
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
 
-    /** 视为「运行中」的任务状态，用于 40901 判定。 */
+    /**
+     * 视为「运行中」的任务状态，用于 40901 判定。
+     *
+     * <p>只含 QUEUED / RUNNING。{@code PARTIAL} 属终态（{@code isFinished() == true}）：
+     * 部分阶段失败但结果可用，行程输入应允许继续编辑。
+     */
     private static final Set<JobStatus> ACTIVE_JOB_STATUSES =
-            EnumSet.of(JobStatus.QUEUED, JobStatus.RUNNING, JobStatus.PARTIAL);
+            EnumSet.of(JobStatus.QUEUED, JobStatus.RUNNING);
 
     private final TripRepository tripRepository;
     private final TripDayRepository tripDayRepository;
@@ -106,21 +113,22 @@ public class TripItemAppService {
             throw new BizException(ErrorCode.CONFLICT, "行程存在运行中的校验任务，暂不可编辑");
         }
 
-        // 2. 校验 days / items 的编号一致性与每天上限
+        // 2. 校验 days 覆盖全部天序，再按数组顺序补 orderNo，最后做重复与上限校验
         Map<Integer, TripItemsUpdateReq.DayInput> dayByNo = indexDays(req);
+        validateDaysCoverage(trip, dayByNo);
         Map<Integer, List<TripItemsUpdateReq.ItemInput>> itemsByDayNo = groupItems(req, dayByNo);
+        itemsByDayNo = fillMissingOrderNo(itemsByDayNo);
         validateItemLimits(itemsByDayNo);
 
-        // 3. 固定预约项保护：删除 / 跨天移动 / 换序
-        validateFixedBookings(tripId, itemsByDayNo, dayByNo);
+        // 3. 固定预约项保护：删除 / 跨天移动 / 换序 / 同槽替换
+        validateFixedBookings(tripId, itemsByDayNo);
 
         // 4. 重建 trip_day 与 trip_item（覆盖式）
-        List<TripDayEntity> existingDays = tripDayRepository.findByTripIdOrderByOrderNoAsc(tripId);
-        deleteAllItems(existingDays);
-        if (!existingDays.isEmpty()) {
-            tripDayRepository.deleteAll(existingDays);
-            tripDayRepository.flush();
-        }
+        //    必须通过 trip.dayPlans 集合清空：该集合是 cascade=ALL + orphanRemoval，
+        //    Hibernate 会级联删除 trip_item 与 trip_day。若绕开集合直接 deleteAll，
+        //    集合里仍持有已删实体，提交时会因孤儿判定与已删记录冲突而报错。
+        trip.getDayPlans().clear();
+        tripDayRepository.flush();
 
         for (TripItemsUpdateReq.DayInput dayInput : sortDays(dayByNo)) {
             LocalTime dayStart = parseTime(dayInput.dayStartTime(), DEFAULT_DAY_START_TIME);
@@ -172,6 +180,70 @@ public class TripItemAppService {
         return grouped;
     }
 
+    /**
+     * 校验 days 覆盖行程的全部天序（1..trip.days），避免只提交子集导致
+     * {@code trip.days=2} 但实际只剩 day2 的不一致。
+     */
+    private void validateDaysCoverage(TripEntity trip, Map<Integer, TripItemsUpdateReq.DayInput> dayByNo) {
+        int totalDays = trip.getDays() == null ? dayByNo.size() : trip.getDays();
+        for (int dayNo = 1; dayNo <= totalDays; dayNo++) {
+            if (!dayByNo.containsKey(dayNo)) {
+                throw new BizException(ErrorCode.UNPROCESSABLE,
+                        "days 必须覆盖行程的全部 " + totalDays + " 天，缺少第 " + dayNo + " 天");
+            }
+        }
+        for (Integer dayNo : dayByNo.keySet()) {
+            if (dayNo > totalDays) {
+                throw new BizException(ErrorCode.UNPROCESSABLE,
+                        "天序号超出行程天数 " + totalDays + ": " + dayNo);
+            }
+        }
+    }
+
+    /**
+     * 契约：{@code TripItemInput.orderNo} 可选，缺省时服务端按 items 数组顺序赋值。
+     *
+     * <p>补号必须在重复校验与落库之前，否则 {@code null} 会同时引发「重复序号」误报
+     * 与 {@code order_no NOT NULL} 的 500。已显式给出的序号保持原值，缺省项按出现顺序
+     * 依次取当天最小可用序号。
+     */
+    private Map<Integer, List<TripItemsUpdateReq.ItemInput>> fillMissingOrderNo(
+            Map<Integer, List<TripItemsUpdateReq.ItemInput>> itemsByDayNo) {
+        Map<Integer, List<TripItemsUpdateReq.ItemInput>> result = new LinkedHashMap<>();
+        for (Map.Entry<Integer, List<TripItemsUpdateReq.ItemInput>> entry : itemsByDayNo.entrySet()) {
+            List<TripItemsUpdateReq.ItemInput> items = entry.getValue();
+            Set<Integer> used = new HashSet<>();
+            for (TripItemsUpdateReq.ItemInput item : items) {
+                if (item.orderNo() != null) {
+                    used.add(item.orderNo());
+                }
+            }
+            int next = 1;
+            List<TripItemsUpdateReq.ItemInput> filled = new ArrayList<>(items.size());
+            for (TripItemsUpdateReq.ItemInput item : items) {
+                if (item.orderNo() != null) {
+                    filled.add(item);
+                    continue;
+                }
+                while (used.contains(next)) {
+                    next++;
+                }
+                used.add(next);
+                filled.add(withOrderNo(item, next));
+                next++;
+            }
+            result.put(entry.getKey(), filled);
+        }
+        return result;
+    }
+
+    private static TripItemsUpdateReq.ItemInput withOrderNo(TripItemsUpdateReq.ItemInput src, int orderNo) {
+        return new TripItemsUpdateReq.ItemInput(
+                src.dayNo(), orderNo, src.amapPoiId(), src.poiName(), src.lng(), src.lat(),
+                src.requestedStartTime(), src.declaredCommuteMin(), src.transportMode(),
+                src.fixedBooking(), src.mustVisit());
+    }
+
     private void validateItemLimits(Map<Integer, List<TripItemsUpdateReq.ItemInput>> itemsByDayNo) {
         for (Map.Entry<Integer, List<TripItemsUpdateReq.ItemInput>> entry : itemsByDayNo.entrySet()) {
             List<TripItemsUpdateReq.ItemInput> items = entry.getValue();
@@ -179,7 +251,7 @@ public class TripItemAppService {
                 throw new BizException(ErrorCode.UNPROCESSABLE,
                         "第 " + entry.getKey() + " 天超过 " + MAX_ITEMS_PER_DAY + " 项");
             }
-            // 当天 orderNo 不得重复
+            // 当天 orderNo 不得重复（补号后已无 null）
             long distinct = items.stream().map(TripItemsUpdateReq.ItemInput::orderNo).distinct().count();
             if (distinct != items.size()) {
                 throw new BizException(ErrorCode.UNPROCESSABLE,
@@ -189,11 +261,11 @@ public class TripItemAppService {
     }
 
     /**
-     * 固定预约项保护：原行程中 {@code fixedBooking=true} 的项必须仍在原天、原序号。
+     * 固定预约项保护：原行程中 {@code fixedBooking=true} 的项必须仍在原天、原序号，
+     * 且<b>仍是同一个 POI</b>（防止同槽替换为其他地点绕过约束）。
      */
     private void validateFixedBookings(Long tripId,
-                                       Map<Integer, List<TripItemsUpdateReq.ItemInput>> itemsByDayNo,
-                                       Map<Integer, TripItemsUpdateReq.DayInput> dayByNo) {
+                                       Map<Integer, List<TripItemsUpdateReq.ItemInput>> itemsByDayNo) {
         List<TripDayEntity> oldDays = tripDayRepository.findByTripIdOrderByOrderNoAsc(tripId);
         if (oldDays.isEmpty()) {
             return;
@@ -228,7 +300,27 @@ public class TripItemAppService {
                 throw new BizException(ErrorCode.UNPROCESSABLE,
                         "固定预约项标记不可取消: " + entry.getValue().getPoiNameSnapshot());
             }
+            // 同槽替换：原天原序号的固定项必须仍是同一个 POI，防止换地点绕过约束
+            if (!samePoi(entry.getValue(), matched)) {
+                throw new BizException(ErrorCode.UNPROCESSABLE,
+                        "固定预约项不可替换为其他地点: " + entry.getValue().getPoiNameSnapshot()
+                                + " -> " + matched.poiName());
+            }
         }
+    }
+
+    /**
+     * 判定行程项是否指向同一 POI：优先比较高德 POI ID，缺失时退化为名称比较。
+     */
+    private static boolean samePoi(TripItemEntity oldItem, TripItemsUpdateReq.ItemInput newItem) {
+        String oldAmapId = blankToNull(oldItem.getAmapPoiId());
+        String newAmapId = blankToNull(newItem.amapPoiId());
+        if (oldAmapId != null && newAmapId != null) {
+            return oldAmapId.equals(newAmapId);
+        }
+        String oldName = oldItem.getPoiNameSnapshot() == null ? "" : oldItem.getPoiNameSnapshot().trim();
+        String newName = newItem.poiName() == null ? "" : newItem.poiName().trim();
+        return !oldName.isEmpty() && oldName.equals(newName);
     }
 
     // ---------------------------------------------------------------- 装配
@@ -237,19 +329,6 @@ public class TripItemAppService {
         return dayByNo.values().stream()
                 .sorted(Comparator.comparing(TripItemsUpdateReq.DayInput::dayNo))
                 .toList();
-    }
-
-    private void deleteAllItems(List<TripDayEntity> days) {
-        if (days.isEmpty()) {
-            return;
-        }
-        List<Long> dayIds = days.stream().map(TripDayEntity::getId).toList();
-        List<TripItemEntity> items = tripItemRepository
-                .findByDayIdInOrderByDayIdAscOrderNoAsc(dayIds);
-        if (!items.isEmpty()) {
-            tripItemRepository.deleteAll(items);
-            tripItemRepository.flush();
-        }
     }
 
     private TripItemEntity toEntity(TripItemsUpdateReq.ItemInput input) {

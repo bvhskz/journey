@@ -1,14 +1,13 @@
 package com.journey.application;
 
 import com.journey.api.dto.FindingDto;
-import com.journey.api.error.BizException;
+import com.journey.api.dto.ItemRefDto;
 import com.journey.api.error.ErrorCode;
 import com.journey.domain.enums.JobStage;
 import com.journey.domain.enums.JobStatus;
-import com.journey.infra.entity.ValidationRunEntity;
 import com.journey.infra.entity.ValidationFindingEntity;
 import com.journey.infra.entity.ValidationJobEntity;
-import com.journey.api.dto.ItemRefDto;
+import com.journey.infra.entity.ValidationRunEntity;
 import com.journey.infra.repository.ValidationFindingRepository;
 import com.journey.infra.repository.ValidationJobRepository;
 import com.journey.infra.repository.ValidationRunRepository;
@@ -16,7 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -34,8 +33,10 @@ import java.util.Map;
  * 导致 {@code POST /validate} 被校验耗时阻塞。把异步入口放在独立 Bean 中，
  * 由 {@link ValidationJobService} 跨 Bean 调用，代理才会生效。
  *
- * <p><b>职责</b>：推进阶段 → 调用编排器 → 落 {@code validation_run} 与
- * {@code validation_finding} → 置终态。异常统一转 FAILED，不抛回调用方。
+ * <p><b>为什么用 TransactionTemplate 而不是 @Transactional</b>：本类内部
+ * {@code runAsync → execute → markStage/finish} 都是同类调用，{@code @Transactional}
+ * 同样不经过代理而失效，导致阶段推进与终态写入不在事务内、{@code finish} 的三次写入
+ * 非原子。改用 {@link TransactionTemplate} 显式包住写入，不依赖代理。
  */
 @Component
 public class ValidationJobRunner {
@@ -63,17 +64,20 @@ public class ValidationJobRunner {
     private final ValidationFindingRepository findingRepository;
     private final ValidationOrchestrator orchestrator;
     private final ObjectMapper objectMapper;
+    private final TransactionTemplate transactionTemplate;
 
     public ValidationJobRunner(ValidationJobRepository jobRepository,
                                ValidationRunRepository runRepository,
                                ValidationFindingRepository findingRepository,
                                ValidationOrchestrator orchestrator,
-                               ObjectMapper objectMapper) {
+                               ObjectMapper objectMapper,
+                               TransactionTemplate transactionTemplate) {
         this.jobRepository = jobRepository;
         this.runRepository = runRepository;
         this.findingRepository = findingRepository;
         this.orchestrator = orchestrator;
         this.objectMapper = objectMapper;
+        this.transactionTemplate = transactionTemplate;
     }
 
     /**
@@ -90,6 +94,7 @@ public class ValidationJobRunner {
     }
 
     private void execute(Long jobId, String snapshot) {
+        // 阶段推进：DATA → LOCAL → NETWORK，每阶段末尾 sleep 让外部可观测
         markStage(jobId, JobStage.DATA, PROGRESS_DATA);
         sleepQuietly(STAGE_DELAY_MILLIS);
 
@@ -103,62 +108,69 @@ public class ValidationJobRunner {
         finish(jobId, snapshot, findings);
     }
 
-    @Transactional
-    public void markStage(Long jobId, JobStage stage, int progress) {
-        ValidationJobEntity job = jobRepository.findById(jobId).orElse(null);
-        if (job == null || job.isFinished()) {
-            return;
-        }
-        if (job.getStatus() == JobStatus.QUEUED) {
-            job.markRunning(stage, progress);
-        } else {
-            job.advance(stage, progress);
-        }
-        jobRepository.save(job);
-        log.debug("Job {} -> {} {}%", jobId, stage, progress);
-    }
-
-    @Transactional
-    public void finish(Long jobId, String snapshot, List<FindingDto> findings) {
-        ValidationJobEntity job = jobRepository.findById(jobId).orElse(null);
-        if (job == null || job.isFinished()) {
-            return;
-        }
-        LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
-
-        ValidationRunEntity run = new ValidationRunEntity(
-                job.getTripId(),
-                jobId,
-                orchestrator.rulesetVersion(),
-                orchestrator.configHash(),
-                snapshot,
-                now);
-        // 2.4 不评分：score 保持 null；修正未接入：status 保持 null
-        ValidationRunEntity savedRun = runRepository.save(run);
-
-        List<ValidationFindingEntity> entities = new ArrayList<>(findings.size());
-        for (FindingDto finding : findings) {
-            entities.add(toFindingEntity(savedRun.getId(), finding));
-        }
-        if (!entities.isEmpty()) {
-            findingRepository.saveAll(entities);
-        }
-
-        job.markDone(now);
-        jobRepository.save(job);
-        log.info("Validation job {} finished, runId={}, findings={}",
-                jobId, savedRun.getId(), entities.size());
-    }
-
-    @Transactional
-    public void markFailed(Long jobId, String errorCode) {
-        jobRepository.findById(jobId).ifPresent(job -> {
-            if (!job.isFinished()) {
-                job.markFailed(errorCode, LocalDateTime.now(BUSINESS_ZONE));
-                jobRepository.save(job);
-                log.warn("Validation job {} marked FAILED, errorCode={}", jobId, errorCode);
+    /** 阶段推进在独立事务中提交，避免长事务占住连接。 */
+    void markStage(Long jobId, JobStage stage, int progress) {
+        transactionTemplate.executeWithoutResult(status -> {
+            ValidationJobEntity job = jobRepository.findById(jobId).orElse(null);
+            if (job == null || job.isFinished()) {
+                return;
             }
+            if (job.getStatus() == JobStatus.QUEUED) {
+                job.markRunning(stage, progress);
+            } else {
+                job.advance(stage, progress);
+            }
+            jobRepository.save(job);
+            log.debug("Job {} -> {} {}%", jobId, stage, progress);
         });
+    }
+
+    /**
+     * 写运行快照 + 全部发现 + 置终态，<b>同一事务</b>内完成，保证原子性。
+     */
+    void finish(Long jobId, String snapshot, List<FindingDto> findings) {
+        transactionTemplate.executeWithoutResult(status -> {
+            ValidationJobEntity job = jobRepository.findById(jobId).orElse(null);
+            if (job == null || job.isFinished()) {
+                return;
+            }
+            LocalDateTime now = LocalDateTime.now(BUSINESS_ZONE);
+
+            ValidationRunEntity run = new ValidationRunEntity(
+                    job.getTripId(),
+                    jobId,
+                    orchestrator.rulesetVersion(),
+                    orchestrator.configHash(),
+                    snapshot,
+                    now);
+            // 2.4 不评分：score 保持 null；修正未接入：status 保持 null
+            ValidationRunEntity savedRun = runRepository.save(run);
+
+            List<ValidationFindingEntity> entities = new ArrayList<>(findings.size());
+            for (FindingDto finding : findings) {
+                entities.add(toFindingEntity(savedRun.getId(), finding));
+            }
+            if (!entities.isEmpty()) {
+                findingRepository.saveAll(entities);
+            }
+
+            job.markDone(now);
+            jobRepository.save(job);
+            log.info("Validation job {} finished, runId={}, findings={}",
+                    jobId, savedRun.getId(), entities.size());
+        });
+    }
+
+    /** 失败置终态。独立事务，确保异常路径也能落库。 */
+    void markFailed(Long jobId, String errorCode) {
+        transactionTemplate.executeWithoutResult(status ->
+                jobRepository.findById(jobId).ifPresent(job -> {
+                    if (!job.isFinished()) {
+                        job.markFailed(errorCode, LocalDateTime.now(BUSINESS_ZONE));
+                        jobRepository.save(job);
+                        log.warn("Validation job {} marked FAILED, errorCode={}", jobId, errorCode);
+                    }
+                }));
     }
 
     /**

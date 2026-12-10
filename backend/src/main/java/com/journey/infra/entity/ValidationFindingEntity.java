@@ -75,8 +75,14 @@ public class ValidationFindingEntity {
     @Column(name = "penalty", nullable = false)
     private Integer penalty;
 
-    /** 布尔列，库中为 TINYINT(1)。 */
-    @JdbcTypeCode(SqlTypes.TINYINT)
+    /**
+     * 布尔列，库中为 TINYINT(1)。
+     *
+     * <p><b>不要加 {@code @JdbcTypeCode(TINYINT)}</b>：MySQL Connector/J 9.x 把
+     * {@code TINYINT(1)} 的元数据报告为 {@code BIT}，显式声明 TINYINT 会让
+     * {@code ddl-auto=validate} 报 wrong column type。保持默认 Boolean 映射
+     * （期望 BIT）才与 JDBC 读数一致，与 {@code trip_item.fixed_booking} 同理。
+     */
     @Column(name = "capped", nullable = false)
     private Boolean capped;
 

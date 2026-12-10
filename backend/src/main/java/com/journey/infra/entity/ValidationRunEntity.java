@@ -55,7 +55,8 @@ public class ValidationRunEntity {
     @Column(name = "datasource_versions")
     private String datasourceVersions;
 
-    /** 可行性评分 0–100；评分接入前为 null。 */
+    /** 可行性评分 0–100；评分接入前为 null。库中为 SMALLINT，显式声明以通过 ddl-auto=validate。 */
+    @JdbcTypeCode(SqlTypes.SMALLINT)
     @Column(name = "score")
     private Integer score;
 

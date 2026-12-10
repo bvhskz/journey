@@ -113,16 +113,15 @@ public class ValidationJobService {
             throw new BizException(ErrorCode.UNPROCESSABLE, "行程没有可校验的项目，请先添加行程项");
         }
 
-        // 2. 已有运行中任务 → 40901
-        if (jobRepository.existsByTripIdAndStatusIn(tripId, ACTIVE_STATUSES)) {
-            throw new BizException(ErrorCode.CONFLICT, "该行程已有运行中的校验任务");
-        }
-
-        // 3. 输入哈希
+        // 2. 输入哈希
         String snapshot = buildInputSnapshot(trip, days);
         String inputHash = sha256(snapshot);
 
-        // 4. 幂等复用（force=true 跳过）
+        // 3. 幂等复用（force=true 跳过）
+        //
+        //    必须早于「运行中任务」判定：同一输入在 10 秒窗口内重复提交，即使上一次任务
+        //    仍在 RUNNING，也应返回同一个 jobId 而不是 409。只有「不同输入」且已有
+        //    运行中任务时才冲突。
         boolean forced = Boolean.TRUE.equals(force);
         if (!forced) {
             LocalDateTime since = LocalDateTime.now(BUSINESS_ZONE)
@@ -135,6 +134,11 @@ public class ValidationJobService {
                         reusable.getId(), tripId, IDEMPOTENCY_WINDOW_SECONDS);
                 return new JobAcceptedDto(reusable.getId());
             }
+        }
+
+        // 4. 已有运行中任务且输入不同 → 40901
+        if (jobRepository.existsByTripIdAndStatusIn(tripId, ACTIVE_STATUSES)) {
+            throw new BizException(ErrorCode.CONFLICT, "该行程已有运行中的校验任务");
         }
 
         // 5. 建任务
