@@ -36,12 +36,16 @@ journey/
 
 - 2.1 契约与域接口：openapi v2 追加 `items / validate / job / report` 四端点，
   Finding / Job / Report DTO 与枚举入库，前端类型重新生成
+- 2.2 知识库与开放时段：15 条 POI 知识 + 7 个演示 POI 完整周时段 CSV（B，已合入）
+- 2.3 三页界面 mock：步骤 2/3/4 在 mock 数据上完整可用（C，已合入）
+- 2.4 任务链机制：items/validate/job/report 骨架与异步任务链（D，已合入）
+- 2.5 调度器与六条规则：`ScheduleEngine` + `TimelineScheduler` +
+  R2.3/R2.4/R3.1/R3.2/R4.1/R4.2，领域单测覆盖全部判定分支
 
 待办（阶段二，实施计划附录 B）：
 
-- 2.2 知识库与开放时段（B）、2.3 三页界面 mock（C）、2.4 任务链机制（D）
-- 2.5 调度器与六条规则（A）、2.6 演示数据包（B）
-- 2.7 编排器接线（D）、2.8 全链真数据接线（C）、2.9 M3 验收与 tag `v0.2.0`
+- 2.6 演示数据包（B）、2.7 编排器接线（D）
+- 2.8 全链真数据接线（C）、2.9 M3 验收与 tag `v0.2.0`
 
 > 阶段一骨架不连接数据库也能启动：Flyway 默认关闭，Hikari 延迟建连，JPA 不做启动期元数据探测。
 > D 落 `V1__init.sql` 后，用 `FLYWAY_ENABLED=true` 与 `DB_*` 环境变量开启真实迁移。
