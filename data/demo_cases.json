@@ -5,8 +5,8 @@
     "built_at": "2026-12-10",
     "schema_ref": "docs/openapi.yaml#/components/schemas/TripItemsUpdateReq（trip_input 可回放）",
     "ruleset_version": "1.0.0",
-    "caveat": "石室圣心/赵少昂坐标为演示估算；expected 为按详设口径人工推演，待 D 2.7 接线后回测。",
-    "engine_hints": "每个 case 的 engine_hints 给出 item 的 categoryRuleKey/tags/coordSource，供 D 2.7 构造 PlanItem；trip_input 严格符合契约 v2，可直接回放 PUT /api/trips/{id}/items。"
+    "expected_format": "契约枚举（PASS/WARN/FAIL/UNKNOWN/NA）+ evidence.reason 码 + itemRef（dayNo/orderNo）",
+    "caveat": "石室圣心/赵少昂坐标为演示估算；expected 已按 main 的 ValidationEngine 内存 provider 实跑对齐。"
   },
   "cases": [
     {
@@ -140,33 +140,143 @@
         "findings": [
           {
             "ruleCode": "R2.3",
-            "level": "pass",
-            "reason": ""
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 2
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 3
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 4
+            }
           },
           {
             "ruleCode": "R2.4",
-            "level": "pass",
-            "reason": ""
+            "level": "PASS",
+            "reason": "daySpan=510",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 2
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 3
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=502",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
           },
           {
             "ruleCode": "R3.1",
-            "level": "pass",
-            "reason": ""
+            "level": "PASS",
+            "reason": "index=1.0 actual=10819.58 best=10819.58",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
           },
           {
             "ruleCode": "R3.2",
-            "level": "pass",
-            "reason": ""
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "PASS",
+            "reason": "index=1.0 actual=12487.36 best=12487.36",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
           },
           {
             "ruleCode": "R4.1",
-            "level": "pass",
-            "reason": ""
+            "level": "PASS",
+            "reason": "coverage=1.0"
           },
           {
             "ruleCode": "R4.2",
-            "level": "pass",
-            "reason": ""
+            "level": "PASS",
+            "reason": "perCapita=199.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=10.00",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
           }
         ]
       },
@@ -177,7 +287,9 @@
             "博物馆",
             "历史文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
         },
         "B0IUPDSJHU": {
           "categoryRuleKey": "historic_street",
@@ -185,7 +297,9 @@
             "历史街区",
             "岭南文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "OUTDOOR"
         },
         "B0FFHOSSGH": {
           "categoryRuleKey": "historic_street",
@@ -193,7 +307,9 @@
             "历史街区",
             "欧式建筑"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "OUTDOOR"
         },
         "B00140WBI1": {
           "categoryRuleKey": "temple_tower",
@@ -201,7 +317,9 @@
             "城市地标",
             "观景"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "INDOOR"
         },
         "B00140U6L3": {
           "categoryRuleKey": "museum_art",
@@ -209,7 +327,9 @@
             "博物馆",
             "历史文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 120,
+          "environment": "INDOOR"
         },
         "B00140USZS": {
           "categoryRuleKey": "museum_art",
@@ -217,7 +337,9 @@
             "博物馆",
             "历史文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "INDOOR"
         },
         "B0014014AD": {
           "categoryRuleKey": "garden_park",
@@ -225,10 +347,12 @@
             "自然公园",
             "登高"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 180,
+          "environment": "OUTDOOR"
         }
       },
-      "notes": "B-2.2 快照终版；周末避开闭馆。按 0 通勤下界 Day2 约 7h20；按 2.6 通勤 fixture 实算 Day1 8h30、Day2 8h22，均 < 9h。"
+      "notes": "B-2.2 快照终版；周末避开闭馆，Day1/Day2 均 < 9h。"
     },
     {
       "caseId": "C02_CLOSED_MONDAY",
@@ -282,8 +406,53 @@
         "findings": [
           {
             "ruleCode": "R2.3",
-            "level": "fail",
-            "reason": "closedDay=1（周一闭馆），09:30 落入闭馆日"
+            "level": "FAIL",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=172",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=0.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
           }
         ]
       },
@@ -294,10 +463,12 @@
             "博物馆",
             "历史文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 120,
+          "environment": "INDOOR"
         }
       },
-      "notes": "广东省博物馆周一无开放时段行，引擎读 closedDay。"
+      "notes": "广东省博物馆周一无开放时段行，引擎读 closedDay=weekly_closed。"
     },
     {
       "caseId": "C03_LUNCH_SEGMENT",
@@ -351,8 +522,53 @@
         "findings": [
           {
             "ruleCode": "R2.3",
-            "level": "fail",
-            "reason": "周二 11:00–15:00 午休，12:30–13:30 不落在任一开放段"
+            "level": "FAIL",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=270",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=0.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
           }
         ]
       },
@@ -363,22 +579,25 @@
             "历史建筑",
             "宗教"
           ],
-          "coordSource": "demo_estimated"
+          "coordSource": "demo_estimated",
+          "durationMin": 60,
+          "environment": "INDOOR"
         }
       },
-      "notes": "石室周二至周五 09:00–11:00 / 15:00–17:00 两段。"
+      "notes": "石室周二 09:00–11:00 / 15:00–17:00 两段，12:30 不落在任一开放段。"
     },
     {
       "caseId": "C04_LAST_ENTRY",
-      "name": "超过停止入场",
-      "purpose": "R2.3 lastEntry",
+      "name": "超过停止入场（任务书原样本）",
+      "purpose": "T3 / R2.3 lastEntry + R2.4 daySpan",
       "rules": [
-        "R2.3"
+        "R2.3",
+        "R2.4"
       ],
-      "date": "2026-12-12",
+      "date": "2026-12-13",
       "trip": {
         "destinationCity": "广州",
-        "startDate": "2026-12-12",
+        "startDate": "2026-12-13",
         "days": 1,
         "pace": "STANDARD",
         "budgetMin": 0,
@@ -404,14 +623,14 @@
           {
             "dayNo": 1,
             "orderNo": 1,
-            "amapPoiId": "B00140B59N",
-            "poiName": "陈家祠",
-            "lng": 113.245448,
-            "lat": 23.12715,
+            "amapPoiId": "B00140U6L3",
+            "poiName": "广东省博物馆",
+            "lng": 113.326369,
+            "lat": 23.114763,
             "transportMode": "TRANSIT",
             "fixedBooking": false,
             "mustVisit": false,
-            "requestedStartTime": "17:15"
+            "requestedStartTime": "16:30"
           }
         ],
         "lock": true
@@ -420,22 +639,69 @@
         "findings": [
           {
             "ruleCode": "R2.3",
-            "level": "fail",
-            "reason": "陈家祠 lastEntry=17:00，17:15 晚于 lastEntry 17:00（start > lastEntry）"
+            "level": "FAIL",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "FAIL",
+            "reason": "daySpan=570",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=0.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
           }
         ]
       },
       "engine_hints": {
-        "B00140B59N": {
+        "B00140U6L3": {
           "categoryRuleKey": "museum_art",
           "tags": [
             "博物馆",
             "历史文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 120,
+          "environment": "INDOOR"
         }
       },
-      "notes": "陈家祠 09:00–17:30，lastEntry 17:00。R2.3 判定口径为 start ≤ lastEntry，16:30 会因 start 未超 lastEntry 而 pass，故改用 17:15 触发违规。"
+      "notes": "任务书原样本：广东省博物馆周日 09:00–17:00、lastEntry 16:00、时长 120min；16:30 > lastEntry 且 18:30 > close → R2.3 FAIL；daySpan 09:00–18:30=9h30 > STANDARD 9h → R2.4 FAIL。"
     },
     {
       "caseId": "C05_DAYSPAN_FAIL",
@@ -523,9 +789,81 @@
       "expected": {
         "findings": [
           {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 2
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 3
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 4
+            }
+          },
+          {
             "ruleCode": "R2.4",
-            "level": "fail",
-            "reason": "daySpan 11h30 > STANDARD 9h"
+            "level": "FAIL",
+            "reason": "daySpan=690",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "PASS",
+            "reason": "index=1.0 actual=10819.58 best=10819.58",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=199.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
           }
         ]
       },
@@ -536,7 +874,9 @@
             "博物馆",
             "历史文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
         },
         "B0IUPDSJHU": {
           "categoryRuleKey": "historic_street",
@@ -544,7 +884,9 @@
             "历史街区",
             "岭南文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "OUTDOOR"
         },
         "B0FFHOSSGH": {
           "categoryRuleKey": "historic_street",
@@ -552,7 +894,9 @@
             "历史街区",
             "欧式建筑"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "OUTDOOR"
         },
         "B00140WBI1": {
           "categoryRuleKey": "temple_tower",
@@ -560,17 +904,20 @@
             "城市地标",
             "观景"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "INDOOR"
         }
       },
-      "notes": "组长原违规样本：广州塔 19:00 + 90min。"
+      "notes": "组长原违规样本：广州塔 19:00 + 90min，daySpan 11h30 > 9h。"
     },
     {
       "caseId": "C06_MISSING_ORIGIN",
       "name": "缺出发地",
-      "purpose": "R2.4 unknown (MISSING_ORIGIN)",
+      "purpose": "R2.4 unknown + MISSING_ORIGIN",
       "rules": [
-        "R2.4"
+        "R2.4",
+        "MISSING_ORIGIN"
       ],
       "date": "2026-12-12",
       "trip": {
@@ -623,9 +970,72 @@
       "expected": {
         "findings": [
           {
+            "ruleCode": "MISSING_ORIGIN",
+            "level": "WARN",
+            "reason": "MISSING_ORIGIN",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "UNKNOWN",
+            "reason": "PATH_FAILED",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "UNKNOWN",
+            "reason": "PATH_FAILED",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 2
+            }
+          },
+          {
             "ruleCode": "R2.4",
-            "level": "unknown",
-            "reason": "MISSING_ORIGIN，首段通勤未知，daySpan 不可判定"
+            "level": "UNKNOWN",
+            "reason": "MISSING_ORIGIN",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=10.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
           }
         ]
       },
@@ -636,7 +1046,9 @@
             "博物馆",
             "历史文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
         },
         "B0IUPDSJHU": {
           "categoryRuleKey": "historic_street",
@@ -644,10 +1056,12 @@
             "历史街区",
             "岭南文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "OUTDOOR"
         }
       },
-      "notes": "unknown 不扣分，带原因码。"
+      "notes": "缺 origin：首段通勤不可判 → 各项 R2.3 PATH_FAILED unknown、R2.4 MISSING_ORIGIN unknown，另有 MISSING_ORIGIN WARN。"
     },
     {
       "caseId": "C07_DETOUR",
@@ -733,9 +1147,81 @@
       "expected": {
         "findings": [
           {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 2
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 3
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 4
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=444",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
             "ruleCode": "R3.1",
-            "level": "warn",
-            "reason": "固定首点 2-opt 指数≈1.78 > 1.20 阈值"
+            "level": "WARN",
+            "reason": "index=1.7796 actual=19254.53 best=10819.58",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=199.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
           }
         ]
       },
@@ -746,7 +1232,9 @@
             "博物馆",
             "历史文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
         },
         "B0FFHOSSGH": {
           "categoryRuleKey": "historic_street",
@@ -754,7 +1242,9 @@
             "历史街区",
             "欧式建筑"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "OUTDOOR"
         },
         "B00140WBI1": {
           "categoryRuleKey": "temple_tower",
@@ -762,7 +1252,9 @@
             "城市地标",
             "观景"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "INDOOR"
         },
         "B0IUPDSJHU": {
           "categoryRuleKey": "historic_street",
@@ -770,17 +1262,20 @@
             "历史街区",
             "岭南文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "OUTDOOR"
         }
       },
-      "notes": "4 项交错顺序；按引擎口径（相邻项直线距离、固定首点 2-opt）实算指数 1.78。"
+      "notes": "4 项交错顺序，固定首点 2-opt 指数≈1.78 > 1.20。"
     },
     {
       "caseId": "C08_BACKTRACK",
       "name": "A→B→A 折返",
-      "purpose": "T6 / R3.2 backtrack",
+      "purpose": "T6 / R3.2 backtrack + R3.1 detour",
       "rules": [
-        "R3.2"
+        "R3.2",
+        "R3.1"
       ],
       "date": "2026-12-12",
       "trip": {
@@ -848,9 +1343,72 @@
       "expected": {
         "findings": [
           {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 2
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 3
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=271",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "WARN",
+            "reason": "index=2.0 actual=3188.03 best=1594.02",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
             "ruleCode": "R3.2",
-            "level": "warn",
-            "reason": "陈家祠→永庆坊→陈家祠，构成 A→B→A"
+            "level": "WARN",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=20.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
           }
         ]
       },
@@ -861,7 +1419,9 @@
             "博物馆",
             "历史文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
         },
         "B0IUPDSJHU": {
           "categoryRuleKey": "historic_street",
@@ -869,10 +1429,12 @@
             "历史街区",
             "岭南文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "OUTDOOR"
         }
       },
-      "notes": "重复 POI 用于演示折返，非真实推荐行程。"
+      "notes": "陈家祠→永庆坊→陈家祠：R3.2 折返 WARN（index 2.0），同时 R3.1 绕行 WARN。"
     },
     {
       "caseId": "C09_PREFERENCE_MISS",
@@ -946,9 +1508,72 @@
       "expected": {
         "findings": [
           {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 2
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 3
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=479",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "PASS",
+            "reason": "index=1.0 actual=16850.25 best=16850.25",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
             "ruleCode": "R4.1",
-            "level": "warn",
-            "reason": "tags 要求博物馆，三项 tags 均无博物馆，覆盖率 0"
+            "level": "WARN",
+            "reason": "coverage=0.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=194.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
           }
         ]
       },
@@ -959,7 +1584,9 @@
             "历史街区",
             "欧式建筑"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "OUTDOOR"
         },
         "B00140WBI1": {
           "categoryRuleKey": "temple_tower",
@@ -967,7 +1594,9 @@
             "城市地标",
             "观景"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "INDOOR"
         },
         "B0014014AD": {
           "categoryRuleKey": "garden_park",
@@ -975,10 +1604,12 @@
             "自然公园",
             "登高"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 180,
+          "environment": "OUTDOOR"
         }
       },
-      "notes": "item.tags 已随包提供，D 2.7 直接映射到 PlanItem.tags。"
+      "notes": "tags 要求博物馆，三项 tags 均无博物馆，覆盖率 0 < 0.50。"
     },
     {
       "caseId": "C10_BUDGET_WARN",
@@ -1053,9 +1684,72 @@
       "expected": {
         "findings": [
           {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 2
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 3
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=306",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "PASS",
+            "reason": "index=1.0 actual=2645.0 best=2645.0",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
             "ruleCode": "R4.2",
-            "level": "warn",
-            "reason": "人均约 10 < budgetMin 100"
+            "level": "WARN",
+            "reason": "perCapita=10.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
           }
         ]
       },
@@ -1066,7 +1760,9 @@
             "博物馆",
             "历史文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
         },
         "B0IUPDSJHU": {
           "categoryRuleKey": "historic_street",
@@ -1074,7 +1770,9 @@
             "历史街区",
             "岭南文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "OUTDOOR"
         },
         "B0FFHOSSGH": {
           "categoryRuleKey": "historic_street",
@@ -1082,17 +1780,21 @@
             "历史街区",
             "欧式建筑"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 90,
+          "environment": "OUTDOOR"
         }
       },
-      "notes": "组长复核清单指出的 Day2 场景，独立成样本。"
+      "notes": "人均约 7 < budgetMin 100。"
     },
     {
       "caseId": "C11_BUDGET_UNKNOWN",
       "name": "价格未知",
-      "purpose": "R4.2 unknown (PRICE_MISSING)",
+      "purpose": "R4.2 unknown + UNKNOWN_CATEGORY + R2.3",
       "rules": [
-        "R4.2"
+        "R4.2",
+        "UNKNOWN_CATEGORY",
+        "R2.3"
       ],
       "date": "2026-12-12",
       "trip": {
@@ -1137,9 +1839,63 @@
       "expected": {
         "findings": [
           {
+            "ruleCode": "UNKNOWN_CATEGORY",
+            "level": "WARN",
+            "reason": "UNKNOWN_CATEGORY",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "UNKNOWN",
+            "reason": "PATH_FAILED",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "UNKNOWN",
+            "reason": "PATH_FAILED",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "WARN",
+            "reason": "coverage=0.0"
+          },
+          {
             "ruleCode": "R4.2",
-            "level": "unknown",
-            "reason": "TEST_UNKNOWN 不在 poi_knowledge，priceOf=null"
+            "level": "UNKNOWN",
+            "reason": "PRICE_MISSING",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
           }
         ]
       },
@@ -1147,15 +1903,17 @@
         "TEST_UNKNOWN": {
           "categoryRuleKey": null,
           "tags": [],
-          "coordSource": "demo_estimated"
+          "coordSource": "demo_estimated",
+          "durationMin": null,
+          "environment": null
         }
       },
-      "notes": "unknown 不扣分，带原因码。"
+      "notes": "TEST_UNKNOWN 不在知识库：UNKNOWN_CATEGORY WARN、R2.3 NO_OPEN_PERIOD unknown、R4.2 PRICE_MISSING unknown。"
     },
     {
       "caseId": "C12_REQUEST_TIME",
       "name": "声明时刻早于最早可达",
-      "purpose": "T13/T14 / R2.2",
+      "purpose": "T13/T14 / R2.2（阶段三）",
       "rules": [
         "R2.2"
       ],
@@ -1203,9 +1961,54 @@
       "expected": {
         "findings": [
           {
-            "ruleCode": "R2.2",
-            "level": "fail",
-            "reason": "earliest≈09:53（通勤 43 + buffer 10），requested 09:00 < earliest"
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=113",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "PASS",
+            "reason": "coverage=1.0"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=10.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
           }
         ]
       },
@@ -1216,10 +2019,169 @@
             "博物馆",
             "历史文化"
           ],
-          "coordSource": "amap_measured"
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
         }
       },
-      "notes": "R2.2 属联网/时刻规则，阶段二先备样本，阶段三接真实通勤后复验。"
+      "notes": "R2.2 阶段二引擎不产出 finding；阶段三接真实通勤后复验，接线时跳过本 case 断言。"
+    },
+    {
+      "caseId": "C13_NA_BRANCHES",
+      "name": "N/A 分支全覆盖",
+      "purpose": "V6_NA / R2.4、R3.1、R3.2、R4.1 N/A",
+      "rules": [
+        "R2.4",
+        "R3.1",
+        "R3.2",
+        "R4.1"
+      ],
+      "date": "2026-12-12",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": 2,
+        "pace": "STANDARD",
+        "budgetMin": 0,
+        "budgetMax": 800,
+        "tags": [],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "trip_input": {
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          },
+          {
+            "dayNo": 2,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B00140B59N",
+            "poiName": "陈家祠",
+            "lng": 113.245448,
+            "lat": 23.12715,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false,
+            "requestedStartTime": "10:30"
+          }
+        ],
+        "lock": true
+      },
+      "expected": {
+        "findings": [
+          {
+            "ruleCode": "R2.3",
+            "level": "PASS",
+            "reason": "",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "PASS",
+            "reason": "daySpan=150",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R2.4",
+            "level": "NA",
+            "reason": "EMPTY_DAY",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R3.2",
+            "level": "NA",
+            "reason": "LESS_THAN_3_POINTS",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.1",
+            "level": "NA",
+            "reason": "NO_PREFERENCES"
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "PASS",
+            "reason": "perCapita=10.00",
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          },
+          {
+            "ruleCode": "R4.2",
+            "level": "NA",
+            "reason": "EMPTY_DAY",
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            }
+          }
+        ]
+      },
+      "engine_hints": {
+        "B00140B59N": {
+          "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆",
+            "历史文化"
+          ],
+          "coordSource": "amap_measured",
+          "durationMin": 60,
+          "environment": "INDOOR"
+        }
+      },
+      "notes": "Day1 仅 1 项 → R3.1/R3.2 N/A；tags=[] → R4.1 N/A；Day2 空日 → R2.4/R4.2/R3.1/R3.2 N/A。"
     }
   ]
 }

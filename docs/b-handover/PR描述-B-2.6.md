@@ -1,30 +1,39 @@
-## B · 阶段二 B-2.6 — 演示数据包（通勤 fixture + 12 场景）
+## B · 阶段二 B-2.6 — 演示数据包（通勤 fixture + 13 场景）
 
-> 任务书正文未随总材料同步，按编码计划 §4 阶段二与 PR #14「给 2.7 接线的说明」还原：手写通勤 fixture + 覆盖六条本地规则的演示场景包；如有额外要求请指出，立即补齐。
+> 任务书正文未随总材料同步，按编码计划 §4 阶段二与 PR #14「给 2.7 接线的说明」还原。
+> **本版按组长 PR #15 review（P0×4 + P1×3 + P2×3）全面修订，并用 main 的 `ValidationEngine` 实跑对齐 expected。**
 
 ### 改动内容
 
-1. **`data/demo_commute_fixture.json`** — A 明确点名的「2.6 手写通勤 fixture」：14 条 leg，分钟数由 haversine 按 TRANSIT 25km/h + 5min 候车估算；默认通勤 15、failedLegs 空，D 2.7 `RuleDataProvider.commuteMinutes` 可直接查表。
-2. **`data/demo_cases.json`** — 12 个演示场景：C01 全 pass 基线；C02 周一闭馆、C03 跨午休、C04 超 lastEntry（R2.3）；C05 daySpan 超限、C06 缺 origin（R2.4）；C07 绕行指数≈1.78（R3.1）；C08 A→B→A（R3.2）；C09 偏好覆盖不足（R4.1）；C10 预算下界、C11 价格缺失（R4.2）；C12 R2.2 阶段三预备样本。每 case 含 `trip` / `trip_input`（契约 v2 可回放）/ `engine_hints`（tags + categoryRuleKey）/ `expected`。
-3. **`data/gen_demo_data.py`** — 可复算生成脚本，重跑覆盖上述两个 JSON。
-4. **`docs/b-handover/B-2.6-交付说明.md`** — 数据口径、场景清单、给 D 2.7 的接线指引、自检结果。
+1. **`data/commute_fixture.json`** — 手写通勤 fixture，18 条 leg，键为 `amapPoiId`（测试 POI 退 `name:`），删 `default_commute_min`，缺 leg 返回 null；含任务书点名 V3/V4 必需腿。D 2.7 `commuteMinutes` 直接查表。
+2. **`data/violation_samples.json`** — 13 个演示场景：C01 全 pass 基线；C02 周一闭馆、C03 跨午休、C04 任务书原样本双 FAIL；C05 daySpan、C06 缺 origin；C07 绕行、C08 折返；C09 偏好、C10 预算下界、C11 价格未知；C12 R2.2 阶段三预备；C13 N/A 分支全覆盖。每个 case 的 `expected` 为引擎实跑全量 findings。
+3. **`data/tag_mapping.json`** — 9 POI + 4 类标签映射，`poiTags` 优先 `categoryTags`，供 D 2.7 `tagsOf` 读取。
+4. **`data/expected_from_engine.json`** + **`backend/.../B26Replay.java`** + **`data/export_replay_tsv.py`** — 复验工具链，引擎实跑生成 expected，可复算比对。
+5. **`data/demo_trip_input_snapshot.json`** — 补 `_meta.expected`（C01 实跑 16 条）。
+6. **`data/gen_demo_data.py`** — 可复算脚本；旧文件名 `demo_cases.json` / `demo_commute_fixture.json` 保留兼容副本。
+
+### 按 review 修订（P0 / P1 / P2）
+
+- **P0-1** C04 改任务书原样本广东省博物馆周日 16:30，实跑确认 R2.3 FAIL + R2.4 FAIL（daySpan 9h30）。
+- **P0-2** 新增 C13 N/A 场景（Day1 1 项、Day2 空日、tags=[]），覆盖 R2.4/R3.1/R3.2/R4.1 N/A 分支。
+- **P0-3** 新增 `tag_mapping.json`，解决 D 2.7 `tagsOf` 依赖与 R4.1 恒 WARN。
+- **P0-4** 通勤 fixture 键改 amapPoiId、删 `default_commute_min`，与 D「缺失 leg → null」一致。
+- **P1-5/6/7** expected 按引擎实跑补全并统一为契约枚举 + reason 码 + itemRef；基线快照补 `_meta.expected`。
+- **P2-8/9/10** 文件名对齐任务书、补 V3/V4 必需腿、交付说明补 7 POI 价格映射、脚本输出 LF。
 
 ### 数据口径
 
-- POI 主数据对齐 B-2.2 的 `poi_knowledge_15条.csv` / `poi_open_period_15点.csv`，不改动已合并文件。
-- 7 个坐标高德实测；石室圣心/赵少昂为演示估算，已在 `engine_hints.coordSource` 标注 `demo_estimated`。
-- 通勤为手写估算，**非高德实测**，阶段三接真实路径时替换。
-- `trip_input` 严格符合 `TripItemsUpdateReq`；`tags` / `categoryRuleKey` 放在 case 顶层 `engine_hints`，避免契约字段漂移。
+- POI 主数据对齐 B-2.2，不改动已合并文件；7 个坐标高德实测，石室/赵少昂为演示估算。
+- 通勤为手写估算（非高德实测），阶段三替换；`trip_input` 严格符合 `TripItemsUpdateReq`。
+- expected 由 main 的 `ValidationEngine` + 内存 provider（B-2.2 CSV 数据，缺 origin 返回 null，与 D 2.7 一致）实跑生成。
 
 ### 自检
 
-- ✅ 12 场景 JSON 语法 PASS、required 齐全、每天 ≤10 项、时刻/枚举合规
-- ✅ `amapPoiId` 除故意的 `TEST_UNKNOWN` 外全部命中知识库
-- ✅ 通勤 fixture 覆盖全部 14 条 leg，生成脚本可复算
-- ✅ 六条本地规则 + R2.2 均有样本；未触碰 Java / 前端代码
+- ✅ **13 case 的 expected 与引擎实跑逐条 ALL MATCH**（含 C04 双 FAIL、C13 N/A、C06/C11 unknown 分支）
+- ✅ 通勤 fixture 18 legs（amapPoiId 键，无默认通勤）；tag_mapping 9 POI + 4 类
+- ✅ 场景结构、交叉引用、契约字段合规；未触碰 Java 生产代码 / 前端代码
 
 ### 待确认
 
-- 若任务书正文有额外交付项，请发我补齐。
-- C12（R2.2）阶段二引擎不实现，接线时先跳过其 finding 断言；阶段三回测。
-- 拿到高德 Key 后可实测替换估算坐标与通勤分钟。
+- C12（R2.2）阶段二引擎不实现，接线时跳过该 case 断言；阶段三回测。
+- 石室/赵少昂坐标与通勤分钟为演示估算，拿到高德 Key 后可实测替换。

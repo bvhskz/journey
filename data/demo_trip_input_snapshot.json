@@ -12,8 +12,155 @@
       "广州塔 requestedStartTime=16:00、budgetMin=0：Day1 daySpan 8h30 < STANDARD 9h、Day2 人均 10 ∈ [0,800]，T7 全 pass 基线成立；违规样本另建，不与此基线混用",
       "广州塔 fixedBooking=true 且 mustVisit=true：固定预约不可移动/删除（M5 样本）；陈家祠、广东省博物馆 mustVisit=true：必去不可删但可移动；两者语义区分",
       "startDate 2026-12-12 为周六、2026-12-13 为周日，两个博物馆均开放，避免闭馆日干扰基线",
-      "R4.1 item 级标签来源待 A 确认，建议按 category_rule_key 映射"
-    ]
+      "R4.1 item 级标签来源待 A 确认，建议按 category_rule_key 映射",
+      "P1-6：本快照即 C01 基线，_meta.expected 为引擎实跑完整 findings（契约枚举+reason码+itemRef），供 D 2.7 逐条断言。"
+    ],
+    "expected": {
+      "source": "main ValidationEngine 实跑（B26Replay，C01_BASE_PASS）",
+      "ruleset_version": "1.0.0",
+      "findings": [
+        {
+          "ruleCode": "R2.3",
+          "level": "PASS",
+          "reason": "",
+          "itemRef": {
+            "dayNo": 1,
+            "orderNo": 1
+          }
+        },
+        {
+          "ruleCode": "R2.3",
+          "level": "PASS",
+          "reason": "",
+          "itemRef": {
+            "dayNo": 1,
+            "orderNo": 2
+          }
+        },
+        {
+          "ruleCode": "R2.3",
+          "level": "PASS",
+          "reason": "",
+          "itemRef": {
+            "dayNo": 1,
+            "orderNo": 3
+          }
+        },
+        {
+          "ruleCode": "R2.3",
+          "level": "PASS",
+          "reason": "",
+          "itemRef": {
+            "dayNo": 1,
+            "orderNo": 4
+          }
+        },
+        {
+          "ruleCode": "R2.4",
+          "level": "PASS",
+          "reason": "daySpan=510",
+          "itemRef": {
+            "dayNo": 1,
+            "orderNo": 0
+          }
+        },
+        {
+          "ruleCode": "R2.3",
+          "level": "PASS",
+          "reason": "",
+          "itemRef": {
+            "dayNo": 2,
+            "orderNo": 1
+          }
+        },
+        {
+          "ruleCode": "R2.3",
+          "level": "PASS",
+          "reason": "",
+          "itemRef": {
+            "dayNo": 2,
+            "orderNo": 2
+          }
+        },
+        {
+          "ruleCode": "R2.3",
+          "level": "PASS",
+          "reason": "",
+          "itemRef": {
+            "dayNo": 2,
+            "orderNo": 3
+          }
+        },
+        {
+          "ruleCode": "R2.4",
+          "level": "PASS",
+          "reason": "daySpan=502",
+          "itemRef": {
+            "dayNo": 2,
+            "orderNo": 0
+          }
+        },
+        {
+          "ruleCode": "R3.1",
+          "level": "PASS",
+          "reason": "index=1.0 actual=10819.58 best=10819.58",
+          "itemRef": {
+            "dayNo": 1,
+            "orderNo": 0
+          }
+        },
+        {
+          "ruleCode": "R3.2",
+          "level": "PASS",
+          "reason": "",
+          "itemRef": {
+            "dayNo": 1,
+            "orderNo": 0
+          }
+        },
+        {
+          "ruleCode": "R3.1",
+          "level": "PASS",
+          "reason": "index=1.0 actual=12487.36 best=12487.36",
+          "itemRef": {
+            "dayNo": 2,
+            "orderNo": 0
+          }
+        },
+        {
+          "ruleCode": "R3.2",
+          "level": "PASS",
+          "reason": "",
+          "itemRef": {
+            "dayNo": 2,
+            "orderNo": 0
+          }
+        },
+        {
+          "ruleCode": "R4.1",
+          "level": "PASS",
+          "reason": "coverage=1.0"
+        },
+        {
+          "ruleCode": "R4.2",
+          "level": "PASS",
+          "reason": "perCapita=199.00",
+          "itemRef": {
+            "dayNo": 1,
+            "orderNo": 0
+          }
+        },
+        {
+          "ruleCode": "R4.2",
+          "level": "PASS",
+          "reason": "perCapita=10.00",
+          "itemRef": {
+            "dayNo": 2,
+            "orderNo": 0
+          }
+        }
+      ]
+    }
   },
   "trip": {
     "destinationCity": "广州",
@@ -22,14 +169,28 @@
     "pace": "STANDARD",
     "budgetMin": 0,
     "budgetMax": 800,
-    "tags": ["博物馆", "历史街区", "城市地标"],
-    "origin": { "name": "广州南站", "lng": 113.269, "lat": 22.988 },
+    "tags": [
+      "博物馆",
+      "历史街区",
+      "城市地标"
+    ],
+    "origin": {
+      "name": "广州南站",
+      "lng": 113.269,
+      "lat": 22.988
+    },
     "transportMode": "TRANSIT"
   },
   "trip_input": {
     "days": [
-      { "dayNo": 1, "dayStartTime": "09:00" },
-      { "dayNo": 2, "dayStartTime": "09:00" }
+      {
+        "dayNo": 1,
+        "dayStartTime": "09:00"
+      },
+      {
+        "dayNo": 2,
+        "dayStartTime": "09:00"
+      }
     ],
     "items": [
       {

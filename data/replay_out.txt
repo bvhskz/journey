@@ -1,0 +1,120 @@
+=== C01_BASE_PASS ===
+  R2.3	PASS	0	d1#1	
+  R2.3	PASS	0	d1#2	
+  R2.3	PASS	0	d1#3	
+  R2.3	PASS	0	d1#4	
+  R2.4	PASS	0	d1#0	 daySpan=510
+  R2.3	PASS	0	d2#1	
+  R2.3	PASS	0	d2#2	
+  R2.3	PASS	0	d2#3	
+  R2.4	PASS	0	d2#0	 daySpan=502
+  R3.1	PASS	0	d1#0	 index=1.0 actual=10819.58 best=10819.58
+  R3.2	PASS	0	d1#0	
+  R3.1	PASS	0	d2#0	 index=1.0 actual=12487.36 best=12487.36
+  R3.2	PASS	0	d2#0	
+  R4.1	PASS	0	trip	 coverage=1.0
+  R4.2	PASS	0	d1#0	 perCapita=199.00
+  R4.2	PASS	0	d2#0	 perCapita=10.00
+=== C02_CLOSED_MONDAY ===
+  R2.3	FAIL	12	d1#1	
+  R2.4	PASS	0	d1#0	 daySpan=172
+  R3.1	NA	0	d1#0	LESS_THAN_3_POINTS
+  R3.2	NA	0	d1#0	LESS_THAN_3_POINTS
+  R4.1	PASS	0	trip	 coverage=1.0
+  R4.2	PASS	0	d1#0	 perCapita=0.00
+=== C03_LUNCH_SEGMENT ===
+  R2.3	FAIL	12	d1#1	
+  R2.4	PASS	0	d1#0	 daySpan=270
+  R3.1	NA	0	d1#0	LESS_THAN_3_POINTS
+  R3.2	NA	0	d1#0	LESS_THAN_3_POINTS
+  R4.1	PASS	0	trip	 coverage=1.0
+  R4.2	PASS	0	d1#0	 perCapita=0.00
+=== C04_LAST_ENTRY ===
+  R2.3	FAIL	12	d1#1	
+  R2.4	FAIL	10	d1#0	 daySpan=570
+  R3.1	NA	0	d1#0	LESS_THAN_3_POINTS
+  R3.2	NA	0	d1#0	LESS_THAN_3_POINTS
+  R4.1	PASS	0	trip	 coverage=1.0
+  R4.2	PASS	0	d1#0	 perCapita=0.00
+=== C05_DAYSPAN_FAIL ===
+  R2.3	PASS	0	d1#1	
+  R2.3	PASS	0	d1#2	
+  R2.3	PASS	0	d1#3	
+  R2.3	PASS	0	d1#4	
+  R2.4	FAIL	10	d1#0	 daySpan=690
+  R3.1	PASS	0	d1#0	 index=1.0 actual=10819.58 best=10819.58
+  R3.2	PASS	0	d1#0	
+  R4.1	PASS	0	trip	 coverage=1.0
+  R4.2	PASS	0	d1#0	 perCapita=199.00
+=== C06_MISSING_ORIGIN ===
+  MISSING_ORIGIN	WARN	0	d1#0	MISSING_ORIGIN
+  R2.3	UNKNOWN	0	d1#1	PATH_FAILED
+  R2.3	UNKNOWN	0	d1#2	PATH_FAILED
+  R2.4	UNKNOWN	0	d1#0	MISSING_ORIGIN
+  R3.1	NA	0	d1#0	LESS_THAN_3_POINTS
+  R3.2	NA	0	d1#0	LESS_THAN_3_POINTS
+  R4.1	PASS	0	trip	 coverage=1.0
+  R4.2	PASS	0	d1#0	 perCapita=10.00
+=== C07_DETOUR ===
+  R2.3	PASS	0	d1#1	
+  R2.3	PASS	0	d1#2	
+  R2.3	PASS	0	d1#3	
+  R2.3	PASS	0	d1#4	
+  R2.4	PASS	0	d1#0	 daySpan=444
+  R3.1	WARN	5	d1#0	 index=1.7796 actual=19254.53 best=10819.58
+  R3.2	PASS	0	d1#0	
+  R4.1	PASS	0	trip	 coverage=1.0
+  R4.2	PASS	0	d1#0	 perCapita=199.00
+=== C08_BACKTRACK ===
+  R2.3	PASS	0	d1#1	
+  R2.3	PASS	0	d1#2	
+  R2.3	PASS	0	d1#3	
+  R2.4	PASS	0	d1#0	 daySpan=271
+  R3.1	WARN	5	d1#0	 index=2.0 actual=3188.03 best=1594.02
+  R3.2	WARN	3	d1#0	
+  R4.1	PASS	0	trip	 coverage=1.0
+  R4.2	PASS	0	d1#0	 perCapita=20.00
+=== C09_PREFERENCE_MISS ===
+  R2.3	PASS	0	d1#1	
+  R2.3	PASS	0	d1#2	
+  R2.3	PASS	0	d1#3	
+  R2.4	PASS	0	d1#0	 daySpan=479
+  R3.1	PASS	0	d1#0	 index=1.0 actual=16850.25 best=16850.25
+  R3.2	PASS	0	d1#0	
+  R4.1	WARN	3	trip	 coverage=0.0
+  R4.2	PASS	0	d1#0	 perCapita=194.00
+=== C10_BUDGET_WARN ===
+  R2.3	PASS	0	d1#1	
+  R2.3	PASS	0	d1#2	
+  R2.3	PASS	0	d1#3	
+  R2.4	PASS	0	d1#0	 daySpan=306
+  R3.1	PASS	0	d1#0	 index=1.0 actual=2645.0 best=2645.0
+  R3.2	PASS	0	d1#0	
+  R4.1	PASS	0	trip	 coverage=1.0
+  R4.2	WARN	4	d1#0	 perCapita=10.00
+=== C11_BUDGET_UNKNOWN ===
+  UNKNOWN_CATEGORY	WARN	2	d1#1	UNKNOWN_CATEGORY
+  R2.3	UNKNOWN	0	d1#1	PATH_FAILED
+  R2.4	UNKNOWN	0	d1#0	PATH_FAILED
+  R3.1	NA	0	d1#0	LESS_THAN_3_POINTS
+  R3.2	NA	0	d1#0	LESS_THAN_3_POINTS
+  R4.1	WARN	3	trip	 coverage=0.0
+  R4.2	UNKNOWN	0	d1#0	PRICE_MISSING
+=== C12_REQUEST_TIME ===
+  R2.3	PASS	0	d1#1	
+  R2.4	PASS	0	d1#0	 daySpan=113
+  R3.1	NA	0	d1#0	LESS_THAN_3_POINTS
+  R3.2	NA	0	d1#0	LESS_THAN_3_POINTS
+  R4.1	PASS	0	trip	 coverage=1.0
+  R4.2	PASS	0	d1#0	 perCapita=10.00
+=== C13_NA_BRANCHES ===
+  R2.3	PASS	0	d1#1	
+  R2.4	PASS	0	d1#0	 daySpan=150
+  R2.4	NA	0	d2#0	EMPTY_DAY
+  R3.1	NA	0	d1#0	LESS_THAN_3_POINTS
+  R3.2	NA	0	d1#0	LESS_THAN_3_POINTS
+  R3.1	NA	0	d2#0	LESS_THAN_3_POINTS
+  R3.2	NA	0	d2#0	LESS_THAN_3_POINTS
+  R4.1	NA	0	trip	NO_PREFERENCES
+  R4.2	PASS	0	d1#0	 perCapita=10.00
+  R4.2	NA	0	d2#0	EMPTY_DAY

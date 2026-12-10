@@ -1,0 +1,172 @@
+{
+  "_meta": {
+    "purpose": "B-2.6 POI 偏好标签映射：D 2.7 RuleDataProvider.tagsOf 读取，poiTags 优先于 categoryTags",
+    "built_by": "B（陈俊铭）",
+    "built_at": "2026-12-10",
+    "policy": "poiTags 非空则取 poiTags，否则取 categoryTags；tags 为空时 R4.1 记 N/A"
+  },
+  "categoryTags": {
+    "museum_art": [
+      "博物馆",
+      "历史文化"
+    ],
+    "historic_street": [
+      "历史街区",
+      "岭南文化"
+    ],
+    "temple_tower": [
+      "城市地标",
+      "观景"
+    ],
+    "garden_park": [
+      "自然公园",
+      "登高"
+    ]
+  },
+  "poiTags": {
+    "B00140B59N": {
+      "poiName": "陈家祠",
+      "categoryRuleKey": "museum_art",
+      "poiTags": [
+        "博物馆",
+        "历史文化"
+      ],
+      "categoryTags": [
+        "博物馆",
+        "历史文化"
+      ],
+      "resolvedTags": [
+        "博物馆",
+        "历史文化"
+      ]
+    },
+    "B0IUPDSJHU": {
+      "poiName": "永庆坊",
+      "categoryRuleKey": "historic_street",
+      "poiTags": [
+        "历史街区",
+        "岭南文化"
+      ],
+      "categoryTags": [
+        "历史街区",
+        "岭南文化"
+      ],
+      "resolvedTags": [
+        "历史街区",
+        "岭南文化"
+      ]
+    },
+    "B0FFHOSSGH": {
+      "poiName": "沙面",
+      "categoryRuleKey": "historic_street",
+      "poiTags": [
+        "历史街区",
+        "欧式建筑"
+      ],
+      "categoryTags": [
+        "历史街区",
+        "岭南文化"
+      ],
+      "resolvedTags": [
+        "历史街区",
+        "欧式建筑"
+      ]
+    },
+    "B00140WBI1": {
+      "poiName": "广州塔",
+      "categoryRuleKey": "temple_tower",
+      "poiTags": [
+        "城市地标",
+        "观景"
+      ],
+      "categoryTags": [
+        "城市地标",
+        "观景"
+      ],
+      "resolvedTags": [
+        "城市地标",
+        "观景"
+      ]
+    },
+    "B00140U6L3": {
+      "poiName": "广东省博物馆",
+      "categoryRuleKey": "museum_art",
+      "poiTags": [
+        "博物馆",
+        "历史文化"
+      ],
+      "categoryTags": [
+        "博物馆",
+        "历史文化"
+      ],
+      "resolvedTags": [
+        "博物馆",
+        "历史文化"
+      ]
+    },
+    "B00140USZS": {
+      "poiName": "南越王博物院",
+      "categoryRuleKey": "museum_art",
+      "poiTags": [
+        "博物馆",
+        "历史文化"
+      ],
+      "categoryTags": [
+        "博物馆",
+        "历史文化"
+      ],
+      "resolvedTags": [
+        "博物馆",
+        "历史文化"
+      ]
+    },
+    "B0014014AD": {
+      "poiName": "白云山",
+      "categoryRuleKey": "garden_park",
+      "poiTags": [
+        "自然公园",
+        "登高"
+      ],
+      "categoryTags": [
+        "自然公园",
+        "登高"
+      ],
+      "resolvedTags": [
+        "自然公园",
+        "登高"
+      ]
+    },
+    "B00140UHIZ": {
+      "poiName": "石室圣心大教堂",
+      "categoryRuleKey": "temple_tower",
+      "poiTags": [
+        "历史建筑",
+        "宗教"
+      ],
+      "categoryTags": [
+        "城市地标",
+        "观景"
+      ],
+      "resolvedTags": [
+        "历史建筑",
+        "宗教"
+      ]
+    },
+    "B0M6VAIWB9": {
+      "poiName": "赵少昂旧居陈列馆",
+      "categoryRuleKey": "museum_art",
+      "poiTags": [
+        "博物馆",
+        "艺术"
+      ],
+      "categoryTags": [
+        "博物馆",
+        "历史文化"
+      ],
+      "resolvedTags": [
+        "博物馆",
+        "艺术"
+      ]
+    }
+  }
+}
