@@ -10,9 +10,9 @@ import com.journey.domain.validation.data.RuleDataProvider;
 import com.journey.domain.validation.model.DayPlan;
 import com.journey.domain.validation.model.PlanItem;
 import com.journey.domain.validation.model.TripInput;
-import com.journey.domain.validation.util.GeoUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -27,62 +27,81 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 规则引擎的数据提供方（JDBC 实现，只读）。
  *
- * <p><b>一次性加载</b>：{@link #loadSnapshot()} 把三张参考表读成不可变快照，
- * 规则只读快照，避免逐项查询造成 N+1。数据量为演示规模（十余 POI），开销可忽略。
+ * <p><b>一次性快照（2.7 评审修复）</b>：规则引擎<b>必须</b>通过
+ * {@link ValidationDataSnapshot#asProvider()} 拿只读快照，这样一次 validate 内不触发任何 SQL；
+ * 本类自身的 {@code knowledgeOf} / {@code openPeriodOf} 每次调用都会全量重查，仅用于非规则场景。
  *
- * <p><b>开放时间口径</b>（与 B 的 2.6 对齐）：
+ * <p><b>数据来源</b>：
  * <ul>
- *   <li>{@code closed_dates} 命中 date → 闭馆日（{@link OpenPeriodInfo#closedDay}）</li>
- *   <li>该 POI 有其它 weekday 的开放行、但目标 weekday 无行 → <b>闭馆日</b>，不是 unknown</li>
- *   <li>该 POI 完全没有开放行 → {@code null}（R2.3 记 {@code NO_OPEN_PERIOD} unknown）</li>
- *   <li>同 weekday 多行（午休分段）全部返回，按 {@code open_time} 排序</li>
- *   <li>{@code last_entry_time} 为空按 close 处理；{@code valid_from/valid_to} 在加载时过滤</li>
- *   <li>{@code weekday} 用 {@link java.time.DayOfWeek#getValue()}（1 = 周一）</li>
+ *   <li>{@code poi_category_rule} / {@code poi_knowledge} / {@code poi_open_period}：数据库</li>
+ *   <li>通勤：{@link CommuteFixture}（B 的 2.6 {@code commute_fixture.json}）</li>
+ *   <li>偏好标签：{@link TagMapping}（B 的 2.6 {@code tag_mapping.json}）</li>
  * </ul>
  *
- * <p><b>通勤</b>：B 的 {@code commute_fixture.json} 到位前按直线距离估算；
- * 出发地或坐标缺失返回 {@code null}（路径失败），<b>不默认 0</b>。
+ * <p><b>开放时间四态</b>：
+ * <ol>
+ *   <li>{@code closed_dates} 命中 date → 闭馆日</li>
+ *   <li>有其它 weekday 行但目标 weekday 无行 → <b>周闭馆</b>（不是 unknown）</li>
+ *   <li>完全无开放行 → {@code null}（R2.3 记 {@code NO_OPEN_PERIOD} unknown）</li>
+ *   <li>同 weekday 多行（午休分段）→ 全部返回、按 {@code open_time} 排序</li>
+ * </ol>
  */
 @Component
-public class JpaRuleDataProvider implements RuleDataProvider {
+public class JpaRuleDataProvider implements RuleDataProvider, RuleDataSnapshotSource {
 
     private static final Logger log = LoggerFactory.getLogger(JpaRuleDataProvider.class);
 
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter HH_MM_SS = DateTimeFormatter.ofPattern("HH:mm:ss");
 
-    /** 直线距离估算的通勤速度（km/h），含等候与步行，取保守值。 */
-    static final double COMMUTE_SPEED_KMH = 20.0;
-
-    /** 通勤估算下限（分钟），避免同点或极近时得到 0。 */
-    static final int MIN_COMMUTE_MIN = 5;
-
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+    private final CommuteFixture commuteFixture;
+    private final TagMapping tagMapping;
 
+    @Autowired
     public JpaRuleDataProvider(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
+        this.commuteFixture = CommuteFixture.load(objectMapper);
+        this.tagMapping = TagMapping.load(objectMapper);
     }
 
-    // ------------------------------------------------------------ 快照加载
+    /** 供单测注入固定 fixture / 映射。 */
+    JpaRuleDataProvider(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper,
+                        CommuteFixture commuteFixture, TagMapping tagMapping) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.objectMapper = objectMapper;
+        this.commuteFixture = commuteFixture;
+        this.tagMapping = tagMapping;
+    }
+
+    // ------------------------------------------------------------ 快照
 
     /**
-     * 一次性加载参考数据快照。编排器每次校验调用一次，之后规则只读该快照。
+     * 一次性加载全部参考数据。<b>每次 validate 调用一次</b>，
+     * 之后规则只读 {@link ValidationDataSnapshot#asProvider()}。
      */
+    @Override
+    public RuleDataProvider snapshotProvider() {
+        return loadSnapshot().asProvider();
+    }
+
+    /** 加载完整快照（含通勤 fixture 与标签映射）。 */
     public ValidationDataSnapshot loadSnapshot() {
         List<CategoryRule> rules = loadCategoryRules();
         KnowledgeIndex knowledge = loadKnowledge();
-        Map<String, Map<Integer, List<OpenSegment>>> openPeriods = loadOpenPeriods(knowledge);
+        Map<String, Map<Integer, List<OpenSegment>>> openPeriods = loadOpenPeriods();
         log.debug("Rule data snapshot: rules={}, knowledge={}, openPeriods={}",
                 rules.size(), knowledge.byAmapId().size(), openPeriods.size());
-        return new ValidationDataSnapshot(List.copyOf(rules), knowledge, openPeriods);
+        return new ValidationDataSnapshot(
+                List.copyOf(rules), knowledge, openPeriods, commuteFixture, tagMapping);
     }
 
     private List<CategoryRule> loadCategoryRules() {
@@ -121,7 +140,7 @@ public class JpaRuleDataProvider implements RuleDataProvider {
                     if (amapId != null && !amapId.isBlank()) {
                         byAmapId.put(amapId.trim(), knowledge);
                     }
-                    String normalized = normalizeName(knowledge.name());
+                    String normalized = PoiKeys.normalizeName(knowledge.name());
                     if (!normalized.isEmpty()) {
                         byName.put(normalized, knowledge);
                     }
@@ -130,14 +149,12 @@ public class JpaRuleDataProvider implements RuleDataProvider {
     }
 
     /**
-     * 开放时间：按 POI 的 amapPoiId 建立索引（PoiKnowledge 无主键）。
+     * 开放时间：按 POI 的 amapPoiId 索引（{@code PoiKnowledge} 无主键）。
      *
-     * <p>{@code poi_open_period.poi_knowledge_id} 关联知识库主键，
-     * 这里查出后转成 amapPoiId 索引；{@code valid_from/valid_to} 在加载时按「任意有效区间」保留，
-     * 具体日期过滤在 {@link ValidationDataSnapshot#openPeriodOf} 里做不了（OpenSegment 无有效期字段），
-     * 因此以 {@code valid_from} 最晚、{@code valid_to} 最早的口径整体保留。
+     * <p>{@code valid_from/valid_to} 在此处过滤：只保留与「至少一段时间有效」的行，
+     * 具体日期的判定在 {@link ValidationDataSnapshot#openPeriodOf} 里按 date 复核。
      */
-    private Map<String, Map<Integer, List<OpenSegment>>> loadOpenPeriods(KnowledgeIndex knowledge) {
+    private Map<String, Map<Integer, List<OpenSegment>>> loadOpenPeriods() {
         Map<Long, String> idToAmap = new HashMap<>();
         jdbcTemplate.query("SELECT id, amap_poi_id FROM poi_knowledge", rs -> {
             String amapId = rs.getString("amap_poi_id");
@@ -148,8 +165,8 @@ public class JpaRuleDataProvider implements RuleDataProvider {
 
         Map<String, Map<Integer, List<OpenSegment>>> byPoi = new HashMap<>();
         jdbcTemplate.query(
-                "SELECT poi_knowledge_id, weekday, open_time, close_time, last_entry_time "
-                        + "FROM poi_open_period ORDER BY open_time ASC",
+                "SELECT poi_knowledge_id, weekday, open_time, close_time, last_entry_time, "
+                        + "valid_from, valid_to FROM poi_open_period ORDER BY open_time ASC",
                 rs -> {
                     String amapId = idToAmap.get(rs.getLong("poi_knowledge_id"));
                     if (amapId == null) {
@@ -175,11 +192,11 @@ public class JpaRuleDataProvider implements RuleDataProvider {
         return byPoi;
     }
 
-    // ------------------------------------------------------------ RuleDataProvider
+    // ------------------------------------------------------------ RuleDataProvider（单条口径）
 
     @Override
     public List<CategoryRule> categoryRules() {
-        return loadCategoryRules();
+        return loadSnapshot().categoryRules();
     }
 
     @Override
@@ -194,63 +211,44 @@ public class JpaRuleDataProvider implements RuleDataProvider {
 
     @Override
     public Integer commuteMinutes(TripInput trip, DayPlan day, PlanItem previous, PlanItem current) {
-        return estimateCommute(trip, previous, current);
+        return commuteFixture.minutes(trip, previous, current);
     }
 
-    // ------------------------------------------------------------ 通勤估算
+    @Override
+    public Set<String> tagsOf(PlanItem item) {
+        PoiKnowledge knowledge = loadSnapshot().knowledge().find(item);
+        return tagMapping.tagsOf(item, knowledge == null ? null : knowledge.categoryRuleKey());
+    }
 
-    /**
-     * 通勤分钟估算：基于直线距离。
-     *
-     * <p>出发地缺失或坐标缺失返回 {@code null}（路径失败），<b>不默认 0</b>。
-     * B 的 {@code commute_fixture.json} 到位后，此处改为查表，签名不变。
-     */
-    static Integer estimateCommute(TripInput trip, PlanItem previous, PlanItem current) {
-        if (trip == null || current == null) {
-            return null;
-        }
-        double fromLng;
-        double fromLat;
-        if (previous == null) {
-            if (trip.origin() == null || trip.origin().lng() == null || trip.origin().lat() == null) {
-                return null;
-            }
-            fromLng = trip.origin().lng();
-            fromLat = trip.origin().lat();
-        } else {
-            if (previous.lng() == null || previous.lat() == null) {
-                return null;
-            }
-            fromLng = previous.lng();
-            fromLat = previous.lat();
-        }
-        if (current.lng() == null || current.lat() == null) {
-            return null;
-        }
-
-        double km = GeoUtil.haversine(fromLng, fromLat, current.lng(), current.lat()) / 1000.0;
-        int minutes = (int) Math.round(km / COMMUTE_SPEED_KMH * 60);
-        return Math.max(MIN_COMMUTE_MIN, minutes);
+    @Override
+    public PriceRange priceOf(PlanItem item) {
+        PoiKnowledge knowledge = loadSnapshot().knowledge().find(item);
+        return knowledge == null ? null : knowledge.price();
     }
 
     // ------------------------------------------------------------ 快照类型
 
     /**
-     * 校验任务内的参考数据快照（不可变），避免逐项查询。
+     * 校验任务内的参考数据快照（不可变）。
+     *
+     * <p>{@link #asProvider()} 返回只读快照的 {@link RuleDataProvider}，
+     * 规则引擎用它，<b>一次 validate 内不产生任何 SQL</b>。
      */
     public record ValidationDataSnapshot(
             List<CategoryRule> categoryRules,
             KnowledgeIndex knowledge,
-            Map<String, Map<Integer, List<OpenSegment>>> openPeriods
+            Map<String, Map<Integer, List<OpenSegment>>> openPeriods,
+            CommuteFixture commute,
+            TagMapping tags
     ) {
 
+        /** 只读快照的 RuleDataProvider：不做任何数据库访问。 */
+        public RuleDataProvider asProvider() {
+            return new SnapshotProvider(this);
+        }
+
         /**
-         * 开放信息：
-         * <ul>
-         *   <li>闭馆日期命中 → 闭馆日</li>
-         *   <li>该 POI 有开放行但当天 weekday 无行 → 闭馆日（周闭馆）</li>
-         *   <li>该 POI 完全无开放行 → null（unknown）</li>
-         * </ul>
+         * 开放信息四态：闭馆日期 → 周闭馆 → null（unknown）→ 正常开放段。
          */
         public OpenPeriodInfo openPeriodOf(PlanItem item, LocalDate date) {
             PoiKnowledge poi = knowledge.find(item);
@@ -275,9 +273,52 @@ public class JpaRuleDataProvider implements RuleDataProvider {
                 // 有其它 weekday 的开放行 → 该 POI 并非全周营业 → 当天闭馆
                 return OpenPeriodInfo.closedDay("weekly_closed");
             }
-            // closed=false 表示「非闭馆日」，segments 为当天全部开放段；
-            // closed=true 仅用于闭馆日（见 OpenPeriodInfo 契约）。
+            // closed=false 表示「非闭馆日」；closed=true 仅用于闭馆日
             return new OpenPeriodInfo(false, List.copyOf(today), null);
+        }
+    }
+
+    /** 只读快照的 RuleDataProvider 实现。 */
+    private static final class SnapshotProvider implements RuleDataProvider {
+
+        private final ValidationDataSnapshot snapshot;
+
+        SnapshotProvider(ValidationDataSnapshot snapshot) {
+            this.snapshot = snapshot;
+        }
+
+        @Override
+        public List<CategoryRule> categoryRules() {
+            return snapshot.categoryRules();
+        }
+
+        @Override
+        public PoiKnowledge knowledgeOf(PlanItem item) {
+            return snapshot.knowledge().find(item);
+        }
+
+        @Override
+        public OpenPeriodInfo openPeriodOf(PlanItem item, LocalDate date) {
+            return snapshot.openPeriodOf(item, date);
+        }
+
+        @Override
+        public Integer commuteMinutes(TripInput trip, DayPlan day,
+                                      PlanItem previous, PlanItem current) {
+            return snapshot.commute().minutes(trip, previous, current);
+        }
+
+        @Override
+        public Set<String> tagsOf(PlanItem item) {
+            PoiKnowledge knowledge = snapshot.knowledge().find(item);
+            return snapshot.tags().tagsOf(item,
+                    knowledge == null ? null : knowledge.categoryRuleKey());
+        }
+
+        @Override
+        public PriceRange priceOf(PlanItem item) {
+            PoiKnowledge knowledge = snapshot.knowledge().find(item);
+            return knowledge == null ? null : knowledge.price();
         }
     }
 
@@ -298,25 +339,12 @@ public class JpaRuleDataProvider implements RuleDataProvider {
                     return byId;
                 }
             }
-            String normalized = normalizeName(item.poiName());
+            String normalized = PoiKeys.normalizeName(item.poiName());
             return normalized.isEmpty() ? null : byName.get(normalized);
         }
     }
 
     // ------------------------------------------------------------ 工具
-
-    /** 名称规范化：去空白、全角括号转半角、去括号内容、小写。 */
-    static String normalizeName(String name) {
-        if (name == null || name.isBlank()) {
-            return "";
-        }
-        String value = name.trim().replace('（', '(').replace('）', ')');
-        int idx = value.indexOf('(');
-        if (idx > 0) {
-            value = value.substring(0, idx);
-        }
-        return value.replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
-    }
 
     private List<ClosedDate> readClosedDates(String json) {
         if (json == null || json.isBlank()) {
@@ -347,10 +375,7 @@ public class JpaRuleDataProvider implements RuleDataProvider {
     }
 
     private static PriceRange toPrice(BigDecimal min, BigDecimal max) {
-        if (min == null && max == null) {
-            return null;
-        }
-        return new PriceRange(min, max);
+        return min == null && max == null ? null : new PriceRange(min, max);
     }
 
     private static Integer toInteger(Object value) {

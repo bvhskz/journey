@@ -54,23 +54,26 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
     static final int PROGRESS_LOCAL = 40;
     static final int PROGRESS_NETWORK = 75;
 
-    /** 数据源标识：B 的 2.6 数据包到位前先用 fixture，便于溯源。 */
-    static final String DATASOURCE_AMAP = "fixture-2.6";
+    /** 通勤数据来源：B 的 2.6 commute_fixture.json（classpath:demo/）。 */
+    static final String COMMUTE_SOURCE = "commute_fixture@b-2.6";
 
-    /** 知识库版本标识；2.6 数据包到位后改为数据包声明的日期。 */
-    static final String KNOWLEDGE_VERSION = "fixture-2.6";
+    /** 偏好标签来源：B 的 2.6 tag_mapping.json（classpath:demo/）。 */
+    static final String TAGS_SOURCE = "tag_mapping@b-2.6";
+
+    /** 知识库来源：V5 种子（B 的 2.2 CSV：poi_knowledge 15 条 / poi_open_period 108 行）。 */
+    static final String KNOWLEDGE_VERSION = "poi_knowledge@b-2.2";
 
     private final SnapshotTripInputParser parser;
-    private final RuleDataProvider dataProvider;
+    private final RuleDataSnapshotSource dataSource;
     private final ObjectMapper objectMapper;
     private final EngineConfig config;
     private final ValidationEngine engine;
 
     public RuleSetOrchestrator(SnapshotTripInputParser parser,
-                               RuleDataProvider dataProvider,
+                               RuleDataSnapshotSource dataSource,
                                ObjectMapper objectMapper) {
         this.parser = parser;
-        this.dataProvider = dataProvider;
+        this.dataSource = dataSource;
         this.objectMapper = objectMapper;
         this.config = EngineConfig.defaults();
         this.engine = new ValidationEngine(config);
@@ -115,13 +118,14 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
     public ValidationOutcome validate(String snapshot, StageSink sink) {
         StageSink stages = sink == null ? StageSink.NOOP : sink;
 
-        // DATA：解析输入快照
+        // DATA：解析输入快照（只解析一次，报告快照复用同一对象）
         stages.advance(JobStage.DATA, PROGRESS_DATA);
         TripInput trip = parser.parse(snapshot);
 
-        // LOCAL：类别匹配与时间轴推导
+        // LOCAL：一次性加载参考数据快照（此后规则不再访问数据库）
         stages.advance(JobStage.LOCAL, PROGRESS_LOCAL);
-        ValidationResult result = engine.validate(trip, dataProvider);
+        RuleDataProvider scoped = dataSource.snapshotProvider();
+        ValidationResult result = engine.validate(trip, scoped);
 
         // NETWORK：规则判定（本地规则在 engine.validate 内同步完成）
         stages.advance(JobStage.NETWORK, PROGRESS_NETWORK);
@@ -136,7 +140,7 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
 
         return new ValidationOutcome(
                 findings,
-                buildReportSnapshot(parser.parse(snapshot), result.schedule()),
+                buildReportSnapshot(trip, result.schedule()),
                 buildDatasourceVersions());
     }
 
@@ -266,7 +270,10 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
      */
     Map<String, Object> buildDatasourceVersions() {
         Map<String, Object> versions = new LinkedHashMap<>();
-        versions.put("amap", DATASOURCE_AMAP);
+        // 2.6 数据包：通勤 fixture 与标签映射（缺失时退回直线估算 / 空集）
+        versions.put("commute", COMMUTE_SOURCE);
+        versions.put("tags", TAGS_SOURCE);
+        // POI 知识库 / 开放时间：来自 V5 种子（B 的 2.2 CSV）
         versions.put("knowledge", KNOWLEDGE_VERSION);
         versions.put("categoryRules", rulesetVersion());
         versions.put("ruleset", rulesetVersion());

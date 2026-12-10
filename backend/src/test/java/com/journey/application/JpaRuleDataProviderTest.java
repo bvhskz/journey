@@ -51,7 +51,8 @@ class JpaRuleDataProviderTest {
     @BeforeEach
     void setUp() {
         jdbc = mock(JdbcTemplate.class);
-        provider = new JpaRuleDataProvider(jdbc, new ObjectMapper());
+        provider = new JpaRuleDataProvider(jdbc, new ObjectMapper(),
+                CommuteFixture.empty(), TagMapping.empty());
     }
 
     // ---------------------------------------------------------------- 辅助
@@ -72,13 +73,13 @@ class JpaRuleDataProviderTest {
 
     @Test
     void normalizesNameByStrippingWhitespaceAndBrackets() {
-        assertThat(JpaRuleDataProvider.normalizeName("  陈家祠 ")).isEqualTo("陈家祠");
-        assertThat(JpaRuleDataProvider.normalizeName("广州博物馆（镇海楼展区）"))
+        assertThat(PoiKeys.normalizeName("  陈家祠 ")).isEqualTo("陈家祠");
+        assertThat(PoiKeys.normalizeName("广州博物馆（镇海楼展区）"))
                 .isEqualTo("广州博物馆");
-        assertThat(JpaRuleDataProvider.normalizeName("广州博物馆(镇海楼展区)"))
+        assertThat(PoiKeys.normalizeName("广州博物馆(镇海楼展区)"))
                 .isEqualTo("广州博物馆");
-        assertThat(JpaRuleDataProvider.normalizeName(null)).isEmpty();
-        assertThat(JpaRuleDataProvider.normalizeName("  ")).isEmpty();
+        assertThat(PoiKeys.normalizeName(null)).isEmpty();
+        assertThat(PoiKeys.normalizeName("  ")).isEmpty();
     }
 
     // ---------------------------------------------------------------- 时间解析
@@ -103,13 +104,13 @@ class JpaRuleDataProviderTest {
     @Test
     void commuteIsNullWhenOriginHasNoCoordinates() {
         TripInput trip = tripWithOrigin(null, null);
-        assertThat(JpaRuleDataProvider.estimateCommute(trip, null, item("B1", "A"))).isNull();
+        assertThat(CommuteFixture.empty().minutes(trip, null, item("B1", "A"))).isNull();
     }
 
     @Test
     void commuteIsNullWhenOriginMissing() {
         TripInput trip = new TripInput(1L, "STANDARD", 100, 300, List.of(), null, "TRANSIT", List.of());
-        assertThat(JpaRuleDataProvider.estimateCommute(trip, null, item("B1", "A"))).isNull();
+        assertThat(CommuteFixture.empty().minutes(trip, null, item("B1", "A"))).isNull();
     }
 
     @Test
@@ -117,7 +118,7 @@ class JpaRuleDataProviderTest {
         TripInput trip = tripWithOrigin(113.269, 23.005);
         PlanItem noCoord = new PlanItem(null, 1, null, "无坐标", null, null,
                 null, null, null, 60, null, null, null, null, 10, null, false, false, List.of());
-        assertThat(JpaRuleDataProvider.estimateCommute(trip, null, noCoord)).isNull();
+        assertThat(CommuteFixture.empty().minutes(trip, null, noCoord)).isNull();
     }
 
     @Test
@@ -125,10 +126,10 @@ class JpaRuleDataProviderTest {
         TripInput trip = tripWithOrigin(113.269, 23.005);
         PlanItem chenjiaci = item("B00140B59N", "陈家祠");   // 约 14 km
 
-        Integer minutes = JpaRuleDataProvider.estimateCommute(trip, null, chenjiaci);
+        Integer minutes = CommuteFixture.empty().minutes(trip, null, chenjiaci);
 
-        assertThat(minutes).isNotNull().isGreaterThan(JpaRuleDataProvider.MIN_COMMUTE_MIN);
-        // 14km / 20km/h ≈ 42 分钟，给足容差
+        assertThat(minutes).isNotNull().isGreaterThan(CommuteFixture.FALLBACK_MIN);
+        // 约 14km / 25km/h ≈ 34 分钟，给足容差
         assertThat(minutes).isBetween(20, 60);
     }
 
@@ -138,8 +139,8 @@ class JpaRuleDataProviderTest {
         PlanItem same = item("B00140B59N", "陈家祠");   // 与出发地几乎同点
 
         // 禁止默认 0：即使距离为 0 也取下限
-        assertThat(JpaRuleDataProvider.estimateCommute(trip, null, same))
-                .isEqualTo(JpaRuleDataProvider.MIN_COMMUTE_MIN);
+        assertThat(CommuteFixture.empty().minutes(trip, null, same))
+                .isEqualTo(CommuteFixture.FALLBACK_MIN);
     }
 
     // ---------------------------------------------------------------- 开放时间四态
@@ -148,7 +149,9 @@ class JpaRuleDataProviderTest {
     private JpaRuleDataProvider.ValidationDataSnapshot snapshotWith(
             JpaRuleDataProvider.KnowledgeIndex knowledge,
             java.util.Map<String, java.util.Map<Integer, List<OpenSegment>>> periods) {
-        return new JpaRuleDataProvider.ValidationDataSnapshot(List.<CategoryRule>of(), knowledge, periods);
+        return new JpaRuleDataProvider.ValidationDataSnapshot(
+                List.<CategoryRule>of(), knowledge, periods,
+                CommuteFixture.empty(), TagMapping.empty());
     }
 
     private static JpaRuleDataProvider.KnowledgeIndex knowledgeOf(PoiKnowledge... items) {
@@ -158,7 +161,7 @@ class JpaRuleDataProviderTest {
             if (k.amapPoiId() != null) {
                 byAmap.put(k.amapPoiId(), k);
             }
-            byName.put(JpaRuleDataProvider.normalizeName(k.name()), k);
+            byName.put(PoiKeys.normalizeName(k.name()), k);
         }
         return new JpaRuleDataProvider.KnowledgeIndex(byAmap, byName);
     }

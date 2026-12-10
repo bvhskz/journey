@@ -27,10 +27,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class RuleSetOrchestratorTest {
 
+    /** 用 2.5 夹具作为快照来源：FakeData 本身即只读内存实现，天然满足「一次快照」语义。 */
     private RuleSetOrchestrator newOrchestrator() {
+        ValidationFixtures.FakeData data = ValidationFixtures.data();
         return new RuleSetOrchestrator(
                 new SnapshotTripInputParser(new ObjectMapper()),
-                ValidationFixtures.data(),
+                () -> data,
                 new ObjectMapper());
     }
 
@@ -197,8 +199,13 @@ class RuleSetOrchestratorTest {
         ValidationOutcome outcome = newOrchestrator().validate(SNAPSHOT, StageSink.NOOP);
         Map<String, Object> versions = outcome.datasourceVersions();
 
-        assertThat(versions).containsKeys("amap", "knowledge", "categoryRules", "ruleset", "configHash");
+        // 2.7 修复后：amap 拆为 commute（B 的 fixture）与 tags（B 的映射）
+        assertThat(versions).containsKeys(
+                "commute", "tags", "knowledge", "categoryRules", "ruleset", "configHash");
         assertThat(versions.get("configHash").toString()).matches("[0-9a-f]{64}");
+        // 数据来源必须可溯源
+        assertThat(versions.get("commute").toString()).contains("commute_fixture");
+        assertThat(versions.get("tags").toString()).contains("tag_mapping");
         // 不得出现密码、密钥类字段
         assertThat(versions.keySet())
                 .noneMatch(k -> k.toLowerCase().contains("password"))
