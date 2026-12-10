@@ -90,14 +90,15 @@ public class TripItemAppService {
                               TripDayRepository tripDayRepository,
                               TripItemRepository tripItemRepository,
                               ValidationJobRepository validationJobRepository,
-                              TripAppService tripAppService) {
+                              TripAppService tripAppService,
+                              ItemResolver itemResolver) {
         this.tripRepository = tripRepository;
         this.tripDayRepository = tripDayRepository;
         this.tripItemRepository = tripItemRepository;
         this.validationJobRepository = validationJobRepository;
         this.tripAppService = tripAppService;
-        this.itemResolver = ItemResolver.fallback(FALLBACK_DURATION_MIN, FALLBACK_DURATION_SOURCE,
-                FALLBACK_ENVIRONMENT, RULESET_VERSION);
+        // 2.7：由 Spring 注入真实实现（ScheduleEngineItemResolver），不再硬编码兜底
+        this.itemResolver = itemResolver;
     }
 
     /**

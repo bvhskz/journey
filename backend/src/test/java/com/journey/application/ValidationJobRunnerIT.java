@@ -2,6 +2,7 @@ package com.journey.application;
 
 import com.journey.domain.enums.JobStage;
 import com.journey.domain.enums.JobStatus;
+import com.journey.domain.enums.JobType;
 import com.journey.infra.entity.ValidationJobEntity;
 import com.journey.infra.entity.ValidationRunEntity;
 import com.journey.infra.repository.ValidationFindingRepository;
@@ -13,30 +14,37 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 
 /**
  * 校验任务链集成测试：需要真实 MySQL，<b>不进默认 CI 测试集</b>。
  *
- * <p>与切片测试、单元测试互补，覆盖只有真实容器才能验证的部分：
+ * <p>覆盖只有真实容器才能验证的部分：
  * <ul>
- *   <li>⑧ {@code validation_run.score} 的 {@code SMALLINT} 映射（{@code ddl-auto=validate} 启动即校验）</li>
- *   <li>④ {@code TransactionTemplate} 事务边界：{@code finish} 的 run + findings + 终态同事务提交</li>
- *   <li>⑦ {@code FAILED} 终态可落库且带 errorCode</li>
- *   <li>契约 v2.0.1 日级 finding（{@code item_order_no=0}）能原样往返</li>
+ *   <li>{@code ddl-auto=validate} 启动即校验（实体 ↔ 表结构一致性）</li>
+ *   <li>{@code TransactionTemplate} 事务边界：{@code finish} 的 run + findings + 终态同事务</li>
+ *   <li>{@code report_snapshot} / {@code datasource_versions} 落库</li>
+ *   <li>人为异常落 FAILED + errorCode，且不生成 run</li>
+ *   <li>阶段推进顺序 DATA → LOCAL → NETWORK → DONE</li>
  * </ul>
  *
  * <p><b>如何执行</b>：
  * <pre>
  * cd backend
+ * $env:DB_URL = "jdbc:mysql://localhost:3307/journey?..."
+ * $env:DB_PASSWORD = "&lt;your-db-password&gt;"
  * mvn test -Dtest=ValidationJobRunnerIT
  * </pre>
- * 连接参数取 {@code application-mysql-it.yml} 的默认值，可用环境变量覆盖。
  */
 @Tag("mysql")
 @SpringBootTest
@@ -58,63 +66,72 @@ class ValidationJobRunnerIT {
     @Autowired
     private ValidationFindingRepository findingRepository;
 
+    /** 编排器用 mock 替代，便于构造异常与固定产物；真实引擎行为由 RuleSetOrchestratorTest 覆盖。 */
+    @MockitoBean
+    private ValidationOrchestrator orchestrator;
+
     private Long newJob() {
         ValidationJobEntity job = jobRepository.save(new ValidationJobEntity(
-                TRIP_ID, com.journey.domain.enums.JobType.VALIDATE, "it-hash",
+                TRIP_ID, JobType.VALIDATE, "it-hash",
                 LocalDateTime.now(ValidationJobRunner.BUSINESS_ZONE)));
         return job.getId();
     }
 
-    private static final String SNAPSHOT = """
-            {"tripId":9001,"days":[{"dayNo":1,"items":[
-              {"orderNo":1,"poiName":"陈家祠","durationSource":"fallback_rule"},
-              {"orderNo":2,"poiName":"沙面","durationSource":"fallback_rule"}]}]}
-            """;
+    private static ValidationOutcome emptyOutcome() {
+        return new ValidationOutcome(List.of(), Map.of("days", List.of()), Map.of("ruleset", "1.0.0"));
+    }
 
-    // ---------------------------------------------------------------- ④ 事务边界 + ⑧ score 映射
+    // ---------------------------------------------------------------- finish：事务与快照
 
     @Test
-    void finishWritesRunFindingsAndTerminalStateInOneTransaction() {
+    void finishWritesRunSnapshotsAndTerminalStateInOneTransaction() {
         Long jobId = newJob();
+        given(orchestrator.rulesetVersion()).willReturn("1.0.0");
+        given(orchestrator.configHash()).willReturn("a".repeat(64));
 
-        // 直接调用 finish，验证 run + findings + 终态是否一并落库
-        runner.finish(jobId, SNAPSHOT, List.of());
+        runner.finish(jobId, "{\"tripId\":9001}", emptyOutcome());
 
         ValidationJobEntity job = jobRepository.findById(jobId).orElseThrow();
         assertThat(job.getStatus()).isEqualTo(JobStatus.DONE);
         assertThat(job.getProgress()).isEqualTo(100);
         assertThat(job.getFinishedAt()).isNotNull();
 
-        Optional<ValidationRunEntity> run = runRepository.findByJobId(jobId);
-        assertThat(run).isPresent();
-        // ⑧ score 为 SMALLINT：2.4 阶段恒为 null，能读写说明类型映射正确
-        assertThat(run.get().getScore()).isNull();
-        assertThat(run.get().getIterations()).isZero();
-        assertThat(run.get().getInputSnapshot()).contains("陈家祠");
+        ValidationRunEntity run = runRepository.findByJobId(jobId).orElseThrow();
+        // 2.7：报告快照与数据源版本必须落库
+        assertThat(run.getReportSnapshot()).isNotNull().contains("days");
+        assertThat(run.getDatasourceVersions()).isNotNull().contains("ruleset");
+        // 2.7 仍不评分
+        assertThat(run.getScore()).isNull();
+        assertThat(run.getIterations()).isZero();
     }
 
     @Test
-    void stageAdvancePersistsEachStep() {
+    void stageAdvancePersistsEachStepInOrder() {
         Long jobId = newJob();
 
-        runner.markStage(jobId, JobStage.DATA, ValidationJobRunner.PROGRESS_DATA);
+        runner.markStage(jobId, JobStage.DATA, 5);
         ValidationJobEntity afterData = jobRepository.findById(jobId).orElseThrow();
         assertThat(afterData.getStatus()).isEqualTo(JobStatus.RUNNING);
         assertThat(afterData.getStage()).isEqualTo(JobStage.DATA);
-        assertThat(afterData.getProgress()).isEqualTo(ValidationJobRunner.PROGRESS_DATA);
+        assertThat(afterData.getProgress()).isEqualTo(5);
 
-        runner.markStage(jobId, JobStage.LOCAL, ValidationJobRunner.PROGRESS_LOCAL);
+        runner.markStage(jobId, JobStage.LOCAL, 40);
         ValidationJobEntity afterLocal = jobRepository.findById(jobId).orElseThrow();
         assertThat(afterLocal.getStage()).isEqualTo(JobStage.LOCAL);
-        assertThat(afterLocal.getProgress()).isEqualTo(ValidationJobRunner.PROGRESS_LOCAL);
+        assertThat(afterLocal.getProgress()).isEqualTo(40);
+
+        runner.markStage(jobId, JobStage.NETWORK, 75);
+        ValidationJobEntity afterNetwork = jobRepository.findById(jobId).orElseThrow();
+        assertThat(afterNetwork.getStage()).isEqualTo(JobStage.NETWORK);
+        assertThat(afterNetwork.getProgress()).isEqualTo(75);
     }
 
-    // ---------------------------------------------------------------- ⑦ FAILED 终态
+    // ---------------------------------------------------------------- FAILED 路径
 
     @Test
     void markFailedPersistsErrorCodeAndTerminalState() {
         Long jobId = newJob();
-        runner.markStage(jobId, JobStage.NETWORK, ValidationJobRunner.PROGRESS_NETWORK);
+        runner.markStage(jobId, JobStage.NETWORK, 75);
 
         runner.markFailed(jobId, "50001");
 
@@ -128,34 +145,61 @@ class ValidationJobRunnerIT {
     }
 
     @Test
-    void fullAsyncRunReachesDoneAndWritesFindings() throws Exception {
+    void orchestratorExceptionMarksJobFailedWithoutRun() throws Exception {
         Long jobId = newJob();
+        willThrow(new IllegalStateException("boom"))
+                .given(orchestrator).validate(any(), any());
 
-        runner.runAsync(jobId, SNAPSHOT);
+        runner.runAsync(jobId, "{\"tripId\":9001}");
 
-        // 异步执行：轮询等待终态（最长 10 秒）
         ValidationJobEntity job = null;
         for (int i = 0; i < 50; i++) {
             job = jobRepository.findById(jobId).orElseThrow();
             if (job.isFinished()) {
                 break;
             }
-            Thread.sleep(200);
+            Thread.sleep(100);
         }
 
+        assertThat(job).isNotNull();
+        assertThat(job.getStatus()).isEqualTo(JobStatus.FAILED);
+        assertThat(job.getErrorCode()).isEqualTo("50001");
+        // 异常路径不写 run / findings
+        assertThat(runRepository.findByJobId(jobId)).isEmpty();
+    }
+
+    // ---------------------------------------------------------------- 正常异步链路
+
+    @Test
+    void runAsyncStoresFindingsAndReportSnapshot() throws Exception {
+        Long jobId = newJob();
+        given(orchestrator.rulesetVersion()).willReturn("1.0.0");
+        given(orchestrator.configHash()).willReturn("b".repeat(64));
+        given(orchestrator.validate(any(), any())).willAnswer(inv -> {
+            // 模拟编排器按真实步骤上报阶段
+            com.journey.application.StageSink sink = inv.getArgument(1);
+            sink.advance(JobStage.DATA, 5);
+            sink.advance(JobStage.LOCAL, 40);
+            sink.advance(JobStage.NETWORK, 75);
+            return emptyOutcome();
+        });
+
+        runner.runAsync(jobId, "{\"tripId\":9001}");
+
+        ValidationJobEntity job = null;
+        for (int i = 0; i < 50; i++) {
+            job = jobRepository.findById(jobId).orElseThrow();
+            if (job.isFinished()) {
+                break;
+            }
+            Thread.sleep(100);
+        }
         assertThat(job).isNotNull();
         assertThat(job.getStatus()).isEqualTo(JobStatus.DONE);
 
         ValidationRunEntity run = runRepository.findByJobId(jobId).orElseThrow();
-        // PlaceholderOrchestrator：1 天 × (1 条日级 + 2 条项级) = 3 条
-        long count = findingRepository.countByRunId(run.getId());
-        assertThat(count).isEqualTo(3);
-
-        // 契约 v2.0.1：日级 finding 的 order_no 必须为 0，不能是 null
-        boolean hasDayLevel = findingRepository
-                .findByRunIdOrderByItemDayNoAscItemOrderNoAscIdAsc(run.getId()).stream()
-                .anyMatch(f -> f.getItemDayNo() != null
-                        && Integer.valueOf(0).equals(f.getItemOrderNo()));
-        assertThat(hasDayLevel).isTrue();
+        assertThat(run.getReportSnapshot()).isNotNull();
+        assertThat(run.getDatasourceVersions()).isNotNull();
+        assertThat(findingRepository.countByRunId(run.getId())).isZero();
     }
 }

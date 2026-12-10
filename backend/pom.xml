@@ -101,6 +101,38 @@
                             </resources>
                         </configuration>
                     </execution>
+                    <execution>
+                        <id>copy-demo-data</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/demo</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${project.basedir}/../data</directory>
+                                    <includes>
+                                        <include>*.json</include>
+                                    </includes>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- 集成测试（*IT）：需要真实 MySQL，只在 mvn verify 时运行，mvn test 不受影响。
+                 用例均带 @Tag("mysql")，无数据库时可用 -DskipITs 跳过。 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
                 </executions>
             </plugin>
         </plugins>
