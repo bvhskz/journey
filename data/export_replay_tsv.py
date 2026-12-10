@@ -17,7 +17,17 @@ def _plus_day(date_str: str, n: int) -> str:
 
 d = json.load(open(DATA / "violation_samples.json", encoding="utf-8"))
 fixture = json.load(open(DATA / "commute_fixture.json", encoding="utf-8"))
+tm = json.load(open(DATA / "tag_mapping.json", encoding="utf-8"))
 common_legs = {l["from"] + ">" + l["to"]: l["minutes"] for l in fixture["legs"]}
+tm_poi = tm.get("poiTags", {})
+tm_cat = tm.get("categoryTags", {})
+
+
+def tags_of(pid: str, cat: str | None) -> list[str]:
+    explicit = tm_poi.get(pid)
+    if explicit:
+        return explicit
+    return tm_cat.get(cat or "", [])
 
 trips, days, items, legs = [], [], [], []
 for c in d["cases"]:
@@ -33,7 +43,8 @@ for c in d["cases"]:
         h = c.get("engine_hints", {}).get(it["amapPoiId"], {})
         items.append([cid, it["dayNo"], it["orderNo"], it["amapPoiId"], it["poiName"],
                       it.get("lng", ""), it.get("lat", ""), h.get("categoryRuleKey") or "",
-                      "|".join(h.get("tags", [])), h.get("durationMin") or "", h.get("environment") or "",
+                      "|".join(tags_of(it["amapPoiId"], h.get("categoryRuleKey"))),
+                      h.get("durationMin") or "", h.get("environment") or "",
                       it.get("requestedStartTime", ""), "1" if it.get("fixedBooking") else "0",
                       "1" if it.get("mustVisit") else "0"])
     # legs：公共 fixture + 该 case 首项 ORIGIN

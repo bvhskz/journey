@@ -46,18 +46,19 @@ POIS = {
 }
 ID_TO_KEY = {v[0]: k for k, v in POIS.items()}
 
-# 7 个演示 POI 价格映射（任务书 §3，P2-10）
+# 7 个演示 POI 价格映射（任务书 §3，P2-10；与 poi_knowledge CSV 一致）
 PRICE_MAP = {
     "chenjiaci": (10, 10), "yongqingfang": (0, 0), "shamian": (0, 0),
-    "canton_tower": (150, 150), "guangdong_museum": (0, 0),
-    "nanyuewang": (10, 10), "baiyunshan": (5, 5),
+    "canton_tower": (150, 228), "guangdong_museum": (0, 0),
+    "nanyuewang": (0, 10), "baiyunshan": (5, 5),
 }
-# 类别默认标签（tag_mapping 的 categoryTags 回退）
+# 类别默认标签（tag_mapping 的 categoryTags 回退；按任务书示例，寺庙塔不整体标“城市地标”）
 CATEGORY_TAGS = {
-    "museum_art": ["博物馆", "历史文化"],
-    "historic_street": ["历史街区", "岭南文化"],
-    "temple_tower": ["城市地标", "观景"],
-    "garden_park": ["自然公园", "登高"],
+    "museum_art": ["博物馆"],
+    "historic_street": ["历史街区"],
+    "garden_park": ["自然风光"],
+    "commercial_street": ["美食"],
+    "restaurant": ["美食"],
 }
 
 
@@ -385,22 +386,18 @@ def build_commute_fixture(cases: list[dict]) -> dict:
 
 
 def build_tag_mapping() -> dict:
-    """P0-3：poiTags 优先 categoryTags；D 2.7 tagsOf 直接读取。"""
+    """P0-3：poiTags（数组）优先 categoryTags；D 2.7 tagsOf 直接读取。"""
     poi_tags = {}
-    for key, (pid, name, *_rest) in POIS.items():
+    for key, (pid, _name, *_rest) in POIS.items():
         if key == "test_unknown":
             continue
-        cat = POIS[key][4]
-        poi_tags[pid] = {
-            "poiName": name, "categoryRuleKey": cat,
-            "poiTags": POIS[key][5], "categoryTags": CATEGORY_TAGS.get(cat, []),
-            "resolvedTags": POIS[key][5],  # poiTags 优先
-        }
+        poi_tags[pid] = list(POIS[key][5])
     return {
         "_meta": {
             "purpose": "B-2.6 POI 偏好标签映射：D 2.7 RuleDataProvider.tagsOf 读取，poiTags 优先于 categoryTags",
             "built_by": "B（陈俊铭）", "built_at": "2026-12-10",
-            "policy": "poiTags 非空则取 poiTags，否则取 categoryTags；tags 为空时 R4.1 记 N/A",
+            "confirmed_by": "A", "confirmed_at": "2026-12-10",
+            "policy": "poiTags 非空则取 poiTags，否则按 categoryRuleKey 取 categoryTags；两者皆空时 R4.1 记 N/A",
         },
         "categoryTags": CATEGORY_TAGS,
         "poiTags": poi_tags,
