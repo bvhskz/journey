@@ -1,0 +1,144 @@
+{
+  "_meta": {
+    "purpose": "B-2.6 手写通勤 fixture：阶段二无真实路径规划，D 2.7 RuleDataProvider.commuteMinutes 直接查表",
+    "built_by": "B（陈俊铭）",
+    "built_at": "2026-12-10",
+    "units": "minutes",
+    "default_commute_min": 15,
+    "failed_legs": [],
+    "caveat": "分钟数由 haversine 直线距离按 TRANSIT 25km/h + 5 分钟候车估算；非高德实测，阶段三换真实路径时替换。"
+  },
+  "origin": {
+    "name": "广州南站",
+    "lng": 113.269,
+    "lat": 22.988
+  },
+  "legs": [
+    {
+      "from": "ORIGIN",
+      "to": "chenjiaci",
+      "fromName": "广州南站",
+      "toName": "陈家祠",
+      "minutes": 43,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "chenjiaci",
+      "to": "yongqingfang",
+      "fromName": "陈家祠",
+      "toName": "永庆坊",
+      "minutes": 9,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "yongqingfang",
+      "to": "shamian",
+      "fromName": "永庆坊",
+      "toName": "沙面",
+      "minutes": 14,
+      "mode": "WALKING",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "shamian",
+      "to": "canton_tower",
+      "fromName": "沙面",
+      "toName": "广州塔",
+      "minutes": 25,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "ORIGIN",
+      "to": "guangdong_museum",
+      "fromName": "广州南站",
+      "toName": "广东省博物馆",
+      "minutes": 42,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "guangdong_museum",
+      "to": "nanyuewang",
+      "fromName": "广东省博物馆",
+      "toName": "南越王博物院",
+      "minutes": 19,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "nanyuewang",
+      "to": "baiyunshan",
+      "fromName": "南越王博物院",
+      "toName": "白云山",
+      "minutes": 21,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "ORIGIN",
+      "to": "sacred_heart_cathedral",
+      "fromName": "广州南站",
+      "toName": "石室圣心大教堂",
+      "minutes": 40,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "ORIGIN",
+      "to": "baiyunshan",
+      "fromName": "广州南站",
+      "toName": "白云山",
+      "minutes": 57,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "baiyunshan",
+      "to": "shamian",
+      "fromName": "白云山",
+      "toName": "沙面",
+      "minutes": 28,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "yongqingfang",
+      "to": "chenjiaci",
+      "fromName": "永庆坊",
+      "toName": "陈家祠",
+      "minutes": 9,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "ORIGIN",
+      "to": "shamian",
+      "fromName": "广州南站",
+      "toName": "沙面",
+      "minutes": 38,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "canton_tower",
+      "to": "baiyunshan",
+      "fromName": "广州塔",
+      "toName": "白云山",
+      "minutes": 26,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    },
+    {
+      "from": "ORIGIN",
+      "to": "test_unknown",
+      "fromName": "广州南站",
+      "toName": "测试未知POI",
+      "minutes": 43,
+      "mode": "TRANSIT",
+      "source": "handwritten_fixture_haversine_25kmh_plus5"
+    }
+  ]
+}
