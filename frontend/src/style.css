@@ -12,3 +12,14 @@
 body {
   margin: 0;
 }
+
+/* 表格文字统一加深，避免 small 尺寸下看不清 */
+.el-table {
+    --el-table-text-color: #303133;
+    --el-table-header-text-color: #303133;
+}
+
+.el-table th.el-table__cell {
+    color: #303133;
+    font-weight: 600;
+}
