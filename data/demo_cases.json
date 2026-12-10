@@ -411,7 +411,7 @@
             "transportMode": "TRANSIT",
             "fixedBooking": false,
             "mustVisit": false,
-            "requestedStartTime": "16:30"
+            "requestedStartTime": "17:15"
           }
         ],
         "lock": true
@@ -421,7 +421,7 @@
           {
             "ruleCode": "R2.3",
             "level": "fail",
-            "reason": "陈家祠 lastEntry=17:00，16:30+60min=17:30 超时"
+            "reason": "陈家祠 lastEntry=17:00，17:15 晚于 lastEntry 17:00（start > lastEntry）"
           }
         ]
       },
@@ -435,7 +435,7 @@
           "coordSource": "amap_measured"
         }
       },
-      "notes": "陈家祠 09:00–17:30，lastEntry 17:00。"
+      "notes": "陈家祠 09:00–17:30，lastEntry 17:00。R2.3 判定口径为 start ≤ lastEntry，16:30 会因 start 未超 lastEntry 而 pass，故改用 17:15 触发违规。"
     },
     {
       "caseId": "C05_DAYSPAN_FAIL",

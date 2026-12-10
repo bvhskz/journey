@@ -198,9 +198,9 @@ def build_cases() -> list[dict]:
         "C04_LAST_ENTRY", "超过停止入场", "R2.3 lastEntry",
         ["R2.3"], "2026-12-12",
         trip("2026-12-12", ["博物馆"], 0, 800),
-        payload([item("chenjiaci", 1, requested="16:30")]),
-        expected({"R2.3": "fail"}, {"R2.3": "陈家祠 lastEntry=17:00，16:30+60min=17:30 超时"}),
-        "陈家祠 09:00–17:30，lastEntry 17:00。",
+        payload([item("chenjiaci", 1, requested="17:15")]),
+        expected({"R2.3": "fail"}, {"R2.3": "陈家祠 lastEntry=17:00，17:15 晚于 lastEntry 17:00（start > lastEntry）"}),
+        "陈家祠 09:00–17:30，lastEntry 17:00。R2.3 判定口径为 start ≤ lastEntry，16:30 会因 start 未超 lastEntry 而 pass，故改用 17:15 触发违规。",
     ))
 
     # C05 单日总时长超限
