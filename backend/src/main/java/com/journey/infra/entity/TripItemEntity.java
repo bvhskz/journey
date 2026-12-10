@@ -117,7 +117,7 @@ public class TripItemEntity {
     @Column(name = "ruleset_version", nullable = false, length = 16)
     private String rulesetVersion;
 
-    protected TripItemEntity() {
+    public TripItemEntity() {
     }
 
     public TripItemEntity(String poiNameSnapshot, Integer orderNo, Integer durationMin,
