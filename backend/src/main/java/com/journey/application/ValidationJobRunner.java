@@ -2,6 +2,7 @@ package com.journey.application;
 
 import com.journey.api.dto.FindingDto;
 import com.journey.api.dto.ItemRefDto;
+import com.journey.api.error.BizException;
 import com.journey.api.error.ErrorCode;
 import com.journey.domain.enums.JobStage;
 import com.journey.domain.enums.JobStatus;
@@ -29,14 +30,19 @@ import java.util.Map;
  * 校验任务的异步执行器。
  *
  * <p><b>为什么单独成 Bean</b>：{@code @Async} 依赖 Spring AOP 代理，同一 Bean 内部
- * {@code this.runAsync(...)} 的调用不经过代理，注解会静默失效并退化为同步执行，
- * 导致 {@code POST /validate} 被校验耗时阻塞。把异步入口放在独立 Bean 中，
- * 由 {@link ValidationJobService} 跨 Bean 调用，代理才会生效。
+ * {@code this.runAsync(...)} 的调用不经过代理，注解会静默失效并退化为同步执行。
  *
  * <p><b>为什么用 TransactionTemplate 而不是 @Transactional</b>：本类内部
  * {@code runAsync → execute → markStage/finish} 都是同类调用，{@code @Transactional}
- * 同样不经过代理而失效，导致阶段推进与终态写入不在事务内、{@code finish} 的三次写入
- * 非原子。改用 {@link TransactionTemplate} 显式包住写入，不依赖代理。
+ * 同样不经过代理而失效，导致阶段推进与终态写入不在事务内、{@code finish} 的多次写入非原子。
+ *
+ * <p><b>2.7 变化</b>：
+ * <ul>
+ *   <li>删除 {@code STAGE_DELAY_MILLIS} 与 {@code sleepQuietly}，阶段由真实步骤推进</li>
+ *   <li>阶段推进改为通过 {@link StageSink} 回调，由编排器在解析 / 调度 / 判定完成后上报</li>
+ *   <li>{@code finish} 同时写 {@code report_snapshot} 与 {@code datasource_versions}</li>
+ *   <li>异常统一落 FAILED：{@code BizException} 用其错误码，其它用 50001；不写 run / findings</li>
+ * </ul>
  */
 @Component
 public class ValidationJobRunner {
@@ -45,19 +51,8 @@ public class ValidationJobRunner {
 
     static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
-    /** 进度节点：DATA 5% → LOCAL 40% → NETWORK 75% → DONE 100%。 */
-    static final int PROGRESS_DATA = 5;
-    static final int PROGRESS_LOCAL = 40;
-    static final int PROGRESS_NETWORK = 75;
-
-    /**
-     * 每个阶段的模拟耗时（毫秒）。
-     *
-     * <p>占位编排器本身瞬间返回，若不加入阶段耗时，任务会在第一次轮询前就 DONE，
-     * 六态与四阶段在外部完全不可观测。真实规则引擎（2.7）接入后，DATA/LOCAL/NETWORK
-     * 各自有真实耗时，届时删除本常量与 {@code sleepQuietly} 调用即可。
-     */
-    static final long STAGE_DELAY_MILLIS = 600;
+    /** 终态进度：DONE 置 100。 */
+    static final int PROGRESS_DONE = 100;
 
     private final ValidationJobRepository jobRepository;
     private final ValidationRunRepository runRepository;
@@ -87,6 +82,9 @@ public class ValidationJobRunner {
     public void runAsync(Long jobId, String snapshot) {
         try {
             execute(jobId, snapshot);
+        } catch (BizException ex) {
+            log.warn("Validation job {} failed with business error: {}", jobId, ex.getMessage());
+            markFailed(jobId, String.valueOf(ex.getErrorCode().getCode()));
         } catch (Exception ex) {
             log.error("Validation job {} failed", jobId, ex);
             markFailed(jobId, String.valueOf(ErrorCode.INTERNAL_ERROR.getCode()));
@@ -94,21 +92,13 @@ public class ValidationJobRunner {
     }
 
     private void execute(Long jobId, String snapshot) {
-        // 阶段推进：DATA → LOCAL → NETWORK，每阶段末尾 sleep 让外部可观测
-        markStage(jobId, JobStage.DATA, PROGRESS_DATA);
-        sleepQuietly(STAGE_DELAY_MILLIS);
-
-        markStage(jobId, JobStage.LOCAL, PROGRESS_LOCAL);
-        sleepQuietly(STAGE_DELAY_MILLIS);
-
-        markStage(jobId, JobStage.NETWORK, PROGRESS_NETWORK);
-        sleepQuietly(STAGE_DELAY_MILLIS);
-
-        List<FindingDto> findings = orchestrator.validate(snapshot);
-        finish(jobId, snapshot, findings);
+        // 编排器按真实步骤回调 advance(DATA 5 → LOCAL 40 → NETWORK 75)
+        StageSink sink = (stage, progress) -> markStage(jobId, stage, progress);
+        ValidationOutcome outcome = orchestrator.validate(snapshot, sink);
+        finish(jobId, snapshot, outcome);
     }
 
-    /** 阶段推进在独立事务中提交，避免长事务占住连接。 */
+    /** 阶段推进在独立事务中提交，避免长事务占住连接，同时保证轮询可见。 */
     void markStage(Long jobId, JobStage stage, int progress) {
         transactionTemplate.executeWithoutResult(status -> {
             ValidationJobEntity job = jobRepository.findById(jobId).orElse(null);
@@ -126,9 +116,9 @@ public class ValidationJobRunner {
     }
 
     /**
-     * 写运行快照 + 全部发现 + 置终态，<b>同一事务</b>内完成，保证原子性。
+     * 写输入快照 + 报告快照 + 数据源版本 + 全部 findings + 终态，<b>同一事务</b>内完成。
      */
-    void finish(Long jobId, String snapshot, List<FindingDto> findings) {
+    void finish(Long jobId, String snapshot, ValidationOutcome outcome) {
         transactionTemplate.executeWithoutResult(status -> {
             ValidationJobEntity job = jobRepository.findById(jobId).orElse(null);
             if (job == null || job.isFinished()) {
@@ -143,9 +133,12 @@ public class ValidationJobRunner {
                     orchestrator.configHash(),
                     snapshot,
                     now);
-            // 2.4 不评分：score 保持 null；修正未接入：status 保持 null
+            run.setReportSnapshot(writeJson(outcome.reportSnapshot()));
+            run.setDatasourceVersions(writeJson(outcome.datasourceVersions()));
+            // 2.7 不评分：score / status 保持 null（阶段四接入）
             ValidationRunEntity savedRun = runRepository.save(run);
 
+            List<FindingDto> findings = outcome.findings();
             List<ValidationFindingEntity> entities = new ArrayList<>(findings.size());
             for (FindingDto finding : findings) {
                 entities.add(toFindingEntity(savedRun.getId(), finding));
@@ -161,7 +154,7 @@ public class ValidationJobRunner {
         });
     }
 
-    /** 失败置终态。独立事务，确保异常路径也能落库。 */
+    /** 失败置终态。独立事务，确保异常路径也能落库；不写 run / findings。 */
     void markFailed(Long jobId, String errorCode) {
         transactionTemplate.executeWithoutResult(status ->
                 jobRepository.findById(jobId).ifPresent(job -> {
@@ -183,7 +176,6 @@ public class ValidationJobRunner {
      *       <b>必须落成 item_order_no = 0，不能写 null</b>，否则前端无法挂到当天</li>
      *   <li>trip 级规则：{@code itemRef = null}，两列均留空</li>
      * </ul>
-     * 本方法只做透传：0 会被原样写入数据库。
      */
     private ValidationFindingEntity toFindingEntity(Long runId, FindingDto dto) {
         ItemRefDto ref = dto.itemRef();
@@ -203,22 +195,19 @@ public class ValidationJobRunner {
     }
 
     private String writeEvidence(Map<String, Object> evidence) {
-        if (evidence == null || evidence.isEmpty()) {
-            return "{}";
-        }
-        try {
-            return objectMapper.writeValueAsString(evidence);
-        } catch (JacksonException ex) {
-            log.warn("Unable to serialize evidence, fallback to {}", "{}");
-            return "{}";
-        }
+        return writeJson(evidence);
     }
 
-    private static void sleepQuietly(long millis) {
+    /** 序列化为 JSON 文本；空值退化为 {@code "{}"}，避免 NOT NULL 列写 null。 */
+    private String writeJson(Map<String, Object> value) {
+        if (value == null || value.isEmpty()) {
+            return "{}";
+        }
         try {
-            Thread.sleep(millis);
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
+            return objectMapper.writeValueAsString(value);
+        } catch (JacksonException ex) {
+            log.warn("Unable to serialize json payload, fallback to {}", "{}");
+            return "{}";
         }
     }
 }

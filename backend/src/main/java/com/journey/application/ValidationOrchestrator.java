@@ -1,17 +1,13 @@
 package com.journey.application;
 
-import com.journey.api.dto.FindingDto;
-
-import java.util.List;
-
 /**
  * 校验编排器接缝。
  *
- * <p><b>2.4 的职责边界</b>：本阶段只把「任务链」跑通——建任务、推进状态、落库、出报告，
- * 不实现任何校验规则。真正的 R1–R4 判定由 A 的 2.5（ScheduleEngine / RuleSet）提供，
- * 在 2.7 接入时替换本接口的实现，<b>不影响 Controller 与状态机</b>。
+ * <p><b>2.7 起由 {@code RuleSetOrchestrator} 实现</b>：解析输入快照 → 调用 2.5 的
+ * {@code ValidationEngine} → 映射为契约 DTO，并给出报告快照与数据源版本。
  *
- * <p>实现类必须是无状态的：输入为输入快照，输出为发现列表，不得修改行程。
+ * <p>实现类必须是无状态的：输入为输入快照，输出为 {@link ValidationOutcome}，
+ * 不得修改行程实体。
  */
 public interface ValidationOrchestrator {
 
@@ -22,10 +18,14 @@ public interface ValidationOrchestrator {
     String configHash();
 
     /**
-     * 对一次输入快照执行校验，返回发现列表。
+     * 对一次输入快照执行校验。
      *
-     * @param snapshot 输入快照（TripInput 的 JSON 文本）
-     * @return 发现列表；无发现时返回空列表
+     * <p>{@code sink} 用于按真实步骤上报阶段；实现方应在数据加载完成、调度完成、
+     * 规则判定完成时分别回调，使轮询能观测到阶段推进。
+     *
+     * @param snapshot 输入快照（完整 TripInput 的 JSON 文本）
+     * @param sink     阶段回调；可为 {@link StageSink#NOOP}
+     * @return 发现列表 + 报告快照 + 数据源版本
      */
-    List<FindingDto> validate(String snapshot);
+    ValidationOutcome validate(String snapshot, StageSink sink);
 }

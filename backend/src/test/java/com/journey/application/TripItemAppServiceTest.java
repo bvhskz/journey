@@ -61,8 +61,13 @@ class TripItemAppServiceTest {
         validationJobRepository = mock(ValidationJobRepository.class);
         tripAppService = mock(TripAppService.class);
 
+        // 2.7：ItemResolver 改为注入，测试用固定兜底实现
+        ItemResolver resolver = ItemResolver.fallback(TripItemAppService.FALLBACK_DURATION_MIN,
+                TripItemAppService.FALLBACK_DURATION_SOURCE,
+                TripItemAppService.FALLBACK_ENVIRONMENT,
+                TripItemAppService.RULESET_VERSION);
         service = new TripItemAppService(tripRepository, tripDayRepository, tripItemRepository,
-                validationJobRepository, tripAppService);
+                validationJobRepository, tripAppService, resolver);
 
         TripEntity trip = newTrip(2);
         given(tripRepository.findById(TRIP_ID)).willReturn(Optional.of(trip));

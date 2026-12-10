@@ -23,13 +23,17 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HexFormat;
@@ -65,6 +69,8 @@ public class ValidationJobService {
 
     /** 幂等窗口：10 秒。 */
     static final long IDEMPOTENCY_WINDOW_SECONDS = 10;
+
+    private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
 
     /** 视为「运行中」的状态，用于 40901 判定。 */
     private static final Set<JobStatus> ACTIVE_STATUSES =
@@ -227,6 +233,9 @@ public class ValidationJobService {
         root.put("transportMode", trip.getTransportMode());
         root.put("status", trip.getStatus());
         root.put("rulesetVersion", orchestrator.rulesetVersion());
+        // 2.7：trip 级补 origin / tags，供引擎计算通勤与 R4.1 偏好覆盖
+        root.put("origin", readOrigin(trip.getOrigin()));
+        root.put("tags", readStringList(trip.getTags()));
 
         List<Map<String, Object>> dayList = new ArrayList<>(days.size());
         for (TripDayEntity day : days) {
@@ -234,7 +243,7 @@ public class ValidationJobService {
             dayNode.put("dayNo", day.getOrderNo());
             dayNode.put("date", day.getDate() == null ? null : day.getDate().toString());
             dayNode.put("dayStartTime", day.getDayStartTime() == null ? null
-                    : day.getDayStartTime().toString());
+                    : itemTimeText(day.getDayStartTime()));
 
             List<Map<String, Object>> itemList = new ArrayList<>();
             for (TripItemEntity item : tripItemRepository.findByDayIdOrderByOrderNoAsc(day.getId())) {
@@ -243,15 +252,23 @@ public class ValidationJobService {
                 itemNode.put("orderNo", item.getOrderNo());
                 itemNode.put("amapPoiId", item.getAmapPoiId());
                 itemNode.put("poiName", item.getPoiNameSnapshot());
+                // 2.7：补坐标与缓冲，引擎调度与 bbox 计算需要
+                itemNode.put("lng", toDouble(item.getLngSnapshot()));
+                itemNode.put("lat", toDouble(item.getLatSnapshot()));
+                itemNode.put("categoryRuleId", item.getCategoryRuleId());
                 itemNode.put("durationMin", item.getDurationMin());
                 itemNode.put("durationSource", item.getDurationSource());
                 itemNode.put("environment", item.getEnvironment());
+                itemNode.put("environmentSource", item.getEnvironmentSource());
                 itemNode.put("requestedStartTime", item.getRequestedStartTime() == null ? null
-                        : item.getRequestedStartTime().toString());
+                        : itemTimeText(item.getRequestedStartTime()));
+                itemNode.put("commuteMin", item.getCommuteMin());
+                itemNode.put("bufferMin", item.getBufferMin());
                 itemNode.put("declaredCommuteMin", item.getDeclaredCommuteMin());
                 itemNode.put("transportMode", item.getTransportMode());
                 itemNode.put("fixedBooking", item.getFixedBooking());
                 itemNode.put("mustVisit", item.getMustVisit());
+                itemNode.put("rulesetVersion", item.getRulesetVersion());
                 itemList.add(itemNode);
             }
             dayNode.put("items", itemList);
@@ -264,6 +281,47 @@ public class ValidationJobService {
         } catch (JacksonException ex) {
             throw new BizException(ErrorCode.INTERNAL_ERROR, "输入快照序列化失败");
         }
+    }
+
+    /**
+     * 行程出发地（JSON 文本）转回对象；空值或解析失败返回 null。
+     *
+     * <p>trip.origin 在库中是 JSON 字符串，格式为 {@code {"name":..,"lng":..,"lat":..}}。
+     */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> readOrigin(String originJson) {
+        if (originJson == null || originJson.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(originJson, Map.class);
+        } catch (JacksonException ex) {
+            log.warn("Unable to parse trip origin: {}", originJson);
+            return null;
+        }
+    }
+
+    /** 行程标签（JSON 数组文本）转回列表；空值返回空列表。 */
+    private List<String> readStringList(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<List<String>>() {
+            });
+        } catch (JacksonException ex) {
+            log.warn("Unable to parse string list: {}", json);
+            return List.of();
+        }
+    }
+
+    /** 时间统一输出 HH:mm，与契约示例一致（引擎与前端均按分钟解析）。 */
+    private static String itemTimeText(LocalTime time) {
+        return time == null ? null : HH_MM.format(time);
+    }
+
+    private static Double toDouble(BigDecimal value) {
+        return value == null ? null : value.doubleValue();
     }
 
     static String sha256(String value) {
