@@ -169,7 +169,7 @@ def build_cases() -> list[dict]:
             "lock": True,
         },
         expected({r: "pass" for r in all_rules}),
-        "B-2.2 快照终版；周末避开闭馆，Day1 8h30、Day2 约 7h20，均 < 9h。",
+        "B-2.2 快照终版；周末避开闭馆。按 0 通勤下界 Day2 约 7h20；按 2.6 通勤 fixture 实算 Day1 8h30、Day2 8h22，均 < 9h。",
     )
     cases.append(c1)
 
