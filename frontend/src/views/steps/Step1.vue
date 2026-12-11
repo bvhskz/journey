@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import type { components } from '@/api/types.gen'
 import { createTrip, getTrip } from '@/api/trips'
+import { useTripStore } from '@/store/trip'
 
 type TripDto = components['schemas']['TripDto']
 type TripCreateReq = components['schemas']['TripCreateReq']
@@ -11,6 +12,8 @@ type Pace = components['schemas']['Pace']
 type TransportMode = components['schemas']['TransportMode']
 
 const router = useRouter()
+const { loadDemoTrip } = useTripStore()
+const loadingDemo = ref(false)
 const formRef = ref<FormInstance>()
 const submitting = ref(false)
 const currentTrip = ref<TripDto | null>(null)
@@ -131,6 +134,20 @@ async function refreshCurrent() {
   }
 }
 
+async function onLoadDemo() {
+  loadingDemo.value = true
+  try {
+    const trip = await loadDemoTrip()
+    currentTrip.value = trip
+    ElMessage.success(`演示行程已就绪（ID ${trip.id}），共 ${trip.dayPlans.length} 天`)
+    router.push('/workspace/step2')
+  } catch {
+    // http.ts 已 toast
+  } finally {
+    loadingDemo.value = false
+  }
+}
+
 function nextStep() {
   router.push('/workspace/step2')
 }
@@ -157,6 +174,15 @@ function nextStep() {
         <p v-if="currentTrip.tags?.length">标签: {{ currentTrip.tags.join(', ') }}</p>
         <p v-else>标签: 无</p>
 
+        <el-alert
+            v-if="!currentTrip.dayPlans?.some(d => d.items?.length)"
+            type="warning"
+            :closable="false"
+            show-icon
+            title="当前行程没有行程项"
+            description="校验前需要先保存行程项；演示请用上方「载入演示行程」"
+        />
+
         <h4 style="margin-top:14px">天计划</h4>
         <div v-for="dp in currentTrip.dayPlans" :key="dp.orderNo" class="day-brief">
           <div>Day {{ dp.orderNo }} · {{ dp.date }} · 开始 {{ dp.dayStartTime || '—' }}</div>
@@ -169,6 +195,12 @@ function nextStep() {
       </div>
     </div>
 
+    <div class="demo-bar">
+      <el-button type="success" :loading="loadingDemo" @click="onLoadDemo">
+        载入演示行程（广州两日游）
+      </el-button>
+      <span class="demo-hint">使用 2.6 基线数据（含坐标），保存成功后直接进入步骤 2</span>
+    </div>
     <!-- 表单 -->
     <el-form
         v-show="!currentTrip"
@@ -287,4 +319,6 @@ function nextStep() {
 .card-f { padding: 12px 18px; border-top: 1px solid var(--el-border-color-lighter, #f0f2f5); display: flex; gap: 8px; justify-content: flex-end; }
 .day-brief { margin-top: 8px; padding: 8px 12px; background: var(--color-bg, #F5F7FA); border-radius: 6px; }
 .day-brief .hint { font-size: 12px; color: var(--color-info, #909399); margin-top: 2px; }
+.demo-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.demo-hint { font-size: 12px; color: var(--color-info, #909399); }
 </style>
