@@ -70,6 +70,9 @@ async function load() {
       cityHint: c.cityHint ?? null,
       checked: true,
     }))
+  }catch {
+    //3.8 真实生成失败时 http.ts 已 toast，这里保证不再冒出未处理rejection
+    rows. value = []
   } finally {
     loading.value = false
   }
@@ -83,8 +86,9 @@ watch(
     },
 )
 
+// 上限只统计勾选项：取消行不占名额，也不会被提交
 function dayCount(dayNo: number) {
-  return rows.value.filter(r => r.dayNo === dayNo).length
+  return rows.value.filter(r => r.dayNo === dayNo && r.checked).length
 }
 
 function addRow(dayNo: number) {
@@ -130,19 +134,19 @@ function setRowDay(row:Row,v:number){
 }
 
 // 只写契约允许的字段，进入 PUT /items；越权字段一律不进 payload
-function buildReq(): { days: TripDayInput[]; items: TripItemInput[] } {
-  const picked = grouped.value.flatMap(g => g.list.filter(r => r.checked))
-  const dayNos = [...new Set(picked.map(r => r.dayNo))].sort((a, b) => a - b)
-  const days: TripDayInput[] = dayNos.map(dayNo => ({ dayNo }))
-  const items: TripItemInput[] = []
-  for (const dayNo of dayNos) {
-    picked
-        .filter(r => r.dayNo === dayNo)
-        .forEach((r, i) => {
-          items.push({ dayNo, orderNo: i + 1, poiName: r.name.trim() })
-        })
-  }
-  return { days, items }
+function buildReq(): {days: TripDayInput[]; items: TripItemInput[] } {
+   const picked = grouped.value.flatMap(g =>g.list.filter(r => r.checked))
+   const total =Math.max(1, props.days)
+   const days: TripDayInput[] = Array.from({ length:total},(_,i)=>({dayNo:i+1}))
+   const items: TripItemInput[] = []
+   for (let dayNo = 1; dayNo <= total; dayNo++){
+     picked
+         .filter(r => r.dayNo === dayNo)
+         .forEach((r,i)=>{
+           items.push({dayNo,orderNo:i+1,poiName:r.name.trim()})
+         })
+   }
+   return {days,items}
 }
 
 async function onConfirm() {
@@ -159,10 +163,10 @@ async function onConfirm() {
     ElMessage.warning('存在空名称的候选，请填写或删除')
     return
   }
-  for (const g of grouped.value) {
-    if (g.list.length > 10) {
-      ElMessage.warning(`Day ${g.dayNo} 超过 10 项`)
-      return
+  for ( const g of grouped. value ) { const n = g. list . filter ( r => r. checked ). length
+    if (n > 10 ) {
+      ElMessage . warning ( `Day ${g.dayNo} 超过 10 项` )
+    return
     }
   }
 

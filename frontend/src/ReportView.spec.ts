@@ -61,6 +61,9 @@ describe('ReportView', () => {
         expect(text).toContain('当天整体')
         expect(text).toContain('行程级判定')
         expect(text).toContain('R4.1')
+        // inputSnapshot 按真实扁平结构读取：destination / startDate / days.length / pace
+        const metaValues = wrapper.findAll('.meta-value').map(n => n.text())
+        expect(metaValues.slice(0, 4)).toEqual(['广州', '2026-12-12', '2', 'STANDARD'])
         wrapper.unmount()
     })
 })

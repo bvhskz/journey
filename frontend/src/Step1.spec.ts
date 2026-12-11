@@ -5,8 +5,18 @@ import ElementPlus from 'element-plus'
 import Step1 from '@/views/steps/Step1.vue'
 import { useTripStore } from '@/store/trip'
 
-vi.mock('@/api/trips', () => ({ createTrip: vi.fn(), getTrip: vi.fn() }))
-vi.mock('@/api/validation', () => ({ updateTripItems: vi.fn() }))
+const api = vi. hoisted ( () => ({ createTrip : vi. fn (), getTrip : vi. fn (), updateTripItems : vi. fn (),
+}))
+vi.mock('@/api/trips', () => ({
+    createTrip: api.createTrip,
+    getTrip: api.getTrip
+}))
+vi.mock('@/api/validation', () => ({
+    updateTripItems: api.updateTripItems,
+    submitValidation:vi.fn(),
+    getValidationJob:vi.fn(),
+    getReport:vi.fn(),
+}))
 
 interface Step1Vm {
     form: {
@@ -41,10 +51,38 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+    vi.clearAllMocks()
     useTripStore().reset()
 })
 
 describe('Step1 解析偏好', () => {
+    it('只粘贴 Day 1 时 days 仍覆盖行程全部天', async () => {
+        api.createTrip.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
+        api.updateTripItems.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
+
+        const wrapper = await mountStep1()
+        const vm = wrapper.vm as unknown as Record<string, unknown>
+        const form = vm.form as { destinationCity: string; startDate: string; days: number }
+        form.destinationCity = '广州'
+        form.startDate = '2026-12-12'
+        form.days = 2
+
+        vm.pasteText = 'Day 1：陈家祠 → 沙面'
+        await (vm.onParsePaste as () => Promise<void>)()
+        await flushPromises()
+        await (vm.onConfirmImport as () => Promise<void>)()
+        await flushPromises()
+
+        expect(api.updateTripItems).toHaveBeenCalledTimes(1)
+        const [, payload] = api.updateTripItems.mock.calls[0]
+        expect(payload.days).toEqual([{ dayNo: 1 }, { dayNo: 2 }])
+        expect(payload.items).toEqual([
+            { dayNo: 1, orderNo: 1, poiName: '陈家祠' },
+            { dayNo: 1, orderNo: 2, poiName: '沙面' },
+        ])
+        wrapper.unmount()
+    })
+
     it('解析成功后回填节奏/预算/标签', async () => {
         const wrapper = await mountStep1()
         const vm = wrapper.vm as unknown as Step1Vm

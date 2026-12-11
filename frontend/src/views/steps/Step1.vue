@@ -14,6 +14,7 @@ type TripCreateReq = components['schemas']['TripCreateReq']
 type Pace = components['schemas']['Pace']
 type TransportMode = components['schemas']['TransportMode']
 type PreferencesOverride = components['schemas']['PreferencesOverride']
+type TripItemInput = components['schemas']['TripItemInput']
 
 const router = useRouter()
 const { loadDemoTrip, setTrip } = useTripStore()
@@ -34,7 +35,10 @@ interface ImportRow {
   key: string
   dayNo: number
   name: string
+  requestedStartTime: string | null
+  fixedBooking: boolean
 }
+
 const importRows = ref<ImportRow[]>([])
 
 const importGrouped = computed(() => {
@@ -263,6 +267,8 @@ async function onParsePaste() {
       key: `imp-${i}`,
       dayNo: it.dayNo,
       name: it.poiName,
+      requestedStartTime: it.requestedStartTime ?? null,
+      fixedBooking: it.fixedBooking === true,
     }))
     ElMessage.success('解析成功，请确认或修改后写入')
   } finally {
@@ -288,6 +294,14 @@ async function onConfirmImport() {
 
   savingImport.value = true
   try {
+    const total = Math.max(1, currentTrip.value?.days ?? form.days)
+    // 粘贴的 Day N 超出本次行程天数时后端会 42201，先在前端拦下并给出可读提示
+    const maxDay = importRows.value.reduce((m, r) => Math.max(m, r.dayNo), 0)
+    if (maxDay > total) {
+      ElMessage.warning(`Day ${maxDay} 超出本次行程的 ${total} 天，请调整天数或粘贴内容`)
+      return
+    }
+
     // 还没有行程时先建 DRAFT，再写 items（与 3.8 真实 /import 需要的 tripId 对齐）
     let trip = currentTrip.value
     if (!trip) {
@@ -298,15 +312,21 @@ async function onConfirmImport() {
       currentTrip.value = trip
     }
 
-    const dayNos = [...new Set(importRows.value.map(r => r.dayNo))].sort((a, b) => a - b)
-    const days = dayNos.map(dayNo => ({ dayNo }))
-    const items = dayNos.flatMap(dayNo =>
-        importRows.value
-            .filter(r => r.dayNo === dayNo)
-            .map((r, i) => ({ dayNo, orderNo: i + 1, poiName: r.name.trim() })),
-    )
+    // days 覆盖 1..total，只粘贴 Day 1 也要带上 Day 2 的空天，否则 42201
+    const days = Array.from({length: total}, (_, i) => ({dayNo: i + 1}))
+    const items: TripItemInput[] = []
+    for (let dayNo = 1; dayNo <= total; dayNo++) {
+      importRows.value
+          .filter(r => r.dayNo === dayNo)
+          .forEach((r, i) => {
+            const node: TripItemInput = { dayNo, orderNo: i + 1, poiName: r.name.trim() }
+            if (r.requestedStartTime) node.requestedStartTime = r.requestedStartTime
+            if (r.fixedBooking) node.fixedBooking = true
+            items.push(node)
+          })
+    }
 
-    const locked = await updateTripItems(trip.id, { days, items, lock: true })
+    const locked = await updateTripItems(trip.id, {days, items, lock: true})
     setTrip(locked)
     currentTrip.value = locked
     ElMessage.success('已写入行程，即将进入步骤 2')
@@ -321,6 +341,7 @@ async function onConfirmImport() {
 function nextStep() {
   router.push('/workspace/step2')
 }
+
 </script>
 
 <template>

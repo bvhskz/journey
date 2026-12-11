@@ -6,7 +6,7 @@ import StepNav from './StepNav.vue'
   <div class="app-shell">
     <header class="app-header">
       <h1>智能行程助手 · 阶段一</h1>
-      <el-link type="primary" href="#/report">报告占位</el-link>
+      <el-link type="primary" href="#/report">校验报告</el-link>
     </header>
     <nav class="app-nav">
       <StepNav />

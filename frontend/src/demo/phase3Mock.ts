@@ -135,23 +135,66 @@ export const PASTE_SAMPLE = 'Day 1：陈家祠 → 上下九步行街 → 沙面
 
 export const PASTE_MAX_LEN = 5000
 
+interface PasteItem {
+    poiName: string
+    requestedStartTime: string | null
+    fixedBooking: boolean
+}
+
+type PasteBucket = { items: PasteItem[]; firstLine: number }
+
 const DAY_LINE = /^Day\s*(\d{1,2})\s*[：:]\s*(.+)$/i
-// 可选说明行，如「说明：2026-12-12 10:00 陈家祠（预约）」——3.3 先忽略不报错
-const NOTE_LINE = /^说明\s*[：:]/
+// 「说明：2026-12-12 10:00 陈家祠（预约）」→ 给同名项补 requestedStartTime / fixedBooking
+// TODO(3.4 对齐)：declaredCommuteMin 的写法待与 D 确认后在此补一条正则
+const NOTE_LINE = /^说明\s*[：:]\s*(.+)$/
+const DATE_TEXT = /\d{4}-\d{1,2}-\d{1,2}/
+const TIME_TEXT = /\d{1,2}:\d{2}/
+const BOOKED_TEXT = /（预约）|$预约$|已预约/
+
+function applyNote(raw: string, byDay: Map<number, PasteBucket>): boolean {
+    const time = raw.match(TIME_TEXT)?.[0] ?? null
+    const booked = BOOKED_TEXT.test(raw)
+    const name = raw
+        .replace(TIME_TEXT, ' ')
+        .replace(DATE_TEXT, ' ')
+        .replace(BOOKED_TEXT, ' ')
+        .replace(/\s+/g, '')
+    const hits: PasteItem[] = []
+    for (const bucket of byDay.values()) {
+        for (const it of bucket.items) {
+            if (it.poiName === name) hits.push(it)
+        }
+    }
+    if (!hits.length) return false
+    for (const it of hits) {
+        if (time) it.requestedStartTime = time
+        if (booked) it.fixedBooking = true
+    }
+    return true
+}
 
 /**
  * 模拟 POST /api/trips/{id}/import。
  * 真实端点成功时返回 TripDto 草稿（422 时 message 为「第 N 行：无法识别字段 X」）；
  * mock 直接返回 PUT /items 需要的 payload，3.8 由页面把 TripDto 映射成同结构即可。
+ * 注意：days 的覆盖补全由页面负责（mock 不知道 trip.days）。
  */
 export async function importPaste(text: string): Promise<ImportOutcome> {
     await delay(250)
     const lines = (text ?? '').split(/\r?\n/)
-    const byDay = new Map<number, { names: string[]; firstLine: number }>()
+    const byDay = new Map<number, PasteBucket>()
+    const notes: Array<{ lineNo: number; raw: string }> = []
 
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i].trim()
-        if (!line || NOTE_LINE.test(line)) continue
+        if (!line) continue
+
+        // 说明行先收集，等 Day 行全部落位后再匹配名称（允许说明写在 Day 行之前）
+        const note = line.match(NOTE_LINE)
+        if (note) {
+            notes.push({ lineNo: i + 1, raw: note[1] })
+            continue
+        }
 
         const m = line.match(DAY_LINE)
         if (!m) return { ok: false, lineNo: i + 1, field: '「Day N：A → B → C」格式' }
@@ -165,28 +208,38 @@ export async function importPaste(text: string): Promise<ImportOutcome> {
             .filter(Boolean)
         if (!names.length) return { ok: false, lineNo: i + 1, field: 'poiName' }
 
-        const bucket = byDay.get(dayNo) ?? { names: [], firstLine: i + 1 }
-        bucket.names.push(...names)
+        const bucket = byDay.get(dayNo) ?? { items: [], firstLine: i + 1 }
+        for (const poiName of names) {
+            bucket.items.push({ poiName, requestedStartTime: null, fixedBooking: false })
+        }
         byDay.set(dayNo, bucket)
     }
 
     if (!byDay.size) return { ok: false, lineNo: 1, field: '行程项' }
 
+    for (const n of notes) {
+        if (!applyNote(n.raw, byDay)) {
+            return { ok: false, lineNo: n.lineNo, field: '说明行中的 POI 名称（未在 Day 行出现）' }
+        }
+    }
+
     const days: TripDayInput[] = []
     const items: TripItemInput[] = []
     for (const dayNo of [...byDay.keys()].sort((a, b) => a - b)) {
         const bucket = byDay.get(dayNo)!
-        if (bucket.names.length > 10) {
+        if (bucket.items.length > 10) {
             return { ok: false, lineNo: bucket.firstLine, field: `Day ${dayNo} 超过 10 项` }
         }
         days.push({ dayNo })
-        bucket.names.forEach((poiName, idx) => {
-            items.push({ dayNo, orderNo: idx + 1, poiName })
+        bucket.items.forEach((it, idx) => {
+            const node: TripItemInput = { dayNo, orderNo: idx + 1, poiName: it.poiName }
+            if (it.requestedStartTime) node.requestedStartTime = it.requestedStartTime
+            if (it.fixedBooking) node.fixedBooking = true
+            items.push(node)
         })
     }
 
     return { ok: true, req: { days, items, lock: false } }
-
 }
 // 阶段三 3.3 报告页骨架用的示例数据；3.8 换成 GET /api/trips/{id}/report
 export const MOCK_REPORT: Report = {
@@ -197,61 +250,80 @@ export const MOCK_REPORT: Report = {
     score: null,
     status: null,
     iterations: 0,
-    findings: [
-        {
-            itemRef: { dayNo: 1, orderNo: 2 },
-            ruleCode: 'R2.1',
-            ruleVersion: '1.0.0',
-            level: 'WARN',
-            evidence: { declaredCommuteMin: 25, actualCommuteMin: 40 },
-            suggestion: '把第 2 项后移 15 分钟，或改为步行',
-            penalty: 6,
-            capped: false,
-        },
-        {
-            itemRef: { dayNo: 1, orderNo: 0 },
-            ruleCode: 'R2.4',
-            ruleVersion: '1.0.0',
-            level: 'UNKNOWN',
-            evidence: { unknownReason: 'AMAP_TIMEOUT' },
-            suggestion: '稍后重试，或手动补充当天通勤时长',
-            penalty: 0,
-            capped: false,
-        },
-        {
-            itemRef: { dayNo: 2, orderNo: 1 },
-            ruleCode: 'R3.1',
-            ruleVersion: '1.0.0',
-            level: 'FAIL',
-            evidence: { openPeriod: '09:00-17:00', arriveAt: '17:40' },
-            suggestion: '改到上午参观，或换成同类型景点',
-            penalty: 12,
-            capped: false,
-        },
-        {
-            itemRef: { dayNo: 2, orderNo: 0 },
-            ruleCode: 'R2.4',
-            ruleVersion: '1.0.0',
-            level: 'NA',
-            evidence: { reason: 'MISSING_ORIGIN' },
-            penalty: 0,
-            capped: false,
-        },
-        {
-            itemRef: null,
-            ruleCode: 'R4.1',
-            ruleVersion: '1.0.0',
-            level: 'WARN',
-            evidence: { budgetMin: 100, budgetMax: 300, estimate: 340 },
-            suggestion: '把其中一天改为免费景点，控制人均花费',
-            penalty: 4,
-            capped: false,
-        },
+        findings : [
+            // R2.1 声明通勤与实测偏差；warn 扣 4
+          { itemRef : { dayNo : 1 , orderNo : 2 },
+            ruleCode : 'R2.1' ,
+            ruleVersion : '1.0.0' ,
+            level : 'WARN' ,
+            evidence : { poiName : '永庆坊' , declaredCommuteMin : 25 , actualCommuteMin : 40 },
+            suggestion : '把第 2 项后移 15 分钟，或改为步行' ,
+            penalty : 4 ,
+            capped : false ,
+         },
+            // R2.4 外部接口超时 → unknown
+          { itemRef : { dayNo : 1 , orderNo : 0 },
+              ruleCode : 'R2.4' ,
+              ruleVersion : '1.0.0' ,
+              level : 'UNKNOWN' ,
+              evidence : { unknownReason : 'AMAP_TIMEOUT' },
+              suggestion : '稍后重试，或手动补充当天通勤时长' ,
+              penalty : 0 ,
+              capped : false ,
+          },
+            // R3.1 绕行指数超阈值：只出 warn，证据是 actual/best/index/threshold
+          { itemRef : { dayNo : 2 , orderNo : 0 },
+              ruleCode : 'R3.1' ,
+              ruleVersion : '1.0.0' ,
+              level : 'WARN' ,
+              evidence : { itemCount : 4 , actual : 18.6 , best : 12.4 , index : 1.5 , threshold : 1.4 },
+              suggestion : '把第 3、4 项互换，减少折返' ,
+              penalty : 5 ,
+              capped : false ,
+    },
+            // R2.4 缺 origin → unknown（不是 NA）
+          { itemRef : { dayNo : 2 , orderNo : 0 },
+              ruleCode : 'R2.4' ,
+              ruleVersion : '1.0.0' ,
+              level : 'UNKNOWN' ,
+              evidence : { reason : 'MISSING_ORIGIN' },
+              suggestion : '补填出发地坐标后重跑' ,
+              penalty : 0 ,
+              capped : false ,
+    },
+            // R4.1 偏好覆盖（trip 级）；warn 扣 3
+          { itemRef : null ,
+              ruleCode : 'R4.1' ,
+              ruleVersion : '1.0.0' ,
+              level : 'WARN' ,
+              evidence : { preferenceCount : 2 , hitTags : [ '博物馆' ], missedTags : [ '美食' ], coverage : 0.5 , threshold : 0.6 },
+              suggestion : '第二天加一处本地小吃，提升偏好覆盖' ,
+              penalty : 3 ,
+              capped : false ,
+    },
+            // R4.2 人均预算（按天）；warn 扣 4
+          { itemRef : { dayNo : 1 , orderNo : 0 },
+              ruleCode : 'R4.2' ,
+              ruleVersion : '1.0.0' ,
+              level : 'WARN' ,
+              evidence : { perCapita : 340 , budgetMin : 100 , budgetMax : 300 },
+              suggestion : '把其中一项改为免费景点，控制人均花费' ,
+              penalty : 4 ,
+              capped : false ,
+    },
     ],
-    inputSnapshot: {
-        trip: { destinationCity: '广州', days: 2, pace: 'STANDARD' },
-        days: [],
-        items: [],
+    inputSnapshot : { tripId : 1 , destination : '广州' , startDate : '2026-12-12' , days : [
+            { dayNo : 1 , date : '2026-12-12' , dayStartTime : '09:00' , items : [] },
+            { dayNo : 2 , date : '2026-12-13' , dayStartTime : '09:00' , items : [] },
+        ],
+        pace : 'STANDARD' ,
+        budgetMin : 100 ,
+        budgetMax : 300 ,
+        transportMode : 'TRANSIT' ,
+        status : 'READY' ,
+        rulesetVersion : '1.0.0' ,
+        origin : { name : '广州南站' },
+        tags : [ '博物馆' , '美食' ],
     },
     reportSnapshot: {
         days: [

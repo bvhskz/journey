@@ -45,24 +45,27 @@ const versionItems = computed(() => {
     { key: 'rulesetVersion', label: '规则集版本', value: r.rulesetVersion },
     { key: 'configHash', label: '配置哈希', value: r.configHash },
     { key: 'datasourceVersions', label: '数据源版本', value: dsKeys.length ? dsKeys.join(' / ') : '—' },
-    { key: 'inputSnapshot', label: '输入快照', value: `已生成（${inKeys.join(' / ') || '空'}）` },
+    { key: 'inputSnapshot', label: '输入快照', value: `已生成（${inKeys.length} 个字段）` },
     { key: 'reportSnapshot', label: '报告快照', value: `已生成（${days.length} 天 / ${itemCount} 项）` },
     { key: 'iterations', label: '修正迭代', value: `${r.iterations} 次` },
   ]
 })
 
+// 真实 ValidationJobService.buildInputSnapshot 是扁平结构：
+// destination / startDate / pace 为字段，days 被覆写为「天数组」（天数 = days.length）
 const tripSummary = computed(() => {
   const snap = (report.value?.inputSnapshot ?? {}) as Record<string, unknown>
-  const trip = (snap.trip ?? {}) as Record<string, unknown>
-  const pick = (k: string) => {
-    const v = trip[k]
-    return typeof v === 'string' || typeof v === 'number' ? String(v) : '—'
+  const text = (v: unknown) => {
+    if (typeof v === 'string' && v) return v
+    if (typeof v === 'number') return String(v)
+    return '—'
   }
+  const dayCount = Array.isArray(snap.days) ? snap.days.length : null
   return [
-    { label: '目的地', value: pick('destinationCity') },
-    { label: '开始日期', value: pick('startDate') },
-    { label: '天数', value: pick('days') },
-    { label: '节奏', value: pick('pace') },
+    { label: '目的地', value: text(snap.destination) },
+    { label: '开始日期', value: text(snap.startDate) },
+    { label: '天数', value: dayCount == null ? '—' : String(dayCount) },
+    { label: '节奏', value: text(snap.pace) },
   ]
 })
 

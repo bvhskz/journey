@@ -88,9 +88,9 @@ describe('CandidateDrawer', () => {
     })
 
     it('单天超过 10 项时拒绝写入', async () => {
-        const many = Array.from({ length: 11 }, (_, i) => candidate(1, i + 1, `P${i + 1}`))
+        const many = Array.from({length: 11}, (_, i) => candidate(1, i + 1, `P${i + 1}`))
         mock.generateCandidates.mockResolvedValue({
-            preferences: { pace: 'STANDARD', budgetMin: 100, budgetMax: 300, tags: [] },
+            preferences: {pace: 'STANDARD', budgetMin: 100, budgetMax: 300, tags: []},
             degraded: false,
             candidates: many,
         })
@@ -103,4 +103,66 @@ describe('CandidateDrawer', () => {
         expect(api.updateTripItems).not.toHaveBeenCalled()
         wrapper.unmount()
     })
+
+        it('取消整天后 days 仍覆盖全部天（避免真实后端 42201）', async () => {
+            mock.generateCandidates.mockResolvedValue({
+                preferences: { pace: 'STANDARD', budgetMin: 100, budgetMax: 300, tags: [] },
+                degraded: false,
+                candidates: [candidate(1, 1, '陈家祠'), candidate(2, 1, '广州塔')],
+            })
+            api.updateTripItems.mockResolvedValue({ id: 1, dayPlans: [] })
+
+            const wrapper = await mountDrawer()
+            const vm = wrapper.vm as unknown as Record<string, unknown>
+            const rows = vm.rows as Array<{ dayNo: number; checked: boolean }>
+            rows.filter(r => r.dayNo === 2).forEach(r => { r.checked = false })
+            await flushPromises()
+
+            await (vm.onConfirm as () => Promise<void>)()
+            await flushPromises()
+
+            const [, payload] = api.updateTripItems.mock.calls[0]
+            expect(payload.days).toEqual([{ dayNo: 1 }, { dayNo: 2 }])
+            expect(payload.items).toEqual([{ dayNo: 1, orderNo: 1, poiName: '陈家祠' }])
+            wrapper.unmount()
+        })
+
+        it('跨天移动后按新天重排 orderNo', async () => {
+            mock.generateCandidates.mockResolvedValue({
+                preferences: { pace: 'STANDARD', budgetMin: 100, budgetMax: 300, tags: [] },
+                degraded: false,
+                candidates: [candidate(1, 1, '陈家祠'), candidate(1, 2, '沙面'), candidate(2, 1, '广州塔')],
+            })
+            api.updateTripItems.mockResolvedValue({ id: 1, dayPlans: [] })
+
+            const wrapper = await mountDrawer()
+            const vm = wrapper.vm as unknown as Record<string, unknown>
+            const rows = vm.rows as Array<{ dayNo: number; name: string }>
+            const target = rows.find(r => r.name === '陈家祠')!
+            ;(vm.moveToDay as (r: unknown, d: number) => void)(target, 2)
+            await flushPromises()
+
+            await (vm.onConfirm as () => Promise<void>)()
+            await flushPromises()
+
+            const [, payload] = api.updateTripItems.mock.calls[0]
+            expect(payload.items).toEqual([
+                { dayNo: 1, orderNo: 1, poiName: '沙面' },
+                { dayNo: 2, orderNo: 1, poiName: '陈家祠' },
+                { dayNo: 2, orderNo: 2, poiName: '广州塔' },
+            ])
+            wrapper.unmount()
+        })
+
+        it('degraded=true 时显示模板候选提示', async () => {
+            mock.generateCandidates.mockResolvedValue({
+                preferences: { pace: 'STANDARD', budgetMin: 100, budgetMax: 300, tags: [] },
+                degraded: true,
+                candidates: [candidate(1, 1, '陈家祠')],
+            })
+
+            const wrapper = await mountDrawer()
+            expect(wrapper.text()).toContain('模型不可用，已使用模板候选')
+            wrapper.unmount()
+        })
 })
