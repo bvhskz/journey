@@ -32,7 +32,7 @@ journey/
 - D：Flyway V1–V3、Trip/TripDay/TripItem 实体与仓储、`POST/GET /api/trips`
 - C：五步导航壳、步骤 1 表单与回显、API 封装、Vitest 冒烟
 
-阶段二进行中：
+阶段二已完成（M3，tag `v0.2.0`）：
 
 - 2.1 契约与域接口：openapi v2 追加 `items / validate / job / report` 四端点，
   Finding / Job / Report DTO 与枚举入库，前端类型重新生成
@@ -41,11 +41,12 @@ journey/
 - 2.4 任务链机制：items/validate/job/report 骨架与异步任务链（D，已合入）
 - 2.5 调度器与六条规则：`ScheduleEngine` + `TimelineScheduler` +
   R2.3/R2.4/R3.1/R3.2/R4.1/R4.2，领域单测覆盖全部判定分支
+- 2.6 演示数据包：两日游基线、通勤/标签 fixture、12 个可运行场景（B，已合入）
+- 2.7 编排器接线：真实规则引擎接入任务链，reportSnapshot / datasourceVersions 落库（D，已合入）
+- 2.8 全链真数据接线：步骤 2/3/4 接真实 API，无 mock 残留（C，已合入）
+- 2.9 M3 验收：八条全过；后端 190 单测 + 8 集成、前端 19 测试；tag `v0.2.0`
 
-待办（阶段二，实施计划附录 B）：
-
-- 2.6 演示数据包（B）、2.7 编排器接线（D）
-- 2.8 全链真数据接线（C）、2.9 M3 验收与 tag `v0.2.0`
+下一阶段：阶段三（联网规则与报告定型），见实施计划。
 
 > 阶段一骨架不连接数据库也能启动：Flyway 默认关闭，Hikari 延迟建连，JPA 不做启动期元数据探测。
 > D 落 `V1__init.sql` 后，用 `FLYWAY_ENABLED=true` 与 `DB_*` 环境变量开启真实迁移。
