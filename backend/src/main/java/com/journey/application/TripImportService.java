@@ -56,8 +56,9 @@ public class TripImportService {
     /**
      * 解析结果 → 覆盖式保存请求。
      *
-     * <p>{@code lock=true}：用户主动粘贴导入视为确认输入，行程置 READY
-     * （与「确认并锁定」语义一致）。
+     * <p><b>{@code lock=false}</b>：v3 契约的 import 是「覆盖未锁定编辑集，
+     * status 保持 DRAFT」，用户确认后再通过 {@code PUT /items} 锁定。
+     * </p>
      */
     TripItemsUpdateReq toUpdateReq(PasteTripParser.ParsedTrip parsed) {
         List<TripItemsUpdateReq.DayInput> days = new ArrayList<>();
@@ -87,10 +88,11 @@ public class TripImportService {
                     item.requestedStartTime() == null
                             ? null : item.requestedStartTime().format(HH_MM),
                     item.declaredCommuteMin(),
-                    null,                                    // transportMode：沿用行程设置
+                    item.transportMode(),                    // 未声明时为 null，沿用行程级设置
                     item.fixedBooking(),
                     Boolean.FALSE));                         // mustVisit：粘贴语法暂不支持
         }
-        return new TripItemsUpdateReq(days, items, Boolean.TRUE);
+        // v3：导入不锁定，status 保持 DRAFT，等用户确认后再 PUT items 锁定
+        return new TripItemsUpdateReq(days, items, Boolean.FALSE);
     }
 }

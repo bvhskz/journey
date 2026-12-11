@@ -1,6 +1,8 @@
 package com.journey.application;
 
 import com.journey.api.dto.PreferencesParseResultDto;
+import com.journey.api.error.BizException;
+import com.journey.api.error.ErrorCode;
 import com.journey.domain.llm.LlmService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -55,10 +57,14 @@ public class PreferenceParseService {
             """;
 
     private final LlmService llmService;
+    private final TripAppService tripAppService;
     private final ObjectMapper objectMapper;
 
-    public PreferenceParseService(LlmService llmService, ObjectMapper objectMapper) {
+    public PreferenceParseService(LlmService llmService,
+                                  TripAppService tripAppService,
+                                  ObjectMapper objectMapper) {
         this.llmService = llmService;
+        this.tripAppService = tripAppService;
         this.objectMapper = objectMapper;
     }
 
@@ -68,7 +74,11 @@ public class PreferenceParseService {
      * @param text 自然语言描述
      * @return 解析结果；任何异常路径都返回 degraded
      */
-    public PreferencesParseResultDto parse(String text) {
+    public PreferencesParseResultDto parse(Long tripId, String text) {
+        // v3 契约声明 404：行程不存在时报错，不能静默返回 200
+        if (tripId == null || tripAppService.get(tripId, false) == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "行程不存在");
+        }
         if (text == null || text.isBlank()) {
             return PreferencesParseResultDto.ofEmpty();
         }

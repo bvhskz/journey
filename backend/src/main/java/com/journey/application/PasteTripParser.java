@@ -57,6 +57,25 @@ public final class PasteTripParser {
     /** 预约标记。 */
     private static final Pattern BOOKING = Pattern.compile("[（(]\\s*预约\\s*[)）]|预约");
 
+    /**
+     * 声明通勤：{@code 通勤25分} / {@code 通勤 25 分} / {@code 通勤25分钟} / {@code commute 25min}。
+     *
+     * <p>用于 R2.1（声明通勤偏差）比对，写入 {@code declaredCommuteMin}。
+     */
+    private static final Pattern COMMUTE = Pattern.compile(
+            "(?:通勤|公交|车程|commute)\\s*(\\d{1,3})\\s*(?:分钟|分|min)?",
+            Pattern.CASE_INSENSITIVE);
+
+    /**
+     * 交通方式：{@code 交通:TRANSIT} / {@code 交通：步行} / {@code 打车} / {@code 地铁}。
+     *
+     * <p>映射到契约三值 TRANSIT / WALKING / DRIVING；未声明时由调用方沿用行程级设置。
+     */
+    private static final Pattern TRANSPORT = Pattern.compile(
+            "(?:(?:交通|方式|transport)\\s*[:：]?\\s*)?"
+                    + "(TRANSIT|WALKING|DRIVING|自驾|步行|走路|打车|驾车|开车|打车|地铁|公交)",
+            Pattern.CASE_INSENSITIVE);
+
     /** POI 分隔符：箭头、顿号、逗号、分号、加号。 */
     private static final Pattern SEPARATOR = Pattern.compile("\\s*(?:→|->|—>|>|、|,|，|;|；|\\+)\\s*");
 
@@ -184,7 +203,7 @@ public final class PasteTripParser {
                         "第 " + lineNo + " 行：行程项总数超过 " + MAX_ITEMS_TOTAL);
             }
             day.items().add(new ParsedItem(day.dayNo(), day.items().size() + 1, name,
-                    null, null, null));
+                    null, null, null, null));
         }
         return runningTotal;
     }
@@ -202,6 +221,24 @@ public final class PasteTripParser {
         String content = body.trim();
         LocalTime time = null;
         boolean booking = BOOKING.matcher(content).find();
+        Integer declaredCommute = null;
+        String transportMode = null;
+
+        Matcher transportMatcher = TRANSPORT.matcher(content);
+        if (transportMatcher.find()) {
+            transportMode = mapTransport(transportMatcher.group(1));
+            content = content.replace(transportMatcher.group(0), "").trim();
+        }
+
+        Matcher commuteMatcher = COMMUTE.matcher(content);
+        if (commuteMatcher.find()) {
+            try {
+                declaredCommute = Integer.parseInt(commuteMatcher.group(1));
+            } catch (NumberFormatException ex) {
+                declaredCommute = null;
+            }
+            content = content.replace(commuteMatcher.group(0), "").trim();
+        }
 
         Matcher dateTime = NOTE_DATETIME.matcher(content);
         if (dateTime.find()) {
@@ -214,9 +251,10 @@ public final class PasteTripParser {
                 content = content.replace(timeOnly.group(1), "").trim();
             }
         }
-        if (time == null && !booking) {
+        if (time == null && !booking && declaredCommute == null && transportMode == null) {
             throw new BizException(ErrorCode.UNPROCESSABLE,
-                    "第 " + lineNo + " 行：无法识别字段「说明」（需包含 HH:mm 时刻或（预约）标记）");
+                    "第 " + lineNo + " 行：无法识别字段「说明」"
+                            + "（需包含 HH:mm 时刻、（预约）、「通勤 N 分」或交通方式）");
         }
         content = BOOKING.matcher(content).replaceAll("").trim();
 
@@ -235,7 +273,22 @@ public final class PasteTripParser {
         day.items().set(target, new ParsedItem(old.dayNo(), old.orderNo(), old.name(),
                 time != null ? time : old.requestedStartTime(),
                 booking ? Boolean.TRUE : old.fixedBooking(),
-                old.declaredCommuteMin()));
+                declaredCommute != null ? declaredCommute : old.declaredCommuteMin(),
+                transportMode != null ? transportMode : old.transportMode()));
+    }
+
+    /** 中文/英文交通写法映射到契约三值。 */
+    static String mapTransport(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String v = raw.trim().toUpperCase(java.util.Locale.ROOT);
+        return switch (v) {
+            case "TRANSIT", "地铁", "公交" -> "TRANSIT";
+            case "WALKING", "步行", "走路" -> "WALKING";
+            case "DRIVING", "打车", "驾车", "开车", "自驾" -> "DRIVING";
+            default -> null;
+        };
     }
 
     private static LocalTime parseTime(String raw) {
@@ -314,7 +367,8 @@ public final class PasteTripParser {
             String name,
             LocalTime requestedStartTime,
             Boolean fixedBooking,
-            Integer declaredCommuteMin
+            Integer declaredCommuteMin,
+            String transportMode
     ) {
     }
 }

@@ -61,14 +61,21 @@ public interface ConfigService {
 
     // ------------------------------------------------------------ 阶段三新增配置
 
-    /** R1.1 相似度阈值（0–1），低于该值判重复景点。 */
+    /**
+     * R1.1 相似度阈值（0–1）。详设 3.2.5 与本阶段验收口径：<b>0.6</b>（初始值，待标定）。
+     *
+     * <p>语义：候选 POI 的<b>最高相似度低于该值</b>时判 R1.1 fail（疑似虚构），
+     * 不是「高于该值判重复」。
+     */
     default double similarityThreshold() {
-        return 0.85;
+        return effective().similarityThreshold();
     }
 
-    /** R2.1 通勤偏差阈值（倍数或分钟，口径与 A 的 3.5 对齐）。 */
+    /**
+     * R2.1 通勤偏差阈值（分钟）。详设 3.3.5 与本阶段口径：<b>10 分钟</b>。
+     */
     default int commuteDeviationThreshold() {
-        return 30;
+        return effective().commuteDeviationThreshold();
     }
 
     /**
@@ -77,10 +84,15 @@ public interface ConfigService {
      * <p>阶段三新增的四条联网/相似度规则默认开启；关闭后对应 finding 不产出。
      */
     default boolean ruleEnabled(String ruleCode) {
-        return "R1.1".equals(ruleCode)
-                || "R1.2".equals(ruleCode)
-                || "R2.1".equals(ruleCode)
-                || "R2.2".equals(ruleCode);
+        EngineConfig c = effective();
+        return switch (ruleCode == null ? "" : ruleCode) {
+            case "R1.1" -> c.ruleR11Enabled();
+            case "R1.2" -> c.ruleR12Enabled();
+            case "R2.1" -> c.ruleR21Enabled();
+            case "R2.2" -> c.ruleR22Enabled();
+            // 阶段二的六条本地规则始终开启
+            default -> true;
+        };
     }
 
     /** 供日志/诊断：可读的配置摘要。 */

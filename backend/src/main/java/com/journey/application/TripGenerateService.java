@@ -44,14 +44,21 @@ public class TripGenerateService {
     static final int MAX_ITEMS_TOTAL = 70;
     static final int MAX_NAME_LENGTH = 128;
 
-    /** 模板候选：无 LLM 时的确定性兜底，同输入同输出。 */
-    static final String[][] TEMPLATE_BY_CITY = {
-            // 广州
-            {"广州", "陈家祠", "永庆坊", "沙面", "广州塔", "白云山", "越秀公园",
-                    "广东省博物馆", "中山纪念堂", "北京路步行街", "南越王博物院"},
-            // 其他城市兜底
-            {"", "市中心步行街", "当地博物馆", "地标建筑", "城市公园",
-                    "历史老街", "美术馆", "特色小吃街", "观景台", "植物园", "文化广场"}
+    /**
+     * 模板候选池：无 LLM 时的确定性兜底，同输入同输出。
+     *
+     * <p><b>池内只放 POI 名称</b>——城市名由 {@code cityHint} 承担，
+     * 空串绝不出现在池里（否则降级候选会产出名为「广州」或空名的「景点」）。
+     */
+    static final String[] TEMPLATE_POOL_GUANGZHOU = {
+            "陈家祠", "永庆坊", "沙面", "广州塔", "白云山",
+            "越秀公园", "广东省博物馆", "中山纪念堂", "北京路步行街", "南越王博物院"
+    };
+
+    /** 非广州城市的通用兜底池（同样只有 POI 名称）。 */
+    static final String[] TEMPLATE_POOL_GENERIC = {
+            "市中心步行街", "当地博物馆", "地标建筑", "城市公园",
+            "历史老街", "美术馆", "特色小吃街", "观景台", "植物园", "文化广场"
     };
 
     private static final String PROMPT_TEMPLATE = """
@@ -123,7 +130,8 @@ public class TripGenerateService {
             return new GenerateRespDto(merged, templateCandidates(trip, days), true);
         }
 
-        List<CandidateItemDto> candidates = parseAndFilter(result.json(), days);
+        List<CandidateItemDto> candidates = parseAndFilter(result.json(), days,
+                trip.destinationCity());
         if (candidates.isEmpty()) {
             log.warn("Generate degraded: LLM_BAD_OUTPUT (no valid candidates)");
             return new GenerateRespDto(merged, templateCandidates(trip, days), true);
@@ -184,7 +192,7 @@ public class TripGenerateService {
      * <p>只读取 4 个字段；其余字段（durationMin / environment / startTime 等）<b>直接忽略</b>，
      * 即使模型返回也不会进入响应或落库。
      */
-    List<CandidateItemDto> parseAndFilter(String json, int days) {
+    List<CandidateItemDto> parseAndFilter(String json, int days, String tripCity) {
         JsonNode root;
         try {
             root = objectMapper.readTree(json);
@@ -221,6 +229,11 @@ public class TripGenerateService {
                 continue;
             }
             String trimmedName = name.trim();
+            // 兜底过滤：模型/模板误把城市名或空串当景点
+            String city = tripCity;
+            if (!trimmedName.isEmpty() && city != null && trimmedName.equals(city.trim())) {
+                continue;
+            }
 
             // orderNo 缺失或越界时由服务端按序补
             if (orderNo == null || orderNo < 1 || orderNo > MAX_ITEMS_PER_DAY) {
@@ -305,10 +318,7 @@ public class TripGenerateService {
     }
 
     private static String[] pickPool(String city) {
-        if (city != null && city.contains("广州")) {
-            return TEMPLATE_BY_CITY[0];
-        }
-        return TEMPLATE_BY_CITY[1];
+        return city != null && city.contains("广州") ? TEMPLATE_POOL_GUANGZHOU : TEMPLATE_POOL_GENERIC;
     }
 
     // ------------------------------------------------------------ 工具
