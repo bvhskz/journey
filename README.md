@@ -140,7 +140,9 @@ traceId 透传、非法请求（405）与未知路径（404）的统一错误格
   M10 接入后强制校验，邀请码不得进入前端 bundle 与日志。
 - v2（阶段二）在 v1 基础上追加：`PUT /api/trips/{id}/items`、`POST /api/trips/{id}/validate`、
   `GET /api/validation-jobs/{jobId}`、`GET /api/trips/{id}/report`。
-  其余接口（generate/repair/export/admin 等）在后续阶段追加，变更必须先改 `docs/openapi.yaml`。
+- v3（阶段三）追加：`POST /api/trips/{id}/preferences/parse`、`POST /api/trips/{id}/generate`、
+  `POST /api/trips/{id}/import`；Report 版本块六项字段自 v3 起冻结。
+  其余接口（repair/export/admin 等）在后续阶段追加，变更必须先改 `docs/openapi.yaml`。
 
 ## CI
 
