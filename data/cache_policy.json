@@ -1,9 +1,32 @@
 {
   "_meta": {
-    "purpose": "阶段三两层缓存参数（详设 §3 缓存基线 + v2.4 §6.2）",
+    "purpose": "阶段三两层缓存参数（详设 §3 / 表 6-3 CachePrefix 六值统一口径）",
+    "prefixes": [
+      "search",
+      "around",
+      "poi",
+      "route",
+      "weather",
+      "regeo"
+    ],
+    "key_rules": {
+      "separator": "|",
+      "list_separator": ",",
+      "keyword_norm": "NameUtil.normalize（全角空格→半角、压缩空白、去首尾、小写）",
+      "coordinate": "GeoUtil.round6，lng,lat",
+      "empty": "-",
+      "page_default": 1,
+      "mode_uppercase": [
+        "WALKING",
+        "DRIVING",
+        "TRANSIT"
+      ],
+      "transit_requires_city": true,
+      "notes": "search=纯文本检索；around=带 center+radius 的周边检索，keyword 同样参与键（around API 支持 keywords）；route 的模式放在键后缀，不作为前缀"
+    },
     "tiers": {
-      "L1": "进程内 Caffeine（短 TTL，热 Key）",
-      "L2": "Redis / 共享缓存（长 TTL，跨实例）"
+      "L1": "进程内 Caffeine（短 TTL，热 Key；可短于 1h）",
+      "L2": "Redis / 共享缓存（长 TTL，跨实例；1–24h）"
     },
     "negative_cache_minutes": 30,
     "qps_per_service": 3,
@@ -12,60 +35,70 @@
   },
   "policies": [
     {
-      "prefix": "poi:search",
+      "prefix": "search",
       "api": "amap.place.text",
       "l1_ttl_min": 60,
       "l2_ttl_hours": 24,
       "negative_ttl_min": 30,
-      "key": "city|keyword|types|center|radius|page"
+      "key": "city|keyword_norm|types|radius|page",
+      "example": "search|广州|陈家祠|140100|3000|1"
     },
     {
-      "prefix": "poi:around",
+      "prefix": "around",
       "api": "amap.place.around",
       "l1_ttl_min": 60,
       "l2_ttl_hours": 24,
       "negative_ttl_min": 30,
-      "key": "lng|lat|radius|types|page"
+      "key": "lng|lat|radius|keyword_norm|types|page",
+      "example": "around|113.245448|23.127150|3000|陈家祠|140100|1"
     },
     {
-      "prefix": "poi:detail",
+      "prefix": "poi",
       "api": "amap.place.detail",
       "l1_ttl_min": 60,
       "l2_ttl_hours": 24,
       "negative_ttl_min": 30,
-      "key": "amapPoiId"
+      "key": "amap_poi_id",
+      "example": "poi|B00140B59N"
     },
     {
-      "prefix": "route:walking",
+      "prefix": "route",
+      "mode": "WALKING",
       "api": "amap.direction.walking",
       "l1_ttl_min": 60,
       "l2_ttl_hours": 12,
       "negative_ttl_min": 30,
-      "key": "origin|destination"
+      "key": "WALKING|origin|destination",
+      "example": "route|WALKING|113.245448,23.127150|113.237495,23.114821"
     },
     {
-      "prefix": "route:driving",
+      "prefix": "route",
+      "mode": "DRIVING",
       "api": "amap.direction.driving",
       "l1_ttl_min": 60,
       "l2_ttl_hours": 12,
       "negative_ttl_min": 30,
-      "key": "origin|destination"
+      "key": "DRIVING|origin|destination",
+      "example": "route|DRIVING|113.245448,23.127150|113.324521,23.106428"
     },
     {
-      "prefix": "route:transit",
+      "prefix": "route",
+      "mode": "TRANSIT",
       "api": "amap.direction.transit",
       "l1_ttl_min": 30,
       "l2_ttl_hours": 6,
       "negative_ttl_min": 30,
-      "key": "origin|destination|city"
+      "key": "TRANSIT|origin|destination|city",
+      "example": "route|TRANSIT|113.245448,23.127150|113.324521,23.106428|广州"
     },
     {
-      "prefix": "weather:now",
+      "prefix": "weather",
       "api": "weather",
       "l1_ttl_min": 30,
       "l2_ttl_hours": 1,
       "negative_ttl_min": 30,
-      "key": "city"
+      "key": "city|date",
+      "example": "weather|广州|2026-12-12"
     },
     {
       "prefix": "regeo",
@@ -73,7 +106,8 @@
       "l1_ttl_min": 60,
       "l2_ttl_hours": 24,
       "negative_ttl_min": 30,
-      "key": "lng|lat"
+      "key": "lng|lat",
+      "example": "regeo|113.245448|23.127150"
     }
   ],
   "config_yaml_hint": {
