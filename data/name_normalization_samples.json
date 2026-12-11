@@ -1,9 +1,11 @@
 {
   "_meta": {
-    "purpose": "R1.1 名称归一化与相似度样本（详设 §3 阈值 0.6）",
+    "purpose": "R1.1 名称归一化与相似度样本（PR#23 复审整改：Jaro-Winkler 口径）",
     "normalize": "NameUtil.normalize：全角空格→半角、压缩空白、去首尾、转小写",
+    "algorithm": "Jaro-Winkler（字符级；match window=max(len)//2-1；prefix≤4；prefix scaling=0.1；boost threshold=0）",
     "threshold": 0.6,
-    "top3_note": "Top3 证据由 candidates 数组表达；搜索失败不返回空列表冒充，抛 MapServiceException→UNKNOWN"
+    "calibration_check": "N04=0.751 / N08=0.758 / N09=0.894，与组长复算一致",
+    "top3_note": "cases[].candidate 给出候选 amapPoiId / cityName；top3_evidence 给出 3 候选证据；搜索失败→UNKNOWN，禁止空列表冒充"
   },
   "cases": [
     {
@@ -12,11 +14,14 @@
       "normalizedInput": "陈家祠",
       "candidate": {
         "name": "陈家祠",
-        "normalizedName": "陈家祠"
+        "normalizedName": "陈家祠",
+        "amapPoiId": "B00140B59N",
+        "cityName": "广州"
       },
       "similarity": 1.0,
       "threshold": 0.6,
       "expectedLevel": "PASS",
+      "boundary": false,
       "note": "完全一致"
     },
     {
@@ -25,11 +30,14 @@
       "normalizedInput": "广东民间工艺博物馆",
       "candidate": {
         "name": "陈家祠",
-        "normalizedName": "陈家祠"
+        "normalizedName": "陈家祠",
+        "amapPoiId": "B00140B59N",
+        "cityName": "广州"
       },
-      "similarity": 0.45,
+      "similarity": 0.0,
       "threshold": 0.6,
       "expectedLevel": "FAIL",
+      "boundary": false,
       "note": "别名与正式名低相似，需人工知识库兜底"
     },
     {
@@ -38,11 +46,14 @@
       "normalizedInput": "广州塔",
       "candidate": {
         "name": "广州塔",
-        "normalizedName": "广州塔"
+        "normalizedName": "广州塔",
+        "amapPoiId": "B00140WBI1",
+        "cityName": "广州"
       },
       "similarity": 1.0,
       "threshold": 0.6,
       "expectedLevel": "PASS",
+      "boundary": false,
       "note": "完全一致"
     },
     {
@@ -51,12 +62,15 @@
       "normalizedInput": "广州电视塔",
       "candidate": {
         "name": "广州塔",
-        "normalizedName": "广州塔"
+        "normalizedName": "广州塔",
+        "amapPoiId": "B00140WBI1",
+        "cityName": "广州"
       },
-      "similarity": 0.5,
+      "similarity": 0.751,
       "threshold": 0.6,
-      "expectedLevel": "FAIL",
-      "note": "旧称，相似度低于阈值"
+      "expectedLevel": "PASS",
+      "boundary": false,
+      "note": "旧称，按 JW 应为 PASS（组长复算 0.751）"
     },
     {
       "caseId": "N05",
@@ -64,11 +78,14 @@
       "normalizedInput": "广东省博物馆",
       "candidate": {
         "name": "广东省博物馆",
-        "normalizedName": "广东省博物馆"
+        "normalizedName": "广东省博物馆",
+        "amapPoiId": "B00140U6L3",
+        "cityName": "广州"
       },
       "similarity": 1.0,
       "threshold": 0.6,
       "expectedLevel": "PASS",
+      "boundary": false,
       "note": "完全一致"
     },
     {
@@ -77,12 +94,15 @@
       "normalizedInput": "省博物馆",
       "candidate": {
         "name": "广东省博物馆",
-        "normalizedName": "广东省博物馆"
+        "normalizedName": "广东省博物馆",
+        "amapPoiId": "B00140U6L3",
+        "cityName": "广州"
       },
-      "similarity": 0.67,
+      "similarity": 0.889,
       "threshold": 0.6,
       "expectedLevel": "PASS",
-      "note": "简称，归一化后达阈值"
+      "boundary": false,
+      "note": "简称，JW 高于阈值"
     },
     {
       "caseId": "N07",
@@ -90,12 +110,15 @@
       "normalizedInput": "广州 塔",
       "candidate": {
         "name": "广州塔",
-        "normalizedName": "广州塔"
+        "normalizedName": "广州塔",
+        "amapPoiId": "B00140WBI1",
+        "cityName": "广州"
       },
-      "similarity": 1.0,
+      "similarity": 0.933,
       "threshold": 0.6,
       "expectedLevel": "PASS",
-      "note": "全角空格+多空白，NameUtil.normalize 后一致"
+      "boundary": false,
+      "note": "全角空格+多空白，normalize 后一致"
     },
     {
       "caseId": "N08",
@@ -103,12 +126,15 @@
       "normalizedInput": "白云山",
       "candidate": {
         "name": "广州市白云山风景名胜区",
-        "normalizedName": "广州市白云山风景名胜区"
+        "normalizedName": "广州市白云山风景名胜区",
+        "amapPoiId": "B0014014AD",
+        "cityName": "广州"
       },
-      "similarity": 0.57,
+      "similarity": 0.758,
       "threshold": 0.6,
-      "expectedLevel": "FAIL",
-      "note": "短名对全称，需归一化+人工知识库"
+      "expectedLevel": "PASS",
+      "boundary": false,
+      "note": "短名对全称，JW 应为 PASS（组长复算 0.758）"
     },
     {
       "caseId": "N09",
@@ -116,12 +142,15 @@
       "normalizedInput": "南越王博物院",
       "candidate": {
         "name": "南越王墓博物馆",
-        "normalizedName": "南越王墓博物馆"
+        "normalizedName": "南越王墓博物馆",
+        "amapPoiId": "B00140USZS",
+        "cityName": "广州"
       },
-      "similarity": 0.6,
+      "similarity": 0.894,
       "threshold": 0.6,
       "expectedLevel": "PASS",
-      "note": "边界值=阈值，pass"
+      "boundary": false,
+      "note": "非阈值边界，JW 应为 PASS（组长复算 0.894）"
     },
     {
       "caseId": "N10",
@@ -129,18 +158,112 @@
       "normalizedInput": "沙面",
       "candidate": {
         "name": "沙面岛",
-        "normalizedName": "沙面岛"
+        "normalizedName": "沙面岛",
+        "amapPoiId": "B0FFHOSSGH",
+        "cityName": "广州"
       },
-      "similarity": 0.8,
+      "similarity": 0.911,
       "threshold": 0.6,
       "expectedLevel": "PASS",
+      "boundary": false,
       "note": "包含关系，高于阈值"
+    },
+    {
+      "caseId": "N11",
+      "inputName": "荔湾",
+      "normalizedInput": "荔湾",
+      "candidate": {
+        "name": "荔枝湾",
+        "normalizedName": "荔枝湾",
+        "amapPoiId": "B00141SCP5",
+        "cityName": "广州"
+      },
+      "similarity": 0.65,
+      "threshold": 0.6,
+      "expectedLevel": "PASS",
+      "boundary": true,
+      "note": "真实边界样本： district 简称 vs POI，JW≈0.650"
+    },
+    {
+      "caseId": "N12",
+      "inputName": "白山",
+      "normalizedInput": "白山",
+      "candidate": {
+        "name": "白云山",
+        "normalizedName": "白云山",
+        "amapPoiId": "B0014014AD",
+        "cityName": "广州"
+      },
+      "similarity": 0.65,
+      "threshold": 0.6,
+      "expectedLevel": "PASS",
+      "boundary": true,
+      "note": "真实边界样本：短名，JW≈0.650"
+    },
+    {
+      "caseId": "N13",
+      "inputName": "光孝寺",
+      "normalizedInput": "光孝寺",
+      "candidate": {
+        "name": "六榕寺",
+        "normalizedName": "六榕寺",
+        "amapPoiId": "B00140U00B",
+        "cityName": "广州"
+      },
+      "similarity": 0.556,
+      "threshold": 0.6,
+      "expectedLevel": "FAIL",
+      "boundary": true,
+      "note": "真实边界样本：同城两类寺庙，JW≈0.556 → FAIL"
+    },
+    {
+      "caseId": "N14",
+      "inputName": "广东美术馆",
+      "normalizedInput": "广东美术馆",
+      "candidate": {
+        "name": "广州艺术博物院",
+        "normalizedName": "广州艺术博物院",
+        "amapPoiId": "B0FFKIQ1AR",
+        "cityName": "广州"
+      },
+      "similarity": 0.606,
+      "threshold": 0.6,
+      "expectedLevel": "PASS",
+      "boundary": true,
+      "note": "真实边界样本：同城两类美术馆，JW≈0.606 → PASS"
     }
   ],
+  "top3_evidence": {
+    "inputName": "广州电视塔",
+    "threshold": 0.6,
+    "candidates": [
+      {
+        "name": "广州塔",
+        "amapPoiId": "B00140WBI1",
+        "cityName": "广州",
+        "similarity": 0.751
+      },
+      {
+        "name": "广州艺术博物院",
+        "amapPoiId": "B0FFKIQ1AR",
+        "cityName": "广州",
+        "similarity": 0.65
+      },
+      {
+        "name": "广州博物馆(镇海楼展区)",
+        "amapPoiId": "B00140T14E",
+        "cityName": "广州",
+        "similarity": 0.618
+      }
+    ],
+    "chosen": "广州塔",
+    "expectedLevel": "PASS"
+  },
   "city_mismatch": {
     "inputName": "广州塔",
     "candidate": {
       "name": "广州塔",
+      "amapPoiId": "B00140WBI1",
       "cityName": "佛山"
     },
     "expectedLevel": "WARN",
