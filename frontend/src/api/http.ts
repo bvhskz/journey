@@ -12,13 +12,16 @@ export class BizError extends Error {
     code: string
     traceId: string
     data: unknown
+    // 429 时后端可能带 Retry-After，单位秒
+    retryAfterSec?: number
 
-    constructor(code: string, message: string, traceId = '', data: unknown = null) {
+    constructor(code: string, message: string, traceId = '', data: unknown = null, retryAfterSec?: number) {
         super(message)
         this.name = 'BizError'
         this.code = code
         this.traceId = traceId
         this.data = data
+        this.retryAfterSec = retryAfterSec
     }
 }
 
@@ -75,7 +78,14 @@ export async function request<T>(
         } catch { /* ignore */ }
         toast(msg, responseTraceId)
         console.error(`[API] HTTP ${res.status} traceId=${responseTraceId}`)
-        throw new BizError(`HTTP_${res.status}`, msg, responseTraceId, body)
+        const retryAfterRaw = res.headers.get('Retry-After')
+        let retryAfterSec: number | undefined
+        if (retryAfterRaw) {
+            // 只支持整数秒；HTTP-date 形式按缺省处理
+            const n = Number(retryAfterRaw)
+            if (Number.isFinite(n) && n >= 0) retryAfterSec = n
+        }
+        throw new BizError(`HTTP_${res.status}`, msg, responseTraceId, body, retryAfterSec)
     }
 
     let body: ApiEnvelope<T>

@@ -264,6 +264,9 @@ function nextStep() {
         </el-form-item>
         <el-form-item label="出发地">
           <el-input v-model="form.origin" placeholder="例如：广州南站（选填）" />
+          <div v-if="form.origin.trim()" class="field-hint">
+            手工输入仅含名称、无坐标，通勤判定将为 unknown；演示请用「载入演示行程」（已内置坐标）。
+          </div>
         </el-form-item>
       </div>
 
@@ -321,4 +324,5 @@ function nextStep() {
 .day-brief .hint { font-size: 12px; color: var(--color-info, #909399); margin-top: 2px; }
 .demo-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .demo-hint { font-size: 12px; color: var(--color-info, #909399); }
+.field-hint { font-size : 12px ; color : #e6a23c ; line-height : 1.6 ; margin-top : 4px ; }
 </style>

@@ -24,6 +24,7 @@ const hint = ref('')
 
 let timer: number | undefined
 let jumpTimer: number | undefined
+let retryTimer: number | undefined
 
 const job = computed(() => state.job)
 const stageIndex = computed(() => deriveStageIndex(job.value))
@@ -48,6 +49,13 @@ function stopJump() {
   if (jumpTimer !== undefined) {
     clearTimeout(jumpTimer)
     jumpTimer = undefined
+  }
+}
+
+function stopRetry() {
+  if (retryTimer !== undefined) {
+    clearTimeout(retryTimer)
+    retryTimer = undefined
   }
 }
 
@@ -85,7 +93,7 @@ function startPolling() {
   void tick()
 }
 
-async function submit(force = false) {
+async function submit(force = false, auto = false) {
   if (!state.tripId) {
     ElMessage.warning('请先在步骤 1 创建行程')
     router.replace('/workspace/step1')
@@ -94,6 +102,7 @@ async function submit(force = false) {
   submitting.value = true
   hint.value = ''
   stopJump()
+  stopRetry()
   try {
     await startValidation(force)
   } catch (e) {
@@ -111,7 +120,17 @@ async function submit(force = false) {
       return
     }
     if (isBizError(e) && e.code === 'HTTP_429') {
-      hint.value = '提交过于频繁，请稍后重试'
+      if (auto) {
+        hint.value = '仍被限流，请稍后手动重试'
+        return
+      }
+      const wait = e.retryAfterSec && e.retryAfterSec > 0 ? e.retryAfterSec : 5
+      hint.value = `请求过于频繁，${wait} 秒后自动重试`
+      stopRetry()
+      retryTimer = window.setTimeout(() => {
+        retryTimer = undefined
+        void submit(false, true)
+      }, wait * 1000)
       return
     }
     return
@@ -145,6 +164,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   stopPolling()
   stopJump()
+  stopRetry()
 })
 </script>
 
