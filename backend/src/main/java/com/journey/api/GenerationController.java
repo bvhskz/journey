@@ -53,7 +53,7 @@ public class GenerationController {
     public ApiResponse<PreferencesParseResultDto> parsePreferences(
             @PathVariable @Min(value = 1, message = "行程 ID 必须为正整数") Long id,
             @Valid @RequestBody PreferencesParseReq req) {
-        return ApiResponse.ok(parseService.parse(req.text()));
+        return ApiResponse.ok(parseService.parse(id, req.text()));
     }
 
     /** 生成候选行程。请求体可省略，省略时全部沿用行程默认偏好。 */

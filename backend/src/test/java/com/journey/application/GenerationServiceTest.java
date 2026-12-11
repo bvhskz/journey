@@ -44,9 +44,9 @@ class GenerationServiceTest {
         FakeLlm llm = FakeLlm.returning("""
                 {"pace":"EASY","budgetMin":150,"budgetMax":250,"tags":["博物馆","园林"]}
                 """);
-        PreferenceParseService service = new PreferenceParseService(llm, mapper);
+        PreferenceParseService service = new PreferenceParseService(llm, mockTrips(2, "广州", "STANDARD"), mapper);
 
-        PreferencesParseResultDto result = service.parse("轻松点，喜欢博物馆和园林，人均200左右");
+        PreferencesParseResultDto result = service.parse(1L, "轻松点，喜欢博物馆和园林，人均200左右");
 
         assertThat(result.degraded()).isFalse();
         assertThat(result.pace()).isEqualTo("EASY");
@@ -58,9 +58,9 @@ class GenerationServiceTest {
     @Test
     void parseDegradesWhenLlmNotConfigured() {
         FakeLlm llm = FakeLlm.notConfigured();
-        PreferenceParseService service = new PreferenceParseService(llm, mapper);
+        PreferenceParseService service = new PreferenceParseService(llm, mockTrips(2, "广州", "STANDARD"), mapper);
 
-        PreferencesParseResultDto result = service.parse("随便");
+        PreferencesParseResultDto result = service.parse(1L, "随便");
 
         assertThat(result.degraded()).isTrue();
         assertThat(result.pace()).isNull();
@@ -70,9 +70,9 @@ class GenerationServiceTest {
     @Test
     void parseDegradesWhenOutputNotJson() {
         FakeLlm llm = FakeLlm.returning("这不是 JSON");
-        PreferenceParseService service = new PreferenceParseService(llm, mapper);
+        PreferenceParseService service = new PreferenceParseService(llm, mockTrips(2, "广州", "STANDARD"), mapper);
 
-        assertThat(service.parse("随便").degraded()).isTrue();
+        assertThat(service.parse(1L, "随便").degraded()).isTrue();
     }
 
     @Test
@@ -80,9 +80,9 @@ class GenerationServiceTest {
         FakeLlm llm = FakeLlm.returning("""
                 {"pace":"INSANE","budgetMin":100,"budgetMax":200,"tags":[]}
                 """);
-        PreferenceParseService service = new PreferenceParseService(llm, mapper);
+        PreferenceParseService service = new PreferenceParseService(llm, mockTrips(2, "广州", "STANDARD"), mapper);
 
-        PreferencesParseResultDto result = service.parse("x");
+        PreferencesParseResultDto result = service.parse(1L, "x");
 
         // 非法枚举被过滤为 null，但不算 degraded
         assertThat(result.degraded()).isFalse();
@@ -95,9 +95,9 @@ class GenerationServiceTest {
         FakeLlm llm = FakeLlm.returning("""
                 {"pace":"STANDARD","budgetMin":-100,"budgetMax":9999,"tags":[]}
                 """);
-        PreferenceParseService service = new PreferenceParseService(llm, mapper);
+        PreferenceParseService service = new PreferenceParseService(llm, mockTrips(2, "广州", "STANDARD"), mapper);
 
-        PreferencesParseResultDto result = service.parse("x");
+        PreferencesParseResultDto result = service.parse(1L, "x");
 
         assertThat(result.budgetMin()).isNull();
         assertThat(result.budgetMax()).isNull();
@@ -108,9 +108,9 @@ class GenerationServiceTest {
         FakeLlm llm = FakeLlm.returning("""
                 {"pace":"STANDARD","budgetMin":500,"budgetMax":100,"tags":[]}
                 """);
-        PreferenceParseService service = new PreferenceParseService(llm, mapper);
+        PreferenceParseService service = new PreferenceParseService(llm, mockTrips(2, "广州", "STANDARD"), mapper);
 
-        PreferencesParseResultDto result = service.parse("x");
+        PreferencesParseResultDto result = service.parse(1L, "x");
 
         assertThat(result.budgetMin()).isNull();
         assertThat(result.budgetMax()).isNull();
@@ -122,14 +122,39 @@ class GenerationServiceTest {
                 {"tags":["a","b","c","d","e","f","g",
                  "这个标签实在是太长了超过三十二个字符上限的应该被丢弃掉"]}
                 """);
-        PreferenceParseService service = new PreferenceParseService(llm, mapper);
+        PreferenceParseService service = new PreferenceParseService(llm, mockTrips(2, "广州", "STANDARD"), mapper);
 
-        PreferencesParseResultDto result = service.parse("x");
+        PreferencesParseResultDto result = service.parse(1L, "x");
 
         assertThat(result.tags()).hasSize(5);
         assertThat(result.tags()).containsExactly("a", "b", "c", "d", "e");
     }
 
+    @Test
+    void parseRejectsUnknownTrip() {
+        FakeLlm llm = FakeLlm.notConfigured();
+        TripAppService trips = mock(TripAppService.class);
+        given(trips.get(any(), org.mockito.ArgumentMatchers.anyBoolean())).willReturn(null);
+        PreferenceParseService service = new PreferenceParseService(llm, trips, mapper);
+
+        assertThatThrownBy(() -> service.parse(99L, "随便"))
+                .isInstanceOf(BizException.class);
+    }
+
+    @Test
+    void templateCandidatesNeverUseCityNameAsPoi() {
+        FakeLlm llm = FakeLlm.notConfigured();
+        TripGenerateService service = new TripGenerateService(llm, mockTrips(1, "\u5e7f\u5dde", "STANDARD"), mapper);
+
+        GenerateRespDto resp = service.generate(1L, null);
+
+        assertThat(resp.candidates()).isNotEmpty();
+        for (CandidateItemDto c : resp.candidates()) {
+            assertThat(c.name()).isNotBlank();
+            assertThat(c.name()).isNotEqualTo("\u5e7f\u5dde");
+        }
+        assertThat(resp.candidates().get(0).cityHint()).isEqualTo("\u5e7f\u5dde");
+    }
     // ---------------------------------------------------------------- 生成候选
 
     @Test
@@ -298,9 +323,47 @@ class GenerationServiceTest {
         assertThat(req.days().stream().map(com.journey.api.dto.TripItemsUpdateReq.DayInput::dayNo))
                 .containsExactly(1, 2, 3);
         assertThat(req.items()).hasSize(3);
-        assertThat(req.lock()).isTrue();
+        assertThat(req.lock()).isFalse();  // v3: import 不锁定，保持 DRAFT
     }
 
+    @Test
+    void importParsesDeclaredCommute() {
+        String text = "Day 1\uff1a\u9648\u5bb6\u7960 \u2192 \u6c99\u9762\n"
+                + "\u8bf4\u660e\uff1a09:30 \u9648\u5bb6\u7960\uff08\u9884\u7ea6\uff09\u901a\u52e4 25 \u5206";
+        PasteTripParser.ParsedTrip parsed = PasteTripParser.parse(text);
+
+        PasteTripParser.ParsedItem first = parsed.flatItems().get(0);
+        assertThat(first.requestedStartTime()).isEqualTo(java.time.LocalTime.of(9, 30));
+        assertThat(first.fixedBooking()).isTrue();
+        assertThat(first.declaredCommuteMin()).isEqualTo(25);
+    }
+
+    @Test
+    void importParsesTransportMode() {
+        String text = "Day 1\uff1a\u9648\u5bb6\u7960\n\u8bf4\u660e\uff1a09:30 \u9648\u5bb6\u7960 \u4ea4\u901a\uff1a\u6b65\u884c";
+        PasteTripParser.ParsedTrip parsed = PasteTripParser.parse(text);
+
+        assertThat(parsed.flatItems().get(0).transportMode()).isEqualTo("WALKING");
+    }
+
+    @Test
+    void importPassesTransportModeThrough() {
+        String text = "Day 1\uff1a\u9648\u5bb6\u7960\n\u8bf4\u660e\uff1a09:30 \u9648\u5bb6\u7960 \u6253\u8f66";
+        PasteTripParser.ParsedTrip parsed = PasteTripParser.parse(text);
+        TripImportService service = new TripImportService(mock(com.journey.application.TripItemAppService.class));
+
+        com.journey.api.dto.TripItemsUpdateReq req = service.toUpdateReq(parsed);
+
+        assertThat(req.items().get(0).transportMode()).isEqualTo("DRIVING");
+    }
+
+    @Test
+    void importAcceptsCommuteOnlyNote() {
+        String text = "Day 1\uff1a\u9648\u5bb6\u7960\n\u8bf4\u660e\uff1a\u901a\u52e4 15 \u5206";
+        PasteTripParser.ParsedTrip parsed = PasteTripParser.parse(text);
+
+        assertThat(parsed.flatItems().get(0).declaredCommuteMin()).isEqualTo(15);
+    }
     // ---------------------------------------------------------------- 辅助
 
     private TripAppService mockTrips(int days, String city, String pace) {
