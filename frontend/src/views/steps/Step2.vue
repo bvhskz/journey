@@ -1,34 +1,33 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useTripStore } from '@/store/trip'
-import { deriveStageIndex, SCENARIO_LABEL, type Scenario } from '@/mock/jobMachine'
-import { UI_STAGES, type JobStatus } from '@/mock/types'
+import { isBizError } from '@/api/http'
+import {
+  DONE_HOLD_MS,
+  JOB_STAGE_LABEL,
+  JOB_STATUS_LABEL,
+  JOB_STATUS_TAG,
+  POLL_INTERVAL_MS,
+  TERMINAL_STATUSES,
+  UI_STAGES,
+  deriveStageIndex,
+} from '@/constants'
 
 const router = useRouter()
-const { state, startJob, advanceJob } = useTripStore()
+const { state, startValidation, pollJob, ensureTrip } = useTripStore()
 
-const scenario = ref<Scenario>('SUCCESS')
-const scenarioOptions = (Object.keys(SCENARIO_LABEL) as Scenario[]).map(k => ({
-  value: k,
-  label: SCENARIO_LABEL[k],
-}))
+const submitting = ref(false)
+const pollingBusy = ref(false)
+const hint = ref('')
 
 let timer: number | undefined
 let jumpTimer: number | undefined
+let retryTimer: number | undefined
 
 const job = computed(() => state.job)
-const stageIndex = computed(() => (job.value ? deriveStageIndex(job.value) : 0))
-
-const STATUS_TAG: Record<JobStatus, { label: string; type: 'info' | 'primary' | 'success' | 'warning' | 'danger' }> = {
-  QUEUED: { label: '排队中', type: 'info' },
-  RUNNING: { label: '运行中', type: 'primary' },
-  PARTIAL: { label: '部分成功', type: 'warning' },
-  DONE: { label: '已完成', type: 'success' },
-  FAILED: { label: '失败', type: 'danger' },
-  CANCELLED: { label: '已取消', type: 'info' },
-}
+const stageIndex = computed(() => deriveStageIndex(job.value))
 
 const progressStatus = computed(() => {
   switch (job.value?.status) {
@@ -46,29 +45,126 @@ function stopPolling() {
   }
 }
 
-function run() {
-  stopPolling()
-  if (jumpTimer !== undefined) clearTimeout(jumpTimer)
-  startJob(scenario.value)
-  timer = window.setInterval(() => {
-    if (!advanceJob()) stopPolling()
-  }, 1500)
+function stopJump() {
+  if (jumpTimer !== undefined) {
+    clearTimeout(jumpTimer)
+    jumpTimer = undefined
+  }
 }
 
-watch(() => job.value?.status, (s) => {
-  if (s === 'DONE') {
-    stopPolling()
-    ElMessage.success('校验完成，即将进入时间轴')
-    jumpTimer = window.setTimeout(() => router.push('/workspace/step3'), 1500)
-  } else if (s === 'FAILED' || s === 'CANCELLED' || s === 'PARTIAL') {
-    stopPolling()
+function stopRetry() {
+  if (retryTimer !== undefined) {
+    clearTimeout(retryTimer)
+    retryTimer = undefined
   }
+}
+
+async function tick() {
+  if (pollingBusy.value) return
+  pollingBusy.value = true
+  try {
+    const j = await pollJob()
+    if (!TERMINAL_STATUSES.includes(j.status)) return
+
+    stopPolling()
+    if (j.status === 'DONE') {
+      // 后端真实验证约 75ms，1s 轮询通常只看到 QUEUED→DONE。
+      // 这里用「DONE 后停留 1.2s + 五节点全绿」保证演示可读性，不伪造中间阶段。
+      ElMessage.success('校验完成，即将进入时间轴')
+      stopJump()
+      jumpTimer = window.setTimeout(() => router.push('/workspace/step3'), DONE_HOLD_MS)
+    } else if (j.status === 'PARTIAL') {
+      ElMessage.warning('部分结果可用，可查看时间轴/问题列表')
+    }
+  } catch (e) {
+    // 404 = 任务不存在；网络抖动容忍，下一拍继续
+    if (isBizError(e) && e.code === 'HTTP_404') {
+      stopPolling()
+      hint.value = '校验任务不存在，请重新提交'
+    }
+  } finally {
+    pollingBusy.value = false
+  }
+}
+
+function startPolling() {
+  stopPolling()
+  timer = window.setInterval(tick, POLL_INTERVAL_MS)
+  void tick()
+}
+
+async function submit(force = false, auto = false) {
+  if (!state.tripId) {
+    ElMessage.warning('请先在步骤 1 创建行程')
+    router.replace('/workspace/step1')
+    return
+  }
+  submitting.value = true
+  hint.value = ''
+  stopJump()
+  stopRetry()
+  try {
+    await startValidation(force)
+  } catch (e) {
+    if (isBizError(e) && e.code === 'HTTP_409') {
+      // 后端 409 响应不带 jobId，无法直接复用；本地有 jobId 就续轮询
+      if (state.jobId) {
+        startPolling()
+        return
+      }
+      hint.value = '该行程已有运行中的校验任务，请稍后重试'
+      return
+    }
+    if (isBizError(e) && e.code === 'HTTP_422') {
+      hint.value = '行程没有可校验的项目，请回步骤 1 载入演示行程'
+      return
+    }
+    if (isBizError(e) && e.code === 'HTTP_429') {
+      if (auto) {
+        hint.value = '仍被限流，请稍后手动重试'
+        return
+      }
+      const wait = e.retryAfterSec && e.retryAfterSec > 0 ? e.retryAfterSec : 5
+      hint.value = `请求过于频繁，${wait} 秒后自动重试`
+      stopRetry()
+      retryTimer = window.setTimeout(() => {
+        retryTimer = undefined
+        void submit(false, true)
+      }, wait * 1000)
+      return
+    }
+    return
+  } finally {
+    submitting.value = false
+  }
+  startPolling()
+}
+
+onMounted(async () => {
+  if (!state.tripId) {
+    ElMessage.warning('请先在步骤 1 创建行程')
+    router.replace('/workspace/step1')
+    return
+  }
+  await ensureTrip().catch(() => undefined)
+
+  if (state.jobId) {
+    // 刷新/返回：有 jobId 先查一次，非终态续轮询，终态不重复提交
+    try {
+      const j = await pollJob()
+      if (!TERMINAL_STATUSES.includes(j.status)) startPolling()
+    } catch {
+      startPolling()
+    }
+    return
+  }
+  await submit(false)
 })
 
-onMounted(run)
 onBeforeUnmount(() => {
   stopPolling()
-  if (jumpTimer !== undefined) clearTimeout(jumpTimer)
+  stopJump()
+  stopRetry()
 })
 </script>
 
@@ -76,23 +172,22 @@ onBeforeUnmount(() => {
   <div class="step2">
     <div class="panel-head">
       <h1>校验任务</h1>
-      <p>mock 轮询演示，1.5s 一次；切换场景可查看不同任务状态</p>
+      <p>提交后每 1s 轮询任务状态；已完成或部分成功会自动加载报告</p>
     </div>
 
-    <div class="toolbar">
-      <el-select v-model="scenario" style="width: 160px" @change="run">
-        <el-option v-for="o in scenarioOptions" :key="o.value" :label="o.label" :value="o.value" />
-      </el-select>
-      <el-button type="primary" @click="run">重新运行</el-button>
+    <div v-if="hint" class="hint">
+      <el-alert :title="hint" type="warning" :closable="false" show-icon />
     </div>
 
     <div v-if="job" class="card">
       <div class="job-line">
-        <span>任务 ID：<b>{{ job.jobId }}</b></span>
-        <el-tag :type="STATUS_TAG[job.status].type" effect="dark">
-          {{ STATUS_TAG[job.status].label }}
+        <span>任务 ID：<b>{{ job.jobId }}</b> · 类型 {{ job.type }}</span>
+        <el-tag :type="JOB_STATUS_TAG[job.status]" effect="dark">
+          {{ JOB_STATUS_LABEL[job.status] }}
         </el-tag>
       </div>
+
+      <p class="stage-line">阶段：{{ JOB_STAGE_LABEL[job.stage] }} · 进度 {{ job.progress }}%</p>
 
       <el-steps :active="stageIndex" align-center finish-status="success" class="stages">
         <el-step v-for="s in UI_STAGES" :key="s" :title="s" />
@@ -112,12 +207,18 @@ onBeforeUnmount(() => {
       />
 
       <div class="actions">
-        <el-button v-if="job.status === 'FAILED'" type="primary" @click="run">重试</el-button>
-        <el-button v-if="job.runId" type="success" @click="router.push('/workspace/step3')">
+        <el-button v-if="job.status === 'FAILED'" type="primary" :loading="submitting" @click="submit(true)">
+          重试（force）
+        </el-button>
+        <el-button v-if="state.report" type="success" @click="router.push('/workspace/step3')">
           查看时间轴
         </el-button>
-        <el-button v-if="job.runId" @click="router.push('/workspace/step4')">查看问题列表</el-button>
+        <el-button v-if="state.report" @click="router.push('/workspace/step4')">查看问题列表</el-button>
       </div>
+    </div>
+
+    <div v-else class="card">
+      <el-skeleton :rows="3" animated />
     </div>
   </div>
 </template>
@@ -126,9 +227,10 @@ onBeforeUnmount(() => {
 .step2 { max-width: 900px; }
 .panel-head h1 { font-size: 20px; margin: 0; }
 .panel-head p { font-size: 13px; color: var(--color-info, #909399); margin: 4px 0 16px; }
-.toolbar { display: flex; gap: 10px; margin-bottom: 20px; }
+.hint { margin-bottom: 16px; }
 .card { background: #fff; border: 1px solid var(--el-border-color-lighter, #ebeef5); border-radius: 8px; padding: 20px; }
-.job-line { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+.job-line { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.stage-line { font-size: 13px; color: var(--color-info, #909399); margin: 0 0 16px; }
 .stages { margin-bottom: 24px; }
 .progress { margin-bottom: 12px; }
 .summary { color: var(--color-info, #909399); font-size: 13px; }

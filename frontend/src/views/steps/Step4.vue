@@ -1,30 +1,34 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { useTripStore } from '@/store/trip'
-import { LEVEL_LABEL } from '@/mock/types'
-import type { Finding, FindingLevel } from '@/mock/types'
+import { LEVEL_COLOR, LEVEL_LABEL, LEVEL_TAG } from '@/constants'
+import type { Finding, FindingLevel } from '@/constants'
 
 const router = useRouter()
-const { state, setHighlight } = useTripStore()
+const { state, setHighlight, ensureReport } = useTripStore()
+
+onMounted(async () => {
+  if (!state.tripId) {
+    ElMessage.warning('请先在步骤 1 创建行程')
+    router.replace('/workspace/step1')
+    return
+  }
+  await ensureReport()
+})
 
 const LEVELS: FindingLevel[] = ['FAIL', 'WARN', 'UNKNOWN', 'NA', 'PASS']
-const LEVEL_TAG: Record<FindingLevel, string> = {
-  PASS: 'success', WARN: 'warning', FAIL: 'danger', UNKNOWN: 'info', NA: 'info',
-}
-const LEVEL_COLOR: Record<FindingLevel, string> = {
-  PASS: '#67C23A', WARN: '#E6A23C', FAIL: '#F56C6C', UNKNOWN: '#909399', NA: '#C0C4CC',
-}
+
 
 const level = ref<'ALL' | FindingLevel>('ALL')
 const day = ref<string>('ALL')
 const rule = ref<string>('ALL')
-
-const dayOptions = computed(() => [
+  const dayOptions = computed(() => [
   { value: 'ALL', label: '全部位置' },
   { value: 'TRIP', label: '行程级' },
-  ...state.days.map(d => ({ value: String(d.orderNo), label: `第 ${d.orderNo} 天` })),
-])
+  ...state.days.map(d => ({ value: String(d.dayNo), label: `第 ${d.dayNo} 天` })),
+  ])
 
 const ruleOptions = computed(() => ['ALL', ...new Set(state.findings.map(f => f.ruleCode))])
 
@@ -106,7 +110,7 @@ function fmt(v: unknown) {
       <el-button @click="level = 'ALL'; day = 'ALL'; rule = 'ALL'">重置</el-button>
     </div>
 
-    <el-table :data="filtered" size="default" empty-text="没有符合筛选条件的问题">
+    <el-table :data="filtered" size="default" empty-text="未发现问题">
       <el-table-column type="expand">
         <template #default="{ row }">
           <div class="detail">
