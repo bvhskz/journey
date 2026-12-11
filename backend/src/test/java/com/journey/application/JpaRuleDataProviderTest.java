@@ -148,7 +148,7 @@ class JpaRuleDataProviderTest {
     /** 构造一个只含 categoryRules 查询返回空的 provider 快照，便于独立测 openPeriodOf。 */
     private JpaRuleDataProvider.ValidationDataSnapshot snapshotWith(
             JpaRuleDataProvider.KnowledgeIndex knowledge,
-            java.util.Map<String, java.util.Map<Integer, List<OpenSegment>>> periods) {
+            java.util.Map<String, java.util.Map<Integer, List<JpaRuleDataProvider.OpenPeriodRow>>> periods) {
         return new JpaRuleDataProvider.ValidationDataSnapshot(
                 List.<CategoryRule>of(), knowledge, periods,
                 CommuteFixture.empty(), TagMapping.empty());
@@ -186,7 +186,7 @@ class JpaRuleDataProviderTest {
 
     @Test
     void openPeriodMarksWeeklyClosedWhenTargetWeekdayMissing() {
-        OpenSegment seg = new OpenSegment(LocalTime.of(9, 0), LocalTime.of(17, 30), LocalTime.of(17, 0));
+        JpaRuleDataProvider.OpenPeriodRow seg = new JpaRuleDataProvider.OpenPeriodRow(LocalTime.of(9, 0), LocalTime.of(17, 30), LocalTime.of(17, 0), null, null);
         // 只有周一，查周二 → 周闭馆
         JpaRuleDataProvider.ValidationDataSnapshot snap = snapshotWith(
                 knowledgeOf(new PoiKnowledge("B1", "陈家祠", "museum_art", null, null, List.of(), null)),
@@ -201,7 +201,7 @@ class JpaRuleDataProviderTest {
 
     @Test
     void openPeriodReturnsSegmentsWhenWeekdayMatches() {
-        OpenSegment seg = new OpenSegment(LocalTime.of(9, 0), LocalTime.of(17, 30), LocalTime.of(17, 0));
+        JpaRuleDataProvider.OpenPeriodRow seg = new JpaRuleDataProvider.OpenPeriodRow(LocalTime.of(9, 0), LocalTime.of(17, 30), LocalTime.of(17, 0), null, null);
         JpaRuleDataProvider.ValidationDataSnapshot snap = snapshotWith(
                 knowledgeOf(new PoiKnowledge("B1", "陈家祠", "museum_art", null, null, List.of(), null)),
                 java.util.Map.of("B1", java.util.Map.of(1, List.of(seg))));
@@ -218,8 +218,8 @@ class JpaRuleDataProviderTest {
 
     @Test
     void openPeriodReturnsAllSegmentsForLunchBreak() {
-        OpenSegment morning = new OpenSegment(LocalTime.of(9, 0), LocalTime.of(12, 0), LocalTime.of(11, 30));
-        OpenSegment afternoon = new OpenSegment(LocalTime.of(13, 30), LocalTime.of(17, 0), LocalTime.of(16, 30));
+        JpaRuleDataProvider.OpenPeriodRow morning = new JpaRuleDataProvider.OpenPeriodRow(LocalTime.of(9, 0), LocalTime.of(12, 0), LocalTime.of(11, 30), null, null);
+        JpaRuleDataProvider.OpenPeriodRow afternoon = new JpaRuleDataProvider.OpenPeriodRow(LocalTime.of(13, 30), LocalTime.of(17, 0), LocalTime.of(16, 30), null, null);
         JpaRuleDataProvider.ValidationDataSnapshot snap = snapshotWith(
                 knowledgeOf(new PoiKnowledge("B1", "某馆", "museum_art", null, null, List.of(), null)),
                 java.util.Map.of("B1", java.util.Map.of(1, List.of(morning, afternoon))));
@@ -235,7 +235,7 @@ class JpaRuleDataProviderTest {
 
     @Test
     void closedDateTakesPrecedenceOverWeeklyRows() {
-        OpenSegment seg = new OpenSegment(LocalTime.of(9, 0), LocalTime.of(17, 30), LocalTime.of(17, 0));
+        JpaRuleDataProvider.OpenPeriodRow seg = new JpaRuleDataProvider.OpenPeriodRow(LocalTime.of(9, 0), LocalTime.of(17, 30), LocalTime.of(17, 0), null, null);
         PoiKnowledge withClosed = new PoiKnowledge("B1", "石室圣心大教堂", "temple_tower",
                 null, null,
                 List.of(new com.journey.domain.validation.data.ClosedDate(MONDAY, "每月第三个周日")),

@@ -30,10 +30,38 @@ class RuleSetOrchestratorTest {
     /** 用 2.5 夹具作为快照来源：FakeData 本身即只读内存实现，天然满足「一次快照」语义。 */
     private RuleSetOrchestrator newOrchestrator() {
         ValidationFixtures.FakeData data = ValidationFixtures.data();
+        ObjectMapper mapper = new ObjectMapper();
         return new RuleSetOrchestrator(
-                new SnapshotTripInputParser(new ObjectMapper()),
+                new SnapshotTripInputParser(mapper),
                 () -> data,
-                new ObjectMapper());
+                mapper,
+                new DefaultConfigService(mapper),
+                new NoopLlmService());
+    }
+
+    /** 单测用空 LLM：始终返回降级，不触网。 */
+    private static final class NoopLlmService implements com.journey.domain.llm.LlmService {
+        @Override
+        public com.journey.domain.llm.LlmService.LlmResult completeJson(
+                String prompt, double temperature) {
+            return com.journey.domain.llm.LlmService.LlmResult.degraded(
+                    com.journey.domain.llm.LlmService.LlmResult.NOT_CONFIGURED);
+        }
+
+        @Override
+        public String modelId() {
+            return "none";
+        }
+
+        @Override
+        public boolean available() {
+            return false;
+        }
+
+        @Override
+        public java.time.Duration timeout() {
+            return java.time.Duration.ofSeconds(30);
+        }
     }
 
     /** 两日游快照：每天 3 个点，含坐标与请求时刻。 */

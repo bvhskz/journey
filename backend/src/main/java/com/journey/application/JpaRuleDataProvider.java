@@ -97,7 +97,7 @@ public class JpaRuleDataProvider implements RuleDataProvider, RuleDataSnapshotSo
     public ValidationDataSnapshot loadSnapshot() {
         List<CategoryRule> rules = loadCategoryRules();
         KnowledgeIndex knowledge = loadKnowledge();
-        Map<String, Map<Integer, List<OpenSegment>>> openPeriods = loadOpenPeriods();
+        Map<String, Map<Integer, List<OpenPeriodRow>>> openPeriods = loadOpenPeriods();
         log.debug("Rule data snapshot: rules={}, knowledge={}, openPeriods={}",
                 rules.size(), knowledge.byAmapId().size(), openPeriods.size());
         return new ValidationDataSnapshot(
@@ -154,7 +154,7 @@ public class JpaRuleDataProvider implements RuleDataProvider, RuleDataSnapshotSo
      * <p>{@code valid_from/valid_to} 在此处过滤：只保留与「至少一段时间有效」的行，
      * 具体日期的判定在 {@link ValidationDataSnapshot#openPeriodOf} 里按 date 复核。
      */
-    private Map<String, Map<Integer, List<OpenSegment>>> loadOpenPeriods() {
+    private Map<String, Map<Integer, List<OpenPeriodRow>>> loadOpenPeriods() {
         Map<Long, String> idToAmap = new HashMap<>();
         jdbcTemplate.query("SELECT id, amap_poi_id FROM poi_knowledge", rs -> {
             String amapId = rs.getString("amap_poi_id");
@@ -163,7 +163,7 @@ public class JpaRuleDataProvider implements RuleDataProvider, RuleDataSnapshotSo
             }
         });
 
-        Map<String, Map<Integer, List<OpenSegment>>> byPoi = new HashMap<>();
+        Map<String, Map<Integer, List<OpenPeriodRow>>> byPoi = new HashMap<>();
         jdbcTemplate.query(
                 "SELECT poi_knowledge_id, weekday, open_time, close_time, last_entry_time, "
                         + "valid_from, valid_to FROM poi_open_period ORDER BY open_time ASC",
@@ -179,14 +179,18 @@ public class JpaRuleDataProvider implements RuleDataProvider, RuleDataSnapshotSo
                         return;
                     }
                     LocalTime lastEntry = parseTime(rs.getString("last_entry_time"));
+                    // 阶段三：有效期参与过滤，供淡旺季数据使用
                     byPoi.computeIfAbsent(amapId, k -> new HashMap<>())
                             .computeIfAbsent(weekday, k -> new ArrayList<>())
-                            .add(new OpenSegment(open, close, lastEntry == null ? close : lastEntry));
+                            .add(new OpenPeriodRow(open, close,
+                                    lastEntry == null ? close : lastEntry,
+                                    parseDate(rs.getString("valid_from")),
+                                    parseDate(rs.getString("valid_to"))));
                 });
         // 每段按开放时刻排序，保证同输入结果稳定
-        for (Map<Integer, List<OpenSegment>> byWeekday : byPoi.values()) {
-            for (List<OpenSegment> segments : byWeekday.values()) {
-                segments.sort(Comparator.comparing(OpenSegment::openTime));
+        for (Map<Integer, List<OpenPeriodRow>> byWeekday : byPoi.values()) {
+            for (List<OpenPeriodRow> rows : byWeekday.values()) {
+                rows.sort(Comparator.comparing(OpenPeriodRow::openTime));
             }
         }
         return byPoi;
@@ -237,7 +241,7 @@ public class JpaRuleDataProvider implements RuleDataProvider, RuleDataSnapshotSo
     public record ValidationDataSnapshot(
             List<CategoryRule> categoryRules,
             KnowledgeIndex knowledge,
-            Map<String, Map<Integer, List<OpenSegment>>> openPeriods,
+            Map<String, Map<Integer, List<OpenPeriodRow>>> openPeriods,
             CommuteFixture commute,
             TagMapping tags
     ) {
@@ -263,18 +267,29 @@ public class JpaRuleDataProvider implements RuleDataProvider, RuleDataSnapshotSo
                 }
             }
             String amapId = poi.amapPoiId() == null ? null : poi.amapPoiId().trim();
-            Map<Integer, List<OpenSegment>> byWeekday = amapId == null ? null : openPeriods.get(amapId);
+            Map<Integer, List<OpenPeriodRow>> byWeekday = amapId == null ? null : openPeriods.get(amapId);
             if (byWeekday == null || byWeekday.isEmpty()) {
                 return null;
             }
             int weekday = date.getDayOfWeek().getValue();
-            List<OpenSegment> today = byWeekday.get(weekday);
+            List<OpenPeriodRow> today = byWeekday.get(weekday);
             if (today == null || today.isEmpty()) {
                 // 有其它 weekday 的开放行 → 该 POI 并非全周营业 → 当天闭馆
                 return OpenPeriodInfo.closedDay("weekly_closed");
             }
+            // 阶段三：按 valid_from/valid_to 过滤出当天有效的时段
+            List<OpenSegment> valid = new ArrayList<>(today.size());
+            for (OpenPeriodRow row : today) {
+                if (row.validOn(date)) {
+                    valid.add(row.toSegment());
+                }
+            }
+            if (valid.isEmpty()) {
+                // 该 weekday 有行但都不在有效期内 → 数据不足，按 unknown 处理
+                return null;
+            }
             // closed=false 表示「非闭馆日」；closed=true 仅用于闭馆日
-            return new OpenPeriodInfo(false, List.copyOf(today), null);
+            return new OpenPeriodInfo(false, List.copyOf(valid), null);
         }
     }
 
@@ -319,6 +334,36 @@ public class JpaRuleDataProvider implements RuleDataProvider, RuleDataSnapshotSo
         public PriceRange priceOf(PlanItem item) {
             PoiKnowledge knowledge = snapshot.knowledge().find(item);
             return knowledge == null ? null : knowledge.price();
+        }
+    }
+
+    /**
+     * 一条开放时段：内部保留有效期，对外转为 {@link OpenSegment}。
+     *
+     * <p>2.5 的 {@code OpenSegment} 无日期字段，因此有效期过滤必须在这里完成，
+     * 否则淡旺季数据会被错误合并。
+     */
+    public record OpenPeriodRow(
+            LocalTime openTime,
+            LocalTime closeTime,
+            LocalTime lastEntryTime,
+            LocalDate validFrom,
+            LocalDate validTo
+    ) {
+
+        /** 该时段在指定日期是否有效：无 validFrom 视为起始无限，无 validTo 视为一直有效。 */
+        public boolean validOn(LocalDate date) {
+            if (date == null) {
+                return true;
+            }
+            if (validFrom != null && date.isBefore(validFrom)) {
+                return false;
+            }
+            return validTo == null || !date.isAfter(validTo);
+        }
+
+        public OpenSegment toSegment() {
+            return new OpenSegment(openTime, closeTime, lastEntryTime);
         }
     }
 
