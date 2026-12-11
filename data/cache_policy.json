@@ -1,0 +1,96 @@
+{
+  "_meta": {
+    "purpose": "阶段三两层缓存参数（详设 §3 缓存基线 + v2.4 §6.2）",
+    "tiers": {
+      "L1": "进程内 Caffeine（短 TTL，热 Key）",
+      "L2": "Redis / 共享缓存（长 TTL，跨实例）"
+    },
+    "negative_cache_minutes": 30,
+    "qps_per_service": 3,
+    "retry_total_attempts": 3,
+    "timeout_seconds": 5
+  },
+  "policies": [
+    {
+      "prefix": "poi:search",
+      "api": "amap.place.text",
+      "l1_ttl_min": 60,
+      "l2_ttl_hours": 24,
+      "negative_ttl_min": 30,
+      "key": "city|keyword|types|center|radius|page"
+    },
+    {
+      "prefix": "poi:around",
+      "api": "amap.place.around",
+      "l1_ttl_min": 60,
+      "l2_ttl_hours": 24,
+      "negative_ttl_min": 30,
+      "key": "lng|lat|radius|types|page"
+    },
+    {
+      "prefix": "poi:detail",
+      "api": "amap.place.detail",
+      "l1_ttl_min": 60,
+      "l2_ttl_hours": 24,
+      "negative_ttl_min": 30,
+      "key": "amapPoiId"
+    },
+    {
+      "prefix": "route:walking",
+      "api": "amap.direction.walking",
+      "l1_ttl_min": 60,
+      "l2_ttl_hours": 12,
+      "negative_ttl_min": 30,
+      "key": "origin|destination"
+    },
+    {
+      "prefix": "route:driving",
+      "api": "amap.direction.driving",
+      "l1_ttl_min": 60,
+      "l2_ttl_hours": 12,
+      "negative_ttl_min": 30,
+      "key": "origin|destination"
+    },
+    {
+      "prefix": "route:transit",
+      "api": "amap.direction.transit",
+      "l1_ttl_min": 30,
+      "l2_ttl_hours": 6,
+      "negative_ttl_min": 30,
+      "key": "origin|destination|city"
+    },
+    {
+      "prefix": "weather:now",
+      "api": "weather",
+      "l1_ttl_min": 30,
+      "l2_ttl_hours": 1,
+      "negative_ttl_min": 30,
+      "key": "city"
+    },
+    {
+      "prefix": "regeo",
+      "api": "amap.geocode.regeo",
+      "l1_ttl_min": 60,
+      "l2_ttl_hours": 24,
+      "negative_ttl_min": 30,
+      "key": "lng|lat"
+    }
+  ],
+  "config_yaml_hint": {
+    "cache": {
+      "ttl-min-hours": 1,
+      "ttl-max-hours": 24,
+      "negative-ttl-minutes": 30
+    },
+    "external": {
+      "amap": {
+        "timeout-seconds": 5,
+        "retry-total-attempts": 3
+      },
+      "llm": {
+        "timeout-seconds": 30,
+        "fallback-template": true
+      }
+    }
+  }
+}
