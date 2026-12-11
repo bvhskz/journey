@@ -43,10 +43,22 @@ public class B26Replay {
     static Map<String, String> idByKey = new HashMap<>();
 
     public static void main(String[] args) throws Exception {
-        repo = Path.of(args.length > 0 ? args[0] : ".").toAbsolutePath();
+        Map<String, List<Finding>> results = runAll(Path.of(args.length > 0 ? args[0] : "."));
+        for (Map.Entry<String, List<Finding>> e : results.entrySet()) {
+            printFindings(e.getKey(), e.getValue());
+        }
+    }
+
+    /** 供 B26ScenarioTest 复用：加载 B 的 CSV/TSV 并对全部场景实跑引擎。 */
+    public static Map<String, List<Finding>> runAll(Path repoRoot) throws Exception {
+        repo = repoRoot.toAbsolutePath();
+        knowledge.clear();
+        openByKeyDay.clear();
+        keyById.clear();
+        idByKey.clear();
         loadKnowledge();
         loadOpenPeriods();
-        replay();
+        return replayAll();
     }
 
     static String[] splitCsv(String line) {
@@ -113,7 +125,7 @@ public class B26Replay {
         return rows;
     }
 
-    static void replay() throws Exception {
+    static Map<String, List<Finding>> replayAll() throws Exception {
         // trip 行: caseId, pace, bmin, bmax, originYn, tags(|), transport
         Map<String, String[]> trips = new LinkedHashMap<>();
         for (String[] r : readTsv("replay_trips.tsv")) trips.put(r[0], r);
@@ -127,6 +139,7 @@ public class B26Replay {
         Map<String, Map<String, Integer>> legs = new LinkedHashMap<>();
         for (String[] r : readTsv("replay_legs.tsv")) legs.computeIfAbsent(r[0], k -> new HashMap<>()).put(r[1] + ">" + r[2], Integer.parseInt(r[3]));
 
+        Map<String, List<Finding>> results = new LinkedHashMap<>();
         for (Map.Entry<String, String[]> e : trips.entrySet()) {
             String caseId = e.getKey();
             String[] t = e.getValue();
@@ -166,18 +179,22 @@ public class B26Replay {
             TripInput input = new TripInput(null, pace, bmin, bmax, tags, origin, transport, dayPlans);
             RuleDataProvider provider = buildProvider(legs.getOrDefault(caseId, Map.of()));
             ValidationResult result = new ValidationEngine().validate(input, provider);
+            results.put(caseId, result.findings());
+        }
+        return results;
+    }
 
-            System.out.println("=== " + caseId + " ===");
-            for (Finding f : result.findings()) {
-                String ref = f.itemRef() == null ? "trip" : ("d" + f.itemRef().dayNo() + "#" + f.itemRef().orderNo());
-                String reason = f.evidence() != null && f.evidence().containsKey("reason") ? String.valueOf(f.evidence().get("reason")) : "";
-                StringBuilder extra = new StringBuilder();
-                for (String key : new String[]{"index", "daySpan", "actual", "best", "coverage", "perCapita"}) {
-                    if (f.evidence() != null && f.evidence().containsKey(key)) extra.append(" ").append(key).append("=").append(f.evidence().get(key));
-                }
-                System.out.printf("  %s\t%s\t%d\t%s\t%s%s%n",
-                        f.ruleCode().getCode(), f.level(), f.penalty(), ref, reason, extra);
+    static void printFindings(String caseId, List<Finding> findings) {
+        System.out.println("=== " + caseId + " ===");
+        for (Finding f : findings) {
+            String ref = f.itemRef() == null ? "trip" : ("d" + f.itemRef().dayNo() + "#" + f.itemRef().orderNo());
+            String reason = f.evidence() != null && f.evidence().containsKey("reason") ? String.valueOf(f.evidence().get("reason")) : "";
+            StringBuilder extra = new StringBuilder();
+            for (String key : new String[]{"index", "daySpan", "actual", "best", "coverage", "perCapita"}) {
+                if (f.evidence() != null && f.evidence().containsKey(key)) extra.append(" ").append(key).append("=").append(f.evidence().get(key));
             }
+            System.out.printf("  %s\t%s\t%d\t%s\t%s%s%n",
+                    f.ruleCode().getCode(), f.level(), f.penalty(), ref, reason, extra);
         }
     }
 
