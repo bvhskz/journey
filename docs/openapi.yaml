@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: 智能行程助手 API
-  version: 2.0.1
+  version: 3.0.0
   description: |
-    智能行程助手后端接口契约 v2（阶段二，2026-12）。
+    智能行程助手后端接口契约 v3（阶段三，2026-12）。
 
     统一响应：`{status, message, success, data, traceId}`。成功时 `status=0`、`message=""`；
     失败时 `status` 为错误码、`data=null`。`traceId` 同时通过 `X-Trace-Id` 响应头返回。
@@ -11,7 +11,11 @@ info:
     v1 冻结：`POST /api/trips`、`GET /api/trips/{id}`、`GET /api/health` 与统一错误响应。
     v2 追加阶段二四端点：`PUT /api/trips/{id}/items`、`POST /api/trips/{id}/validate`、
     `GET /api/validation-jobs/{jobId}`、`GET /api/trips/{id}/report`。
-    其余接口（generate/repair/export/admin 等）在后续阶段追加，前端与后端不得按聊天内容私改契约。
+    v3 追加阶段三三端点：`POST /api/trips/{id}/preferences/parse`、`POST /api/trips/{id}/generate`、
+    `POST /api/trips/{id}/import`；`Report` 的版本块（rulesetVersion / configHash /
+    datasourceVersions / inputSnapshot / reportSnapshot / iterations）自 v3 起冻结，
+    阶段四起不再增删字段。
+    其余接口（repair/export/admin 等）在后续阶段追加，前端与后端不得按聊天内容私改契约。
     写接口（POST/PUT/PATCH/DELETE）必须携带 `X-Invite-Code`；阶段一骨架未配置邀请码时默认放行，
     M10 接入后强制校验。
 servers:
@@ -263,7 +267,7 @@ paths:
       summary: 获取校验报告
       description: |
         只读最近一次（或指定 runId）的校验运行快照，不重算：findings 按天分组由 `itemRef.dayNo` 表达。
-        阶段二报告雏形包含 findings 与输入快照，`score` 在评分接入前为 null。
+        v3 起报告版本块六项字段冻结；`score` / `status` 在阶段四评分与修正接入前为 null。
       operationId: getReport
       parameters:
         - $ref: '#/components/parameters/TripId'
@@ -287,6 +291,155 @@ paths:
                 $ref: '#/components/schemas/ReportResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/trips/{id}/preferences/parse:
+    post:
+      tags: [Trips]
+      summary: 解析自然语言偏好
+      description: |
+        调用大模型把一句偏好描述解析为 `pace` / `budgetMin` / `budgetMax` / `tags`，回填表单供用户
+        确认或修改；未确认的结果不参与生成。
+
+        大模型不可用或超时（30 秒）时返回 `degraded=true` 与空结果，不阻塞流程；解析失败的原文由
+        前端保留，用户可改为手动选择。
+      operationId: parsePreferences
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/InviteCode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferencesParseReq'
+            example:
+              text: 轻松点、别太赶，喜欢园林和博物馆，人均 200 左右
+      responses:
+        '200':
+          description: 解析完成；degraded=true 时字段为空
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesParseResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/trips/{id}/generate:
+    post:
+      tags: [Trips]
+      summary: 生成候选行程
+      description: |
+        在偏好确认后调用大模型生成候选行程。候选仅含 `dayNo` / `orderNo` / `name` / `cityHint`；
+        模型返回的 durationMin、environment、startTime 等越权字段一律忽略，不写入行程项。
+
+        模型不可用或超时（30 秒）时返回模板候选并置 `degraded=true`，保证流程可继续。
+      operationId: generateCandidates
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/InviteCode'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateReq'
+            example:
+              preferences:
+                pace: EASY
+                budgetMin: 150
+                budgetMax: 250
+                tags: [园林, 博物馆]
+      responses:
+        '200':
+          description: 生成完成
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerateResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
+  /api/trips/{id}/import:
+    post:
+      tags: [Trips]
+      summary: 粘贴/导入行程
+      description: |
+        按「Day N：A → B → C」格式逐行解析粘贴文本（≤5000 字），覆盖该行程当前的未锁定编辑集
+        （status 保持 DRAFT），返回 TripDto 草稿供步骤 1 编辑；用户确认后通过 `PUT /items` 锁定。
+        可选的请求时刻（requestedStartTime）、声明通勤时耗（declaredCommuteMin）与交通方式只来自
+        用户输入，不由模型生成。
+
+        无法识别的行返回 42201，`message` 给出「第 N 行：无法识别字段 X」；前端保留原文供修改。
+      operationId: importTrip
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/InviteCode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportReq'
+            example:
+              text: |
+                Day 1：陈家祠 → 沙面 → 永庆坊
+                Day 2：广州塔 → 白云山
+      responses:
+        '200':
+          description: 解析成功，返回导入草稿
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
@@ -390,6 +543,15 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
     InternalError:
       description: 服务内部错误（50001）
+      headers:
+        X-Trace-Id:
+          $ref: '#/components/headers/XTraceId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    BadGateway:
+      description: 外部接口返回异常（50201）；相关规则记 unknown，不阻塞整单
       headers:
         X-Trace-Id:
           $ref: '#/components/headers/XTraceId'
@@ -845,6 +1007,154 @@ components:
           type: boolean
           description: 是否确认并锁定输入；true 时行程状态由 DRAFT 置为 READY；缺省 false
 
+    Preferences:
+      type: object
+      description: 完整偏好；`POST /generate` 响应中为请求覆盖与行程默认值合并后的实际取值
+      required: [pace, budgetMin, budgetMax, tags]
+      properties:
+        pace:
+          $ref: '#/components/schemas/Pace'
+        budgetMin:
+          type: integer
+          minimum: 0
+          maximum: 5000
+          description: 人均每日预算下限（元）
+        budgetMax:
+          type: integer
+          minimum: 0
+          maximum: 5000
+          description: 人均每日预算上限（元），须不小于 budgetMin
+        tags:
+          type: array
+          maxItems: 5
+          description: 偏好标签，最多 5 个
+          items:
+            type: string
+            maxLength: 32
+
+    PreferencesOverride:
+      type: object
+      description: 已确认偏好的覆盖项；缺省字段沿用行程默认值
+      properties:
+        pace:
+          $ref: '#/components/schemas/Pace'
+        budgetMin:
+          type: integer
+          minimum: 0
+          maximum: 5000
+        budgetMax:
+          type: integer
+          minimum: 0
+          maximum: 5000
+        tags:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+            maxLength: 32
+
+    PreferencesParseReq:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          description: 自然语言偏好描述（单句或短段落）
+          example: 轻松点、别太赶，喜欢园林和博物馆，人均 200 左右
+
+    PreferencesParseResult:
+      type: object
+      description: 解析结果；degraded=true 时所有偏好字段为空，由用户手动选择
+      required: [tags, degraded]
+      properties:
+        pace:
+          description: 解析出的节奏；未解析或 degraded 时为 null
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/Pace'
+        budgetMin:
+          type: integer
+          minimum: 0
+          maximum: 5000
+          nullable: true
+        budgetMax:
+          type: integer
+          minimum: 0
+          maximum: 5000
+          nullable: true
+        tags:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+            maxLength: 32
+        degraded:
+          type: boolean
+          description: 大模型不可用或输出不合法时为 true
+
+    CandidateItem:
+      type: object
+      description: 大模型唯一允许输出的行程项；其余字段由后续解析与调度补齐
+      required: [dayNo, orderNo, name]
+      properties:
+        dayNo:
+          type: integer
+          minimum: 1
+          maximum: 7
+        orderNo:
+          type: integer
+          minimum: 1
+          maximum: 10
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+          example: 陈家祠
+        cityHint:
+          type: string
+          maxLength: 64
+          nullable: true
+          description: 城市提示；MVP 仅支持单城市
+
+    GenerateReq:
+      type: object
+      description: 生成候选的可选请求体；缺省或字段为空时沿用行程默认偏好
+      properties:
+        preferences:
+          description: 用户已确认的偏好覆盖项
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/PreferencesOverride'
+
+    GenerateResp:
+      type: object
+      required: [preferences, candidates, degraded]
+      properties:
+        preferences:
+          description: 本次生成实际采用的偏好（请求覆盖与行程默认值合并后）
+          allOf:
+            - $ref: '#/components/schemas/Preferences'
+        candidates:
+          type: array
+          maxItems: 70
+          description: 按 dayNo/orderNo 排序的候选；每天最多 10 项
+          items:
+            $ref: '#/components/schemas/CandidateItem'
+        degraded:
+          type: boolean
+          description: 大模型不可用或超时（30 秒）时为 true，返回模板候选
+
+    ImportReq:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: 按「Day N：A → B → C」格式的粘贴文本，≤5000 字
+
     ValidationSubmitReq:
       type: object
       description: 提交校验任务的可选请求体；空体等价于 force=false
@@ -932,7 +1242,10 @@ components:
         evidence:
           type: object
           additionalProperties: true
-          description: 判定证据 facts；键随规则而定
+          description: |
+            判定证据 facts；键随规则而定。外部数据源失败的 unknown 在 `unknownReason` 键给出
+            AMAP_TIMEOUT / AMAP_QUOTA / RATE_LIMITED（阶段三联网规则）；本地缺数据的原因
+            （如 NO_OPEN_PERIOD、MISSING_ORIGIN）在 `reason` 键给出。
         suggestion:
           type: string
           maxLength: 500
@@ -954,6 +1267,10 @@ components:
 
     Report:
       type: object
+      description: |
+        校验报告。版本块六项（rulesetVersion / configHash / datasourceVersions / inputSnapshot /
+        reportSnapshot / iterations）自契约 v3（M4）冻结，阶段四起不再增删；报告只读本次运行的
+        快照，旧报告不重算。
       required:
         - runId
         - tripId
@@ -962,6 +1279,8 @@ components:
         - iterations
         - findings
         - inputSnapshot
+        - reportSnapshot
+        - datasourceVersions
       properties:
         runId:
           type: integer
@@ -982,10 +1301,10 @@ components:
           minimum: 0
           maximum: 100
           nullable: true
-          description: 可行性评分；阶段二评分接入前为 null
+          description: 可行性评分；阶段四评分接入前为 null
           example: 92
         status:
-          description: 运行收敛状态；阶段二可为 null
+          description: 运行收敛状态；阶段四修正接入前可为 null
           nullable: true
           allOf:
             - $ref: '#/components/schemas/RunStatus'
@@ -993,7 +1312,7 @@ components:
           type: integer
           minimum: 0
           default: 0
-          description: 修正迭代次数
+          description: 修正迭代次数；阶段四前恒为 0
         findings:
           type: array
           description: 按天分组的判定结果由 itemRef.dayNo 表达
@@ -1004,15 +1323,137 @@ components:
           additionalProperties: true
           description: 完整 TripInput（trip/days/items），只读快照
         reportSnapshot:
-          type: object
-          additionalProperties: true
-          nullable: true
-          description: 渲染快照 {days[{dayNo,date,bbox,items[]}]}
+          $ref: '#/components/schemas/ReportSnapshot'
         datasourceVersions:
           type: object
           additionalProperties: true
+          description: |
+            数据源版本（仅审计用，不得含密钥）：commute / tags / knowledge / categoryRules /
+            ruleset / configHash；阶段三起补 amap / llm 调用来源标识。
+
+    ReportSnapshot:
+      type: object
+      description: run 级渲染快照，报告页据此渲染时间轴与静态图；结构自 v3 冻结
+      required: [days]
+      properties:
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportDaySnapshot'
+
+    ReportDaySnapshot:
+      type: object
+      required: [dayNo, items]
+      properties:
+        dayNo:
+          type: integer
+          minimum: 1
+          maximum: 7
+        date:
+          type: string
+          format: date
           nullable: true
-          description: 数据源版本（高德、知识库、规则集等）
+        dayStartTime:
+          type: string
+          nullable: true
+          description: 当天开始时刻 HH:mm 或 HH:mm:ss
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$'
+        daySpanMin:
+          type: integer
+          nullable: true
+          description: 最后一项 computedEnd 减 dayStartTime；空日或路径失败时为 null
+        bbox:
+          description: 当天有坐标项的经纬度包围盒；无坐标时为 null
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ReportBbox'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportItemSnapshot'
+
+    ReportBbox:
+      type: object
+      required: [minLng, minLat, maxLng, maxLat]
+      properties:
+        minLng:
+          type: number
+          format: double
+        minLat:
+          type: number
+          format: double
+        maxLng:
+          type: number
+          format: double
+        maxLat:
+          type: number
+          format: double
+
+    ReportItemSnapshot:
+      type: object
+      description: 单项的解析与调度结果；路径失败时 earliest/computed 时刻为 null
+      required: [orderNo, poiName, durationMin, durationSource, environment, bufferMin]
+      properties:
+        orderNo:
+          type: integer
+          minimum: 1
+          maximum: 10
+        itemId:
+          type: integer
+          format: int64
+          nullable: true
+        poiName:
+          type: string
+        amapPoiId:
+          type: string
+          nullable: true
+        lng:
+          type: number
+          format: double
+          nullable: true
+        lat:
+          type: number
+          format: double
+          nullable: true
+        categoryRuleKey:
+          type: string
+          nullable: true
+        durationMin:
+          type: integer
+          minimum: 0
+        durationSource:
+          type: string
+          description: poi_category_rule@v1 / fallback_rule
+        environment:
+          $ref: '#/components/schemas/Environment'
+        requestedStartTime:
+          type: string
+          nullable: true
+        earliestStartTime:
+          type: string
+          nullable: true
+        computedStartTime:
+          type: string
+          nullable: true
+        computedEndTime:
+          type: string
+          nullable: true
+        commuteMin:
+          type: integer
+          nullable: true
+        declaredCommuteMin:
+          type: integer
+          nullable: true
+          description: 用户声明的通勤时长（分钟）；阶段三 R2.1 起随快照返回，无声明时缺省或 null
+        bufferMin:
+          type: integer
+          minimum: 0
+        fixedBooking:
+          type: boolean
+          nullable: true
+        mustVisit:
+          type: boolean
+          nullable: true
 
     HealthData:
       type: object
@@ -1073,6 +1514,46 @@ components:
           enum: [true]
         data:
           $ref: '#/components/schemas/TripDto'
+        traceId:
+          type: string
+
+    GenerateResponse:
+      type: object
+      required: [status, message, success, data, traceId]
+      properties:
+        status:
+          type: integer
+          enum: [0]
+          example: 0
+        message:
+          type: string
+          enum: ['']
+          example: ''
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/GenerateResp'
+        traceId:
+          type: string
+
+    PreferencesParseResponse:
+      type: object
+      required: [status, message, success, data, traceId]
+      properties:
+        status:
+          type: integer
+          enum: [0]
+          example: 0
+        message:
+          type: string
+          enum: ['']
+          example: ''
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/PreferencesParseResult'
         traceId:
           type: string
 

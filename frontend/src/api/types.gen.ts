@@ -145,11 +145,83 @@ export interface paths {
         /**
          * 获取校验报告
          * @description 只读最近一次（或指定 runId）的校验运行快照，不重算：findings 按天分组由 `itemRef.dayNo` 表达。
-         *     阶段二报告雏形包含 findings 与输入快照，`score` 在评分接入前为 null。
+         *     v3 起报告版本块六项字段冻结；`score` / `status` 在阶段四评分与修正接入前为 null。
          */
         get: operations["getReport"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{id}/preferences/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 解析自然语言偏好
+         * @description 调用大模型把一句偏好描述解析为 `pace` / `budgetMin` / `budgetMax` / `tags`，回填表单供用户
+         *     确认或修改；未确认的结果不参与生成。
+         *
+         *     大模型不可用或超时（30 秒）时返回 `degraded=true` 与空结果，不阻塞流程；解析失败的原文由
+         *     前端保留，用户可改为手动选择。
+         */
+        post: operations["parsePreferences"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{id}/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 生成候选行程
+         * @description 在偏好确认后调用大模型生成候选行程。候选仅含 `dayNo` / `orderNo` / `name` / `cityHint`；
+         *     模型返回的 durationMin、environment、startTime 等越权字段一律忽略，不写入行程项。
+         *
+         *     模型不可用或超时（30 秒）时返回模板候选并置 `degraded=true`，保证流程可继续。
+         */
+        post: operations["generateCandidates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{id}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 粘贴/导入行程
+         * @description 按「Day N：A → B → C」格式逐行解析粘贴文本（≤5000 字），覆盖该行程当前的未锁定编辑集
+         *     （status 保持 DRAFT），返回 TripDto 草稿供步骤 1 编辑；用户确认后通过 `PUT /items` 锁定。
+         *     可选的请求时刻（requestedStartTime）、声明通勤时耗（declaredCommuteMin）与交通方式只来自
+         *     用户输入，不由模型生成。
+         *
+         *     无法识别的行返回 42201，`message` 给出「第 N 行：无法识别字段 X」；前端保留原文供修改。
+         */
+        post: operations["importTrip"];
         delete?: never;
         options?: never;
         head?: never;
@@ -440,6 +512,66 @@ export interface components {
             /** @description 是否确认并锁定输入；true 时行程状态由 DRAFT 置为 READY；缺省 false */
             lock?: boolean;
         };
+        /** @description 完整偏好；`POST /generate` 响应中为请求覆盖与行程默认值合并后的实际取值 */
+        Preferences: {
+            pace: components["schemas"]["Pace"];
+            /** @description 人均每日预算下限（元） */
+            budgetMin: number;
+            /** @description 人均每日预算上限（元），须不小于 budgetMin */
+            budgetMax: number;
+            /** @description 偏好标签，最多 5 个 */
+            tags: string[];
+        };
+        /** @description 已确认偏好的覆盖项；缺省字段沿用行程默认值 */
+        PreferencesOverride: {
+            pace?: components["schemas"]["Pace"];
+            budgetMin?: number;
+            budgetMax?: number;
+            tags?: string[];
+        };
+        PreferencesParseReq: {
+            /**
+             * @description 自然语言偏好描述（单句或短段落）
+             * @example 轻松点、别太赶，喜欢园林和博物馆，人均 200 左右
+             */
+            text: string;
+        };
+        /** @description 解析结果；degraded=true 时所有偏好字段为空，由用户手动选择 */
+        PreferencesParseResult: {
+            /** @description 解析出的节奏；未解析或 degraded 时为 null */
+            pace?: components["schemas"]["Pace"] | null;
+            budgetMin?: number | null;
+            budgetMax?: number | null;
+            tags: string[];
+            /** @description 大模型不可用或输出不合法时为 true */
+            degraded: boolean;
+        };
+        /** @description 大模型唯一允许输出的行程项；其余字段由后续解析与调度补齐 */
+        CandidateItem: {
+            dayNo: number;
+            orderNo: number;
+            /** @example 陈家祠 */
+            name: string;
+            /** @description 城市提示；MVP 仅支持单城市 */
+            cityHint?: string | null;
+        };
+        /** @description 生成候选的可选请求体；缺省或字段为空时沿用行程默认偏好 */
+        GenerateReq: {
+            /** @description 用户已确认的偏好覆盖项 */
+            preferences?: components["schemas"]["PreferencesOverride"] | null;
+        };
+        GenerateResp: {
+            /** @description 本次生成实际采用的偏好（请求覆盖与行程默认值合并后） */
+            preferences: components["schemas"]["Preferences"];
+            /** @description 按 dayNo/orderNo 排序的候选；每天最多 10 项 */
+            candidates: components["schemas"]["CandidateItem"][];
+            /** @description 大模型不可用或超时（30 秒）时为 true，返回模板候选 */
+            degraded: boolean;
+        };
+        ImportReq: {
+            /** @description 按「Day N：A → B → C」格式的粘贴文本，≤5000 字 */
+            text: string;
+        };
         /** @description 提交校验任务的可选请求体；空体等价于 force=false */
         ValidationSubmitReq: {
             /** @description 忽略 10 秒幂等复用，强制新建任务；缺省 false */
@@ -495,7 +627,11 @@ export interface components {
             /** @example 1.0.0 */
             ruleVersion: string;
             level: components["schemas"]["FindingLevel"];
-            /** @description 判定证据 facts；键随规则而定 */
+            /**
+             * @description 判定证据 facts；键随规则而定。外部数据源失败的 unknown 在 `unknownReason` 键给出
+             *     AMAP_TIMEOUT / AMAP_QUOTA / RATE_LIMITED（阶段三联网规则）；本地缺数据的原因
+             *     （如 NO_OPEN_PERIOD、MISSING_ORIGIN）在 `reason` 键给出。
+             */
             evidence: {
                 [key: string]: unknown;
             };
@@ -514,6 +650,11 @@ export interface components {
              */
             durationSource?: string | null;
         };
+        /**
+         * @description 校验报告。版本块六项（rulesetVersion / configHash / datasourceVersions / inputSnapshot /
+         *     reportSnapshot / iterations）自契约 v3（M4）冻结，阶段四起不再增删；报告只读本次运行的
+         *     快照，旧报告不重算。
+         */
         Report: {
             /**
              * Format: int64
@@ -530,14 +671,14 @@ export interface components {
             /** @example 8f3ac27d */
             configHash: string;
             /**
-             * @description 可行性评分；阶段二评分接入前为 null
+             * @description 可行性评分；阶段四评分接入前为 null
              * @example 92
              */
             score?: number | null;
-            /** @description 运行收敛状态；阶段二可为 null */
+            /** @description 运行收敛状态；阶段四修正接入前可为 null */
             status?: components["schemas"]["RunStatus"] | null;
             /**
-             * @description 修正迭代次数
+             * @description 修正迭代次数；阶段四前恒为 0
              * @default 0
              */
             iterations: number;
@@ -547,14 +688,67 @@ export interface components {
             inputSnapshot: {
                 [key: string]: unknown;
             };
-            /** @description 渲染快照 {days[{dayNo,date,bbox,items[]}]} */
-            reportSnapshot?: {
+            reportSnapshot: components["schemas"]["ReportSnapshot"];
+            /**
+             * @description 数据源版本（仅审计用，不得含密钥）：commute / tags / knowledge / categoryRules /
+             *     ruleset / configHash；阶段三起补 amap / llm 调用来源标识。
+             */
+            datasourceVersions: {
                 [key: string]: unknown;
-            } | null;
-            /** @description 数据源版本（高德、知识库、规则集等） */
-            datasourceVersions?: {
-                [key: string]: unknown;
-            } | null;
+            };
+        };
+        /** @description run 级渲染快照，报告页据此渲染时间轴与静态图；结构自 v3 冻结 */
+        ReportSnapshot: {
+            days: components["schemas"]["ReportDaySnapshot"][];
+        };
+        ReportDaySnapshot: {
+            dayNo: number;
+            /** Format: date */
+            date?: string | null;
+            /** @description 当天开始时刻 HH:mm 或 HH:mm:ss */
+            dayStartTime?: string | null;
+            /** @description 最后一项 computedEnd 减 dayStartTime；空日或路径失败时为 null */
+            daySpanMin?: number | null;
+            /** @description 当天有坐标项的经纬度包围盒；无坐标时为 null */
+            bbox?: components["schemas"]["ReportBbox"] | null;
+            items: components["schemas"]["ReportItemSnapshot"][];
+        };
+        ReportBbox: {
+            /** Format: double */
+            minLng: number;
+            /** Format: double */
+            minLat: number;
+            /** Format: double */
+            maxLng: number;
+            /** Format: double */
+            maxLat: number;
+        };
+        /** @description 单项的解析与调度结果；路径失败时 earliest/computed 时刻为 null */
+        ReportItemSnapshot: {
+            orderNo: number;
+            /** Format: int64 */
+            itemId?: number | null;
+            poiName: string;
+            amapPoiId?: string | null;
+            /** Format: double */
+            lng?: number | null;
+            /** Format: double */
+            lat?: number | null;
+            categoryRuleKey?: string | null;
+            durationMin: number;
+            /** @description poi_category_rule@v1 / fallback_rule */
+            durationSource: string;
+            environment: components["schemas"]["Environment"];
+            requestedStartTime?: string | null;
+            earliestStartTime?: string | null;
+            computedStartTime?: string | null;
+            computedEndTime?: string | null;
+            commuteMin?: number | null;
+            /** @description 用户声明的通勤时长（分钟）；阶段三 R2.1 起随快照返回，无声明时缺省或 null */
+            declaredCommuteMin?: number | null;
+            bufferMin: number;
+            fixedBooking?: boolean | null;
+            mustVisit?: boolean | null;
         };
         HealthData: {
             /** @example UP */
@@ -604,6 +798,38 @@ export interface components {
             /** @enum {boolean} */
             success: true;
             data: components["schemas"]["TripDto"];
+            traceId: string;
+        };
+        GenerateResponse: {
+            /**
+             * @example 0
+             * @enum {integer}
+             */
+            status: 0;
+            /**
+             * @example
+             * @enum {string}
+             */
+            message: "";
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["GenerateResp"];
+            traceId: string;
+        };
+        PreferencesParseResponse: {
+            /**
+             * @example 0
+             * @enum {integer}
+             */
+            status: 0;
+            /**
+             * @example
+             * @enum {string}
+             */
+            message: "";
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["PreferencesParseResult"];
             traceId: string;
         };
         JobAcceptedResponse: {
@@ -745,6 +971,16 @@ export interface components {
         };
         /** @description 服务内部错误（50001） */
         InternalError: {
+            headers: {
+                "X-Trace-Id": components["headers"]["XTraceId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description 外部接口返回异常（50201）；相关规则记 unknown，不阻塞整单 */
+        BadGateway: {
             headers: {
                 "X-Trace-Id": components["headers"]["XTraceId"];
                 [name: string]: unknown;
@@ -1010,6 +1246,144 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    parsePreferences: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                "X-Invite-Code": components["parameters"]["InviteCode"];
+            };
+            path: {
+                /** @description 行程 ID */
+                id: components["parameters"]["TripId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "轻松点、别太赶，喜欢园林和博物馆，人均 200 左右"
+                 *     }
+                 */
+                "application/json": components["schemas"]["PreferencesParseReq"];
+            };
+        };
+        responses: {
+            /** @description 解析完成；degraded=true 时字段为空 */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesParseResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    generateCandidates: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                "X-Invite-Code": components["parameters"]["InviteCode"];
+            };
+            path: {
+                /** @description 行程 ID */
+                id: components["parameters"]["TripId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                /**
+                 * @example {
+                 *       "preferences": {
+                 *         "pace": "EASY",
+                 *         "budgetMin": 150,
+                 *         "budgetMax": 250,
+                 *         "tags": [
+                 *           "园林",
+                 *           "博物馆"
+                 *         ]
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["GenerateReq"];
+            };
+        };
+        responses: {
+            /** @description 生成完成 */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenerateResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    importTrip: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                "X-Invite-Code": components["parameters"]["InviteCode"];
+            };
+            path: {
+                /** @description 行程 ID */
+                id: components["parameters"]["TripId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "Day 1：陈家祠 → 沙面 → 永庆坊\nDay 2：广州塔 → 白云山\n"
+                 *     }
+                 */
+                "application/json": components["schemas"]["ImportReq"];
+            };
+        };
+        responses: {
+            /** @description 解析成功，返回导入草稿 */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };
