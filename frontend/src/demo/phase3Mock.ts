@@ -151,7 +151,8 @@ const DATE_TEXT = /\d{4}-\d{1,2}-\d{1,2}/
 const TIME_TEXT = /\d{1,2}:\d{2}/
 const BOOKED_TEXT = /（预约）|$预约$|已预约/
 
-function applyNote(raw: string, byDay: Map<number, PasteBucket>): boolean {
+// 说明行：先按名称在全文定位；找不到才作用于「当天最后一项」（D 的 3.4 §4.2）
+function applyNote(raw: string, byDay: Map<number, PasteBucket>, dayNo: number | null): void {
     const time = raw.match(TIME_TEXT)?.[0] ?? null
     const booked = BOOKED_TEXT.test(raw)
     const name = raw
@@ -159,18 +160,27 @@ function applyNote(raw: string, byDay: Map<number, PasteBucket>): boolean {
         .replace(DATE_TEXT, ' ')
         .replace(BOOKED_TEXT, ' ')
         .replace(/\s+/g, '')
-    const hits: PasteItem[] = []
-    for (const bucket of byDay.values()) {
-        for (const it of bucket.items) {
-            if (it.poiName === name) hits.push(it)
-        }
-    }
-    if (!hits.length) return false
-    for (const it of hits) {
+
+    const apply = (it: PasteItem) => {
         if (time) it.requestedStartTime = time
         if (booked) it.fixedBooking = true
     }
-    return true
+
+    // 1) 全文按名称匹配：命中即生效，与说明行写在第几行之前无关
+    for (const bucket of byDay.values()) {
+        const hit = bucket.items.find(it => it.poiName === name)
+        if (hit) {
+            apply(hit)
+            return
+        }
+    }
+
+    // 2) 名称未命中：落到当天最后一项；没有所属天时落到最后一天
+    const days = [...byDay.keys()].sort((a, b) => a - b)
+    if (!days.length) return
+    const bucket = byDay.get(dayNo ?? days[days.length - 1])
+    if (!bucket || !bucket.items.length) return
+    apply(bucket.items[bucket.items.length - 1])
 }
 
 /**
@@ -183,7 +193,8 @@ export async function importPaste(text: string): Promise<ImportOutcome> {
     await delay(250)
     const lines = (text ?? '').split(/\r?\n/)
     const byDay = new Map<number, PasteBucket>()
-    const notes: Array<{ lineNo: number; raw: string }> = []
+    const notes: Array<{ lineNo: number; raw: string; dayNo: number | null }> = []
+    let currentDay: number | null = null
 
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i].trim()
@@ -192,7 +203,7 @@ export async function importPaste(text: string): Promise<ImportOutcome> {
         // 说明行先收集，等 Day 行全部落位后再匹配名称（允许说明写在 Day 行之前）
         const note = line.match(NOTE_LINE)
         if (note) {
-            notes.push({ lineNo: i + 1, raw: note[1] })
+            notes.push({ lineNo: i + 1, raw: note[1], dayNo: currentDay })
             continue
         }
 
@@ -213,14 +224,13 @@ export async function importPaste(text: string): Promise<ImportOutcome> {
             bucket.items.push({ poiName, requestedStartTime: null, fixedBooking: false })
         }
         byDay.set(dayNo, bucket)
+        currentDay=dayNo
     }
 
     if (!byDay.size) return { ok: false, lineNo: 1, field: '行程项' }
 
     for (const n of notes) {
-        if (!applyNote(n.raw, byDay)) {
-            return { ok: false, lineNo: n.lineNo, field: '说明行中的 POI 名称（未在 Day 行出现）' }
-        }
+        applyNote(n.raw, byDay, n.dayNo)
     }
 
     const days: TripDayInput[] = []

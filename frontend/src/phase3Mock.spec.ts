@@ -52,11 +52,19 @@ describe('phase3Mock 粘贴导入', () => {
     ])
     }
     })
-    it ( '说明行名称在 Day 行中不存在时按行号报错' , async () => { const r = await importPaste ( 'Day 1：陈家祠\n说明：10:00 沙面（预约）' )
-        expect (r. ok ). toBe ( false )
-        if (!r. ok ) { expect (r. lineNo ). toBe ( 2 )
-            expect (r. field ). toContain ( 'POI 名称' )
-    }
+
+    it('说明行名称不匹配时作用于当天最后一项', async () => {
+        const r = await importPaste('Day 1：陈家祠 → 沙面\n说明：10:00 不存在（预约）')
+        expect(r.ok).toBe(true)
+        if (r.ok) {
+            expect(r.req.items[1]).toEqual({
+                dayNo: 1,
+                orderNo: 2,
+                poiName: '沙面',
+                requestedStartTime: '10:00',
+                fixedBooking: true,
+            })
+        }
     })
 
     it('单天超过 10 项按行号报错', async () => {
