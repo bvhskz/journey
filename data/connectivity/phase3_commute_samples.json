@@ -1,0 +1,94 @@
+{
+  "checked_at": "2026-12-11T19:57:46",
+  "note": "walking 为高德步行路径实测；DRIVING 为驾车路径实测（TRANSIT 公交详尽参数需额外字段，作 R2.1 声明对比基准，非最终通勤真值）",
+  "legs": [
+    {
+      "from": "chenjiaci",
+      "to": "yongqingfang",
+      "mode": "WALKING",
+      "amap_api": "/direction/walking",
+      "duration_sec": 1892,
+      "duration_min": 32,
+      "distance_m": 2365,
+      "origin": "113.245448,23.127150",
+      "destination": "113.237495,23.114821"
+    },
+    {
+      "from": "yongqingfang",
+      "to": "shamian",
+      "mode": "WALKING",
+      "amap_api": "/direction/walking",
+      "duration_sec": 1145,
+      "duration_min": 19,
+      "distance_m": 1431,
+      "origin": "113.237495,23.114821",
+      "destination": "113.244611,23.108002"
+    },
+    {
+      "from": "shamian",
+      "to": "canton_tower",
+      "mode": "DRIVING",
+      "amap_api": "/direction/driving",
+      "duration_sec": 2333,
+      "duration_min": 39,
+      "distance_m": 11573,
+      "origin": "113.244611,23.108002",
+      "destination": "113.324521,23.106428"
+    },
+    {
+      "from": "chenjiaci",
+      "to": "canton_tower",
+      "mode": "DRIVING",
+      "amap_api": "/direction/driving",
+      "duration_sec": 2203,
+      "duration_min": 37,
+      "distance_m": 13810,
+      "origin": "113.245448,23.127150",
+      "destination": "113.324521,23.106428"
+    },
+    {
+      "from": "canton_tower",
+      "to": "baiyunshan",
+      "mode": "DRIVING",
+      "amap_api": "/direction/driving",
+      "duration_sec": 2711,
+      "duration_min": 45,
+      "distance_m": 15542,
+      "origin": "113.324521,23.106428",
+      "destination": "113.297041,23.180245"
+    },
+    {
+      "from": "baiyunshan",
+      "to": "yongqingfang",
+      "mode": "DRIVING",
+      "amap_api": "/direction/driving",
+      "duration_sec": 5135,
+      "duration_min": 86,
+      "distance_m": 26842,
+      "origin": "113.297041,23.180245",
+      "destination": "113.237495,23.114821"
+    },
+    {
+      "from": "guangdong_museum",
+      "to": "nanyuewang",
+      "mode": "WALKING",
+      "amap_api": "/direction/walking",
+      "duration_sec": 5692,
+      "duration_min": 95,
+      "distance_m": 7115,
+      "origin": "113.326369,23.114763",
+      "destination": "113.269853,23.126878"
+    },
+    {
+      "from": "chenjiaci",
+      "to": "shamian",
+      "mode": "WALKING",
+      "amap_api": "/direction/walking",
+      "duration_sec": 2040,
+      "duration_min": 34,
+      "distance_m": 2550,
+      "origin": "113.245448,23.127150",
+      "destination": "113.244611,23.108002"
+    }
+  ]
+}

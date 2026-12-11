@@ -1,0 +1,157 @@
+{
+  "_meta": {
+    "purpose": "R1.1 名称归一化与相似度样本（详设 §3 阈值 0.6）",
+    "normalize": "NameUtil.normalize：全角空格→半角、压缩空白、去首尾、转小写",
+    "threshold": 0.6,
+    "top3_note": "Top3 证据由 candidates 数组表达；搜索失败不返回空列表冒充，抛 MapServiceException→UNKNOWN"
+  },
+  "cases": [
+    {
+      "caseId": "N01",
+      "inputName": "陈家祠",
+      "normalizedInput": "陈家祠",
+      "candidate": {
+        "name": "陈家祠",
+        "normalizedName": "陈家祠"
+      },
+      "similarity": 1.0,
+      "threshold": 0.6,
+      "expectedLevel": "PASS",
+      "note": "完全一致"
+    },
+    {
+      "caseId": "N02",
+      "inputName": "广东民间工艺博物馆",
+      "normalizedInput": "广东民间工艺博物馆",
+      "candidate": {
+        "name": "陈家祠",
+        "normalizedName": "陈家祠"
+      },
+      "similarity": 0.45,
+      "threshold": 0.6,
+      "expectedLevel": "FAIL",
+      "note": "别名与正式名低相似，需人工知识库兜底"
+    },
+    {
+      "caseId": "N03",
+      "inputName": "广州塔",
+      "normalizedInput": "广州塔",
+      "candidate": {
+        "name": "广州塔",
+        "normalizedName": "广州塔"
+      },
+      "similarity": 1.0,
+      "threshold": 0.6,
+      "expectedLevel": "PASS",
+      "note": "完全一致"
+    },
+    {
+      "caseId": "N04",
+      "inputName": "广州电视塔",
+      "normalizedInput": "广州电视塔",
+      "candidate": {
+        "name": "广州塔",
+        "normalizedName": "广州塔"
+      },
+      "similarity": 0.5,
+      "threshold": 0.6,
+      "expectedLevel": "FAIL",
+      "note": "旧称，相似度低于阈值"
+    },
+    {
+      "caseId": "N05",
+      "inputName": "广东省博物馆",
+      "normalizedInput": "广东省博物馆",
+      "candidate": {
+        "name": "广东省博物馆",
+        "normalizedName": "广东省博物馆"
+      },
+      "similarity": 1.0,
+      "threshold": 0.6,
+      "expectedLevel": "PASS",
+      "note": "完全一致"
+    },
+    {
+      "caseId": "N06",
+      "inputName": "省博物馆",
+      "normalizedInput": "省博物馆",
+      "candidate": {
+        "name": "广东省博物馆",
+        "normalizedName": "广东省博物馆"
+      },
+      "similarity": 0.67,
+      "threshold": 0.6,
+      "expectedLevel": "PASS",
+      "note": "简称，归一化后达阈值"
+    },
+    {
+      "caseId": "N07",
+      "inputName": "　广州 塔　",
+      "normalizedInput": "广州 塔",
+      "candidate": {
+        "name": "广州塔",
+        "normalizedName": "广州塔"
+      },
+      "similarity": 1.0,
+      "threshold": 0.6,
+      "expectedLevel": "PASS",
+      "note": "全角空格+多空白，NameUtil.normalize 后一致"
+    },
+    {
+      "caseId": "N08",
+      "inputName": "白云山",
+      "normalizedInput": "白云山",
+      "candidate": {
+        "name": "广州市白云山风景名胜区",
+        "normalizedName": "广州市白云山风景名胜区"
+      },
+      "similarity": 0.57,
+      "threshold": 0.6,
+      "expectedLevel": "FAIL",
+      "note": "短名对全称，需归一化+人工知识库"
+    },
+    {
+      "caseId": "N09",
+      "inputName": "南越王博物院",
+      "normalizedInput": "南越王博物院",
+      "candidate": {
+        "name": "南越王墓博物馆",
+        "normalizedName": "南越王墓博物馆"
+      },
+      "similarity": 0.6,
+      "threshold": 0.6,
+      "expectedLevel": "PASS",
+      "note": "边界值=阈值，pass"
+    },
+    {
+      "caseId": "N10",
+      "inputName": "沙面",
+      "normalizedInput": "沙面",
+      "candidate": {
+        "name": "沙面岛",
+        "normalizedName": "沙面岛"
+      },
+      "similarity": 0.8,
+      "threshold": 0.6,
+      "expectedLevel": "PASS",
+      "note": "包含关系，高于阈值"
+    }
+  ],
+  "city_mismatch": {
+    "inputName": "广州塔",
+    "candidate": {
+      "name": "广州塔",
+      "cityName": "佛山"
+    },
+    "expectedLevel": "WARN",
+    "rule": "R1.2",
+    "note": "同名不同城，R1.2 warn"
+  },
+  "search_failure": {
+    "inputName": "不存在的POI_XYZ",
+    "expectedLevel": "UNKNOWN",
+    "rule": "R1.1",
+    "unknownReason": "AMAP_QUOTA",
+    "note": "外部失败→unknown，禁止用空列表冒充"
+  }
+}
