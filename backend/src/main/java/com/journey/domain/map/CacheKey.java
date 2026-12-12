@@ -200,13 +200,22 @@ public final class CacheKey {
         return idx < 0 ? key : key.substring(0, idx);
     }
 
-    /** 关键词规范化：走 {@code NameUtil.normalize}，空值写出占位符。 */
+    /**
+     * 关键词规范化：先走 {@link NameUtil#normalize}（A 的统一口径），再<b>去掉全部空白</b>。
+     *
+     * <p>NameUtil 把连续空白压成单个半角空格，而缓存键要求更严：
+     * 「陈 家 祠」与「陈家祠」在检索上是同一查询，必须落同一个键，否则命中率骤降。
+     */
     static String normalizeKeyword(String keyword) {
         if (keyword == null || keyword.isBlank()) {
             return EMPTY;
         }
         String normalized = NameUtil.normalize(keyword);
-        return normalized == null || normalized.isBlank() ? EMPTY : normalized;
+        if (normalized == null) {
+            return EMPTY;
+        }
+        String compact = normalized.replace(" ", "");
+        return compact.isEmpty() ? EMPTY : compact;
     }
 
     /** 类型列表：去重 + 升序 + {@code ,} 连接；空写占位符。 */

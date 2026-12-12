@@ -48,7 +48,11 @@ class CachedMapDecoratorTest {
         l2 = new InMemoryL2();
         props = new CacheProperties();
         l1 = new L1Cache(props);
-        decorator = new CachedMapDecorator(adapter, adapter, l1, l2, props);
+        com.journey.application.RateLimitProperties rlProps = new com.journey.application.RateLimitProperties();
+        rlProps.setAcquireTimeoutMillis(500);
+        com.journey.infra.ratelimit.OutboundRateLimiter limiter =
+                new com.journey.infra.ratelimit.OutboundRateLimiter(rlProps);
+        decorator = new CachedMapDecorator(adapter, adapter, l1, l2, props, limiter);
     }
 
     // ---------------------------------------------------------------- L1 命中

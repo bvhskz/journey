@@ -54,8 +54,14 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
     static final int PROGRESS_LOCAL = 40;
     static final int PROGRESS_NETWORK = 75;
 
-    /** 通勤数据来源：B 的 2.6 commute_fixture.json（classpath:demo/）。 */
-    static final String COMMUTE_SOURCE = "commute_fixture@b-2.6";
+    /** 联网场景的通勤 / POI 来源标识（高德实时 + 两层缓存）。 */
+    static final String AMAP_SOURCE = "amap@live";
+
+    /** 非联网场景（单测）的通勤来源标识。 */
+    static final String COMMUTE_FIXTURE_SOURCE = "commute_fixture@b-2.6";
+
+    /** 缓存策略版本，与 data/cache_policy.json 的六前缀口径对应。 */
+    static final String CACHE_POLICY = "six-prefix@v1";
 
     /** 偏好标签来源：B 的 2.6 tag_mapping.json（classpath:demo/）。 */
     static final String TAGS_SOURCE = "tag_mapping@b-2.6";
@@ -71,12 +77,19 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
     /** 大模型来源标识写入 datasourceVersions（只取模型名，不含 Key）。 */
     private final String llmModelId;
     private final ValidationEngine engine;
+    /** 是否接入联网规则（3.7）。无 AMAP_KEY 时仍为 true，规则统一记 AMAP_TIMEOUT unknown。 */
+    private final boolean supportsNetwork;
+    private final com.journey.domain.map.PoiSearchService poiSearch;
+    private final com.journey.domain.map.RouteProvider routeProvider;
 
     public RuleSetOrchestrator(SnapshotTripInputParser parser,
                                RuleDataSnapshotSource dataSource,
                                ObjectMapper objectMapper,
                                ConfigService configService,
-                               com.journey.domain.llm.LlmService llmService) {
+                               com.journey.domain.llm.LlmService llmService,
+                               com.journey.domain.map.PoiSearchService poiSearch,
+                               com.journey.domain.map.RouteProvider routeProvider,
+                               RuleProperties ruleProperties) {
         this.parser = parser;
         this.dataSource = dataSource;
         this.objectMapper = objectMapper;
@@ -85,6 +98,11 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
         this.llmModelId = (llmService == null || !llmService.available())
                 ? "none" : llmService.modelId();
         this.engine = new ValidationEngine(configService.effective());
+        this.poiSearch = poiSearch;
+        this.routeProvider = routeProvider;
+        // 联网规则是否启用：R1.1/R1.2/R2.1/R2.2 任一开启即接入
+        this.supportsNetwork = poiSearch != null && routeProvider != null
+                && configService.effective().ruleR11Enabled();
     }
 
     @Override
@@ -99,6 +117,14 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
 
     // ------------------------------------------------------------ 主流程
 
+    /**
+     * 主流程（3.7 §5 改造）。
+     *
+     * 阶段推进：DATA → LOCAL → NETWORK → DONE（DONE 由 Runner 置 100）。
+     *
+     * 关键：engine.schedule 会触发联网通勤规划，engine.evaluate 会触发联网 POI 检索；
+     * NETWORK 必须在这两步【之前】推进，否则轮询只会看到 LOCAL。
+     */
     @Override
     public ValidationOutcome validate(String snapshot, StageSink sink) {
         StageSink stages = sink == null ? StageSink.NOOP : sink;
@@ -107,25 +133,32 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
         stages.advance(JobStage.DATA, PROGRESS_DATA);
         TripInput trip = parser.parse(snapshot);
 
-        // LOCAL：一次性加载参考数据快照（此后规则不再访问数据库）
+        // LOCAL：本地参考数据快照（此后本地数据不再访问数据库）
         stages.advance(JobStage.LOCAL, PROGRESS_LOCAL);
-        RuleDataProvider scoped = dataSource.snapshotProvider();
-        ValidationResult result = engine.validate(trip, scoped);
+        RuleDataProvider local = dataSource.snapshotProvider();
+        RuleDataProvider scoped = supportsNetwork
+                ? new NetworkRuleDataProvider(local, poiSearch, routeProvider)
+                : local;
 
-        // NETWORK：规则判定（本地规则在 engine.validate 内同步完成）
+        // NETWORK：真实外部调用开始前推进，使调用期间 stage 一直是 NETWORK
         stages.advance(JobStage.NETWORK, PROGRESS_NETWORK);
 
-        List<FindingDto> findings = new ArrayList<>(result.findings().size());
-        for (Finding finding : result.findings()) {
+        // 阶段一：调度（联网 provider 下通勤规划在此）
+        ScheduleResult schedule = engine.schedule(trip, scoped);
+        // 阶段二：规则判定（联网 provider 下 POI 检索在此）
+        List<Finding> domainFindings = engine.evaluate(trip, schedule, scoped);
+
+        List<FindingDto> findings = new ArrayList<>(domainFindings.size());
+        for (Finding finding : domainFindings) {
             findings.add(toDto(finding));
         }
 
-        log.info("RuleSet orchestration finished: days={}, findings={}",
-                result.schedule().days().size(), findings.size());
+        log.info("RuleSet orchestration finished: days={}, findings={}, network={}",
+                schedule.days().size(), findings.size(), supportsNetwork);
 
         return new ValidationOutcome(
                 findings,
-                buildReportSnapshot(trip, result.schedule()),
+                buildReportSnapshot(trip, schedule),
                 buildDatasourceVersions());
     }
 
@@ -257,9 +290,11 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
      */
     Map<String, Object> buildDatasourceVersions() {
         Map<String, Object> versions = new LinkedHashMap<>();
-        // 2.6 数据包：通勤 fixture 与标签映射（缺失时退回直线估算 / 空集）
-        versions.put("commute", COMMUTE_SOURCE);
+        // 3.7：通勤与 POI 走真实高德（经两层缓存），不再标记 fixture
+        versions.put("commute", supportsNetwork ? AMAP_SOURCE : COMMUTE_FIXTURE_SOURCE);
+        versions.put("poi", supportsNetwork ? AMAP_SOURCE : "local@poi_knowledge");
         versions.put("tags", TAGS_SOURCE);
+        versions.put("cachePolicy", CACHE_POLICY);
         // 阶段三 §4：大模型来源标识（模型名/版本，绝不含 Key）
         versions.put("llm", llmModelId);
         // POI 知识库 / 开放时间：来自 V5 种子（B 的 2.2 CSV）

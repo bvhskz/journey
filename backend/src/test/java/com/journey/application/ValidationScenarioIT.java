@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -50,6 +51,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Tag("mysql")
 @SpringBootTest
 @ActiveProfiles("mysql-it")
+// B 的 12 个场景的期望值基于【本地数据】构造，这里关闭联网规则开关回到本地口径；
+// 真实联网路径由 ValidationNetworkIT 覆盖。
+@TestPropertySource(properties = "rules.switches.R1.1=false")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class ValidationScenarioIT {
 

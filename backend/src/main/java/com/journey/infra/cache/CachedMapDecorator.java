@@ -45,18 +45,21 @@ public class CachedMapDecorator implements PoiSearchService, RouteProvider {
     private final L1Cache l1;
     private final L2CacheRepository l2;
     private final CacheProperties properties;
+    private final com.journey.infra.ratelimit.OutboundRateLimiter rateLimiter;
 
     public CachedMapDecorator(
             @Qualifier("amapMapAdapter") PoiSearchService delegateSearch,
             @Qualifier("amapMapAdapter") RouteProvider delegateRoute,
                               L1Cache l1,
                               L2CacheRepository l2,
-                              CacheProperties properties) {
+                              CacheProperties properties,
+                              com.journey.infra.ratelimit.OutboundRateLimiter rateLimiter) {
         this.delegateSearch = delegateSearch;
         this.delegateRoute = delegateRoute;
         this.l1 = l1;
         this.l2 = l2;
         this.properties = properties;
+        this.rateLimiter = rateLimiter;
     }
 
     // ---------------------------------------------------------------- POI 检索
@@ -80,7 +83,8 @@ public class CachedMapDecorator implements PoiSearchService, RouteProvider {
             return fromL2;
         }
 
-        // 未命中 → 调适配器；异常原样抛出，不缓存
+        // 未命中 → 先取限流令牌，再调适配器；异常原样抛出，不缓存
+        rateLimiter.acquirePoi();
         List<PoiCandidate> fresh = delegateSearch.searchPoi(query);
 
         boolean negative = fresh == null || fresh.isEmpty();
@@ -116,6 +120,7 @@ public class CachedMapDecorator implements PoiSearchService, RouteProvider {
             return hit2.candidate();
         }
 
+        rateLimiter.acquirePoi();
         PoiCandidate fresh = delegateSearch.detail(amapPoiId);
         l1.putPoi(key, fresh);
         l2.putPoi(amapPoiId, fresh, expiresAt(fresh == null));
@@ -141,6 +146,7 @@ public class CachedMapDecorator implements PoiSearchService, RouteProvider {
             return hit2.result();
         }
 
+        rateLimiter.acquireRoute();
         RouteResult fresh = delegateRoute.direction(query);
         l1.putRoute(key, fresh);
         l2.putRoute(key,
