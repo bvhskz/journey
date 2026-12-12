@@ -35,7 +35,7 @@ class RuleSetOrchestratorTest {
                 new SnapshotTripInputParser(mapper),
                 () -> data,
                 mapper,
-                new DefaultConfigService(mapper),
+                new DefaultConfigService(mapper, new RuleProperties()),
                 new NoopLlmService());
     }
 

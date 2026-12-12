@@ -167,7 +167,8 @@ public class TripGenerateService {
             if (max != null && max >= 0 && max <= 5000) {
                 budgetMax = max;
             }
-            if (override.tags() != null && !override.tags().isEmpty()) {
+            // 非 null 即生效：空数组表示「清空标签」，null 才表示沿用行程默认
+            if (override.tags() != null) {
                 tags = PreferenceParseService.sanitizeTags(
                         objectMapper.valueToTree(override.tags()));
             }

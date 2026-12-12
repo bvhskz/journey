@@ -364,6 +364,57 @@ class GenerationServiceTest {
 
         assertThat(parsed.flatItems().get(0).declaredCommuteMin()).isEqualTo(15);
     }
+    @Test
+    void clearTagsWhenEmptyArrayPassed() {
+        FakeLlm llm = FakeLlm.notConfigured();
+        TripGenerateService service = new TripGenerateService(llm, mockTrips(1, "广州", "STANDARD"), mapper);
+
+        // 行程默认有 ["博物馆"]，显式传 [] 应清空
+        GenerateRespDto resp = service.generate(1L,
+                new GenerateReq(new PreferencesOverrideDto(null, null, null, List.of())));
+
+        assertThat(resp.preferences().tags()).isEmpty();
+    }
+
+    @Test
+    void nullTagsKeepsTripDefault() {
+        FakeLlm llm = FakeLlm.notConfigured();
+        TripGenerateService service = new TripGenerateService(llm, mockTrips(1, "广州", "STANDARD"), mapper);
+
+        GenerateRespDto resp = service.generate(1L,
+                new GenerateReq(new PreferencesOverrideDto("EASY", null, null, null)));
+
+        assertThat(resp.preferences().tags()).containsExactly("博物馆");
+    }
+
+    @Test
+    void importRejectsCommuteOutOfRange() {
+        String text = "Day 1：陈家祠\n说明：通勤 999 分";
+        assertThatThrownBy(() -> PasteTripParser.parse(text))
+                .isInstanceOf(BizException.class)
+                .hasMessageContaining("第 2 行")
+                .hasMessageContaining("通勤");
+    }
+
+    @Test
+    void busWordMapsToTransportNotCommute() {
+        // 「公交」是交通方式，不是通勤声明
+        String text = "Day 1：陈家祠\n说明：09:30 陈家祠 公交";
+        PasteTripParser.ParsedItem item = PasteTripParser.parse(text).flatItems().get(0);
+
+        assertThat(item.transportMode()).isEqualTo("TRANSIT");
+        assertThat(item.declaredCommuteMin()).isNull();
+    }
+
+    @Test
+    void commuteWordWritesDeclaredCommute() {
+        String text = "Day 1：陈家祠\n说明：通勤 25 分";
+        PasteTripParser.ParsedItem item = PasteTripParser.parse(text).flatItems().get(0);
+
+        assertThat(item.declaredCommuteMin()).isEqualTo(25);
+        assertThat(item.transportMode()).isNull();
+    }
+
     // ---------------------------------------------------------------- 辅助
 
     private TripAppService mockTrips(int days, String city, String pace) {
