@@ -1,0 +1,26 @@
+﻿poi_key,amap_poi_id,name,city,category_rule_key,closed_dates_json,duration_override_min,environment_override,price_min,price_max,source,confidence,checked_at,ruleset_version
+chenjiaci,B00140B59N,陈家祠,广州,museum_art,[],60,INDOOR,10,10,https://gz.bendibao.com/edu/2010519/edu370420.shtml ; 高德POI实测typecode=140100,MEDIUM,2026-12-08,1.0.0
+guangdong_museum,B00140U6L3,广东省博物馆,广州,museum_art,[],120,INDOOR,0,0,https://www.gdmuseum.org.cn/col666/list ; 高德POI实测typecode=140100,MEDIUM,2026-12-08,1.0.0
+canton_tower,B00140WBI1,广州塔,广州,temple_tower,[],90,INDOOR,150,228,https://gz.bendibao.com/tour/2014823/332933.html ; 高德POI实测typecode=110202,MEDIUM,2026-12-08,1.0.0
+shamian,B0FFHOSSGH,沙面,广州,historic_street,[],90,OUTDOOR,0,0,https://m.ly.com/scenery_2/ ; 高德POI实测typecode=190700,MEDIUM,2026-12-08,1.0.0
+yongqingfang,B0IUPDSJHU,永庆坊,广州,historic_street,[],60,OUTDOOR,0,0,https://m.ctrip.com/ ; 高德POI实测typecode=110200,MEDIUM,2026-12-08,1.0.0
+baiyunshan,B0014014AD,白云山,广州,garden_park,[],180,OUTDOOR,5,5,https://www.baiyunshan.com.cn/bys/jqzn/jqzn.shtml ; 高德POI实测typecode=110202,MEDIUM,2026-12-08,1.0.0
+nanyuewang,B00140USZS,南越王博物院,广州,museum_art,[],90,INDOOR,0,10,https://www.nywmuseum.org.cn/ ; 高德POI实测typecode=140100,MEDIUM,2026-12-08,1.0.0
+yuexiu_park,B00140BNNF,越秀公园,广州,garden_park,[],90,OUTDOOR,0,0,https://news.qq.com/rain/a/20260728A00X3F00 ; 高德POI实测typecode=110101,MEDIUM,2026-12-10,1.0.0
+sun_yat_sen_memorial,B00140UFHC,中山纪念堂,广州,temple_tower,[],60,INDOOR,10,10,https://www.yuexiu.gov.cn/zjyx/yxjd/gzjdgms/content/post_8659223.html ; 高德POI实测typecode=110204|110202,MEDIUM,2026-12-10,1.0.0
+beijing_road,B00141RH20,北京路步行街,广州,commercial_street,[],60,OUTDOOR,0,0,高德POI实测typecode=110200 ; 全天开放步行街,MEDIUM,2026-12-10,1.0.0
+cantonese_opera_museum,B0FFF2FCXB,粤剧艺术博物馆,广州,museum_art,[],90,INDOOR,0,0,https://mp.weixin.qq.com/s?__biz=MzYzMTM0NDA1NA==&mid=2247539451 ; 高德POI实测typecode=140100,MEDIUM,2026-12-10,1.0.0
+guangzhou_museum,B00140T14E,广州博物馆(镇海楼展区),广州,museum_art,[],60,INDOOR,10,10,https://www.gz.gov.cn/zt/hcwl/ycdy/csdb/content/post_11065014.html ; 高德POI实测typecode=140200|140100,MEDIUM,2026-12-10,1.0.0
+sacred_heart_cathedral,B00140UHIZ,石室圣心大教堂,广州,temple_tower,"[{""date"":""2026-12-20"",""reason"":""每月第三个周日全天不开放"",""source"":""去哪儿景点说明"",""checked_at"":""2026-12-10""},{""date"":""2027-01-17"",""reason"":""每月第三个周日全天不开放"",""source"":""去哪儿景点说明"",""checked_at"":""2026-12-10""},{""date"":""2027-02-21"",""reason"":""每月第三个周日全天不开放"",""source"":""去哪儿景点说明"",""checked_at"":""2026-12-10""},{""date"":""2027-03-21"",""reason"":""每月第三个周日全天不开放"",""source"":""去哪儿景点说明"",""checked_at"":""2026-12-10""}]",60,INDOOR,0,0,https://travelnews.qunar.com/ugc/guangzhou-sacred-heart-cathedral-half-day ; 高德POI实测typecode=110206,MEDIUM,2026-12-10,1.0.0
+guangxiao_temple,B00140BAAA,光孝寺,广州,temple_tower,[],60,OUTDOOR,0,0,https://m.ly.com/scenery_2/ ; 高德POI实测typecode=110205,MEDIUM,2026-12-10,1.0.0
+zhao_shaoang_residence,B0M6VAIWB9,赵少昂旧居陈列馆,广州,museum_art,[],45,INDOOR,0,0,https://mp.weixin.qq.com/s?__biz=MzYzMTM0NDA1NA==&mid=2247539451 ; 高德POI实测typecode=110200 ; 午休分段场馆,MEDIUM,2026-12-10,1.0.0
+gd_art_museum,B00140BDXJ,广东美术馆,广州,museum_art,[],120,INDOOR,,,高德POI实测 typecode=140400 type=科教文化服务;美术馆;美术馆 address=二沙岛烟雨路38号 ; 采集于 2026-12-11 ; 价格未核实留空（DB null）,HIGH,2026-12-11,1.0.0
+yuyin_shanfang,B00140UOK2,余荫山房,广州,garden_park,[],90,OUTDOOR,18,18,高德POI实测 typecode=110202 type=风景名胜;风景名胜;国家级景点 address=南村北大街 ; 采集于 2026-12-11 ; 价格：余荫山房官网游览须知 全票18元 核于2026-12-11,HIGH,2026-12-11,1.0.0
+liurong_temple,B00140U00B,六榕寺,广州,temple_tower,[],45,OUTDOOR,0,0,高德POI实测 typecode=110205 type=风景名胜;风景名胜;寺庙道观 address=六榕路87号 ; 采集于 2026-12-11 ; 价格：广州市越秀区政府参观指引 门票免费 核于2026-12-11,HIGH,2026-12-11,1.0.0
+shangxiajiu,B0LKDCNQKT,上下九步行街,广州,historic_street,[],90,OUTDOOR,0,0,高德POI实测 typecode=190301 type=地名地址信息;交通地名;道路名 address=荔湾区 ; 采集于 2026-12-11 ; 价格：上下九步行街景点资料 门票免费全天开放 核于2026-12-11,HIGH,2026-12-11,1.0.0
+lizhiwan,B00141SCP5,荔枝湾,广州,historic_street,[],90,OUTDOOR,0,0,高德POI实测 typecode=080603 type=体育休闲服务;影剧院;剧场 address=龙津西路155号荔湾湖公园(东南角) ; 采集于 2026-12-11 ; 价格：荔枝湾涌景点资料 免费入场 核于2026-12-11,HIGH,2026-12-11,1.0.0
+huangpu_military,B001408FD2,黄埔军校旧址,广州,museum_art,[],120,INDOOR,,,高德POI实测 typecode=110204 type=风景名胜;风景名胜;纪念馆 address=军校路170号大院 ; 采集于 2026-12-11 ; 价格未核实留空（DB null）,HIGH,2026-12-11,1.0.0
+liuhua_park,B00140UFB8,流花湖公园,广州,garden_park,[],90,OUTDOOR,0,0,高德POI实测 typecode=110101 type=风景名胜;公园广场;公园 address=东风西路163号 ; 采集于 2026-12-11 ; 价格：广州文旅/南方+ 公园免费 核于2026-12-11,HIGH,2026-12-11,1.0.0
+haixinsha,B00140W60B,海心沙,广州,garden_park,[],90,OUTDOOR,0,0,高德POI实测 typecode=110101 type=风景名胜;公园广场;公园 address=临江大道(海心沙地铁站A口步行380米) ; 采集于 2026-12-11 ; 价格：海心沙亚运公园景点资料 免费入场 核于2026-12-11,HIGH,2026-12-11,1.0.0
+gz_art_museum,B0FFKIQ1AR,广州艺术博物院,广州,museum_art,[],120,INDOOR,,,高德POI实测 typecode=140100 type=科教文化服务;博物馆;博物馆 address=艺苑路198号(赤岗塔地铁站B口步行140米) ; 采集于 2026-12-11 ; 价格未核实留空（DB null）,HIGH,2026-12-11,1.0.0
+xinhepuj,B0IBSSLU04,新河浦历史街区,广州,historic_street,[],90,OUTDOOR,0,0,高德POI实测 typecode=110200 type=风景名胜;风景名胜;风景名胜 address=新河浦路 ; 采集于 2026-12-11 ; 价格：新河浦历史街区景点资料 免费入场 核于2026-12-11,HIGH,2026-12-11,1.0.0

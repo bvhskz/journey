@@ -1,0 +1,73 @@
+{
+  "_meta": {
+    "purpose": "阶段三文本样例：偏好解析 / 生成候选 / 粘贴导入（供 C 3.3 / D 3.4 对齐）",
+    "tags_note": "Preferences.tags 使用契约用户标签中文字符串（如 园林 / 博物馆 / 美食）；category_rule_key 到标签的映射由 C/D 处理，不把英文键回填前端",
+    "import_syntax": "每行 'Day N：A → B → C'；可选 '(开始 HH:MM)'、'[声明通勤 N 分钟]'；无法识别行→42201 第 N 行：无法识别字段 X"
+  },
+  "preferences_parse": [
+    {
+      "text": "轻松点、别太赶，喜欢园林和博物馆，人均 200 左右",
+      "expected": {
+        "pace": "EASY",
+        "budgetMin": 150,
+        "budgetMax": 250,
+        "tags": [
+          "园林",
+          "博物馆"
+        ]
+      }
+    },
+    {
+      "text": "紧凑一点，一天多跑几个点，预算每人500到800，爱吃吃喝喝",
+      "expected": {
+        "pace": "COMPACT",
+        "budgetMin": 500,
+        "budgetMax": 800,
+        "tags": [
+          "美食"
+        ]
+      }
+    },
+    {
+      "text": "正常节奏，随便逛逛",
+      "expected": {
+        "pace": "STANDARD",
+        "budgetMin": 100,
+        "budgetMax": 300,
+        "tags": []
+      }
+    }
+  ],
+  "generate": [
+    {
+      "preferences": {
+        "pace": "EASY",
+        "budgetMin": 150,
+        "budgetMax": 250,
+        "tags": [
+          "博物馆"
+        ]
+      },
+      "candidates_expect_fields": [
+        "dayNo",
+        "orderNo",
+        "name",
+        "cityHint"
+      ],
+      "forbidden_fields": [
+        "durationMin",
+        "environment",
+        "startTime"
+      ],
+      "note": "模型越权字段一律忽略"
+    }
+  ],
+  "import_text": {
+    "valid": "Day 1：陈家祠 → 永庆坊 → 沙面\nDay 2：广州塔 → 白云山",
+    "valid_with_options": "Day 1：陈家祠(09:30) → 永庆坊[声明通勤 25 分钟] → 沙面\nDay 2：广州塔 → 白云山",
+    "invalid_line": "Day 3：随便写点什么 → ???\n第 2 行：无法识别字段 ???",
+    "over_limit": "Day 1：POI1 → POI2 → POI3 → POI4 → POI5 → POI6 → POI7 → POI8 → POI9 → POI10 → POI11",
+    "expected_error_code": 42201,
+    "note": "days 必须覆盖 trip.days 全部天（空天也要给出）；每天 ≤10 项"
+  }
+}
