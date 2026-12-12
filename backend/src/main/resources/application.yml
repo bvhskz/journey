@@ -21,6 +21,22 @@ springdoc:
     path: /swagger-ui.html
     url: /openapi.yaml
 
+# 阶段三 3.7：两层缓存与限流（与 data/cache_policy.json 对齐，不产生第二套口径）
+cache:
+  enabled: true
+  l1-ttl-minutes: 60          # 对应 cache_policy 的 l1_ttl_min
+  l1-max-size: 2000           # 进程内条目上限
+  negative-ttl-minutes: 30    # 负缓存（空结果/无路线）
+
+rate-limit:
+  poi-qps: 3                  # 出站：高德 POI 服务组
+  route-qps: 3                # 出站：高德路径规划
+  ip-per-minute: 60           # 入站：单 IP
+  global-per-minute: 300      # 入站：全局
+  acquire-timeout-millis: 2000
+  inbound-enabled: true
+  trust-proxy-headers: false  # 部署在 Quick Tunnel/Cloudflare 后才开启，防止伪造头绕过
+
 # 阶段三 3.4：规则开关与阈值配置源（DefaultConfigService 读取，构造 EngineConfig）
 # 关闭某条规则后，该规则的 finding 不再产出，且 configHash 会随之变化（幂等校验可感知）。
 rules:
