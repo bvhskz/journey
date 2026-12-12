@@ -68,13 +68,13 @@ public final class CacheKey {
      */
     public static String search(String city, String keyword, List<String> types,
                                 Integer radiusMeters, Integer page) {
-        return String.join(SEPARATOR,
+        return shorten(String.join(SEPARATOR,
                 SEARCH,
                 orEmpty(city),
                 normalizeKeyword(keyword),
                 normalizeTypes(types),
                 radiusMeters == null ? EMPTY : String.valueOf(radiusMeters),
-                String.valueOf(page == null || page < 1 ? DEFAULT_PAGE : page));
+                String.valueOf(page == null || page < 1 ? DEFAULT_PAGE : page)));
     }
 
     /** 由检索条件生成键；有中心点 + 半径时自动走 around 前缀。 */
@@ -102,21 +102,21 @@ public final class CacheKey {
      */
     public static String around(Double lng, Double lat, Integer radiusMeters,
                                 String keyword, List<String> types, Integer page) {
-        return String.join(SEPARATOR,
+        return shorten(String.join(SEPARATOR,
                 AROUND,
                 coord(lng),
                 coord(lat),
                 radiusMeters == null ? EMPTY : String.valueOf(radiusMeters),
                 normalizeKeyword(keyword),
                 normalizeTypes(types),
-                String.valueOf(page == null || page < 1 ? DEFAULT_PAGE : page));
+                String.valueOf(page == null || page < 1 ? DEFAULT_PAGE : page)));
     }
 
     // ---------------------------------------------------------------- poi
 
     /** POI 详情键：{@code poi|amap_poi_id}。 */
     public static String poi(String amapPoiId) {
-        return String.join(SEPARATOR, POI, orEmpty(amapPoiId));
+        return shorten(String.join(SEPARATOR, POI, orEmpty(amapPoiId)));
     }
 
     // ---------------------------------------------------------------- route
@@ -153,7 +153,7 @@ public final class CacheKey {
             }
             parts.add(city.trim());
         }
-        return String.join(SEPARATOR, parts);
+        return shorten(String.join(SEPARATOR, parts));
     }
 
     // ---------------------------------------------------------------- 供仓储落库用的成分
@@ -181,17 +181,53 @@ public final class CacheKey {
 
     /** 天气键：{@code weather|city|date}（本轮不实现调用，保留规范）。 */
     public static String weather(String city, String date) {
-        return String.join(SEPARATOR, WEATHER, orEmpty(city), orEmpty(date));
+        return shorten(String.join(SEPARATOR, WEATHER, orEmpty(city), orEmpty(date)));
     }
 
     /** 逆地理键：{@code regeo|lng|lat}（本轮不实现调用，保留规范）。 */
     public static String regeo(Double lng, Double lat) {
-        return String.join(SEPARATOR, REGEO, coord(lng), coord(lat));
+        return shorten(String.join(SEPARATOR, REGEO, coord(lng), coord(lat)));
     }
 
     // ---------------------------------------------------------------- 规范化工具
 
     /** 前缀（用于判断 L2 落哪张表）。 */
+    /** 数据库列 {@code cache_key} 的最大长度（V1 建表口径）。 */
+    public static final int MAX_KEY_LENGTH = 128;
+
+    /** 超长时保留的前缀长度（保证可读、可定位前缀）。 */
+    private static final int SHORTEN_KEEP = 100;
+
+    /**
+     * 把超长键收敛到数据库列长度：保留前 {@value #SHORTEN_KEEP} 字符 + {@code #} + SHA-256 前 16 位。
+     *
+     * <p>长关键词 + 多类型 + 城市可能把键推到 200+ 字符，直接写库会因 {@code VARCHAR(128)}
+     * 报 SQL 错误。哈希截断既保证不超长，也让不同长键几乎不会碰撞（2^64 空间）。
+     */
+    static String shorten(String key) {
+        if (key == null || key.length() <= MAX_KEY_LENGTH) {
+            return key;
+        }
+        String head = key.substring(0, SHORTEN_KEEP);
+        return head + "#" + sha256Hex(key).substring(0, 16);
+    }
+
+    private static String sha256Hex(String value) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                sb.append(Character.forDigit((b >> 4) & 0xF, 16));
+                sb.append(Character.forDigit(b & 0xF, 16));
+            }
+            return sb.toString();
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            // SHA-256 在所有 JVM 上必然存在；兜底截断
+            return Integer.toHexString(value.hashCode());
+        }
+    }
+
     public static String prefixOf(String key) {
         if (key == null || key.isBlank()) {
             return null;

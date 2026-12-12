@@ -36,6 +36,8 @@ public class InboundRateLimitFilter extends OncePerRequestFilter {
 
     /** 豁免路径前缀。 */
     private static final String[] WHITELIST = {
+            // 健康探针：容器/K8s 会高频调用，不能被限流误伤
+            "/api/health",
             "/actuator", "/v3/api-docs", "/swagger-ui", "/openapi.yaml"
     };
 
@@ -112,8 +114,14 @@ public class InboundRateLimitFilter extends OncePerRequestFilter {
         response.setStatus(ErrorCode.TOO_MANY_REQUESTS.getHttpStatus().value());
         response.setHeader("Retry-After", String.valueOf(retryAfter));
         response.setContentType("application/json;charset=UTF-8");
-        response.getWriter().write("""
-                {"status":42901,"message":"请求过于频繁，请稍后再试","success":false,"data":null,"traceId":""}""");
+        // traceId 与统一响应契约一致：优先取 MDC（TraceIdFilter 已写入）
+        String traceId = org.slf4j.MDC.get("traceId");
+        if (traceId == null) {
+            traceId = "";
+        }
+        String body = "{\"status\":42901,\"message\":\"请求过于频繁，请稍后再试\","
+                + "\"success\":false,\"data\":null,\"traceId\":\"" + traceId + "\"}";
+        response.getWriter().write(body);
     }
 
     /**

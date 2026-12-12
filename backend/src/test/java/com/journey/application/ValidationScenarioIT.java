@@ -22,6 +22,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -53,11 +54,37 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("mysql-it")
 // B 的 12 个场景的期望值基于【本地数据】构造，这里关闭联网规则开关回到本地口径；
 // 真实联网路径由 ValidationNetworkIT 覆盖。
-@TestPropertySource(properties = "rules.switches.R1.1=false")
+@TestPropertySource(properties = {
+        "rules.switches.R1.1=false",
+        "rules.switches.R1.2=false",
+        "rules.switches.R2.1=false",
+        "rules.switches.R2.2=false"
+})
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class ValidationScenarioIT {
 
+    /**
+     * 把「今天」固定到样本数据所在日期（2026-12-12），
+     * 使 C02 周一闭馆等依赖具体星期/日期的场景长年稳定。
+     *
+     * <p>只替换本测试的 {@code Clock} bean，不改变生产行为。
+     */
+    @org.springframework.boot.test.context.TestConfiguration
+    static class FixedClockConfig {
+        @org.springframework.context.annotation.Bean
+        @org.springframework.context.annotation.Primary
+        java.time.Clock fixedClock() {
+            return java.time.Clock.fixed(
+                    java.time.Instant.parse("2026-12-12T01:00:00Z"),
+                    java.time.ZoneId.of("Asia/Shanghai"));
+        }
+    }
+
+
     private static final String SAMPLES = "/demo/violation_samples.json";
+
+    /** B 样本中最早的起始日期；测试运行时把它对齐到「今天」以免跨天失效。 */
+    private static final LocalDate EARLIEST_SAMPLE_DATE = LocalDate.of(2026, 12, 12);
 
     /** 阶段二引擎不实现 R2.2，对应场景跳过。 */
     private static final String SKIP_CASE = "C12_REQUEST_TIME";

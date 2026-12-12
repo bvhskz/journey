@@ -57,6 +57,9 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
     /** 联网场景的通勤 / POI 来源标识（高德实时 + 两层缓存）。 */
     static final String AMAP_SOURCE = "amap@live";
 
+    /** 联网规则启用但 AMAP_KEY 缺失时的来源标识。 */
+    static final String AMAP_UNAVAILABLE_SOURCE = "amap@unavailable";
+
     /** 非联网场景（单测）的通勤来源标识。 */
     static final String COMMUTE_FIXTURE_SOURCE = "commute_fixture@b-2.6";
 
@@ -79,6 +82,8 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
     private final ValidationEngine engine;
     /** 是否接入联网规则（3.7）。无 AMAP_KEY 时仍为 true，规则统一记 AMAP_TIMEOUT unknown。 */
     private final boolean supportsNetwork;
+    /** 高德是否已配置（Key 存在）；用于数据源标识，不影响规则是否联网。 */
+    private final boolean amapAvailable;
     private final com.journey.domain.map.PoiSearchService poiSearch;
     private final com.journey.domain.map.RouteProvider routeProvider;
 
@@ -100,9 +105,14 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
         this.engine = new ValidationEngine(configService.effective());
         this.poiSearch = poiSearch;
         this.routeProvider = routeProvider;
-        // 联网规则是否启用：R1.1/R1.2/R2.1/R2.2 任一开启即接入
-        this.supportsNetwork = poiSearch != null && routeProvider != null
-                && configService.effective().ruleR11Enabled();
+        // 联网规则是否启用：四个开关【任一】开启即接入（不能只看 R1.1，
+        // 否则关掉 R1.1 会连带关掉 R1.2/R2.1/R2.2 并错误退回本地数据源）
+        com.journey.domain.validation.engine.EngineConfig cfg = configService.effective();
+        boolean anyNetworkRule = cfg.ruleR11Enabled() || cfg.ruleR12Enabled()
+                || cfg.ruleR21Enabled() || cfg.ruleR22Enabled();
+        this.supportsNetwork = poiSearch != null && routeProvider != null && anyNetworkRule;
+        // 通过接口判断（poiSearch 注入的是装饰器，不是 AmapMapAdapter 本体）
+        this.amapAvailable = poiSearch != null && poiSearch.available();
     }
 
     @Override
@@ -291,8 +301,10 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
     Map<String, Object> buildDatasourceVersions() {
         Map<String, Object> versions = new LinkedHashMap<>();
         // 3.7：通勤与 POI 走真实高德（经两层缓存），不再标记 fixture
-        versions.put("commute", supportsNetwork ? AMAP_SOURCE : COMMUTE_FIXTURE_SOURCE);
-        versions.put("poi", supportsNetwork ? AMAP_SOURCE : "local@poi_knowledge");
+        // 无 AMAP_KEY 时联网调用会失败，标 unavailable 而不是假称 live
+        String amapSource = amapAvailable ? AMAP_SOURCE : AMAP_UNAVAILABLE_SOURCE;
+        versions.put("commute", supportsNetwork ? amapSource : COMMUTE_FIXTURE_SOURCE);
+        versions.put("poi", supportsNetwork ? amapSource : "local@poi_knowledge");
         versions.put("tags", TAGS_SOURCE);
         versions.put("cachePolicy", CACHE_POLICY);
         // 阶段三 §4：大模型来源标识（模型名/版本，绝不含 Key）

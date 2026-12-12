@@ -14,6 +14,16 @@ import java.util.List;
 public interface PoiSearchService {
 
     /**
+     * 外部凭据是否已配置（例如 AMAP_KEY 存在）。
+     *
+     * <p>默认 {@code true}；装饰器应委托给被包装的适配器，
+     * 供 {@code datasourceVersions} 区分 {@code amap@live} 与 {@code amap@unavailable}。
+     */
+    default boolean available() {
+        return true;
+    }
+
+    /**
      * 按名称/关键词检索 POI。
      *
      * @return 候选列表；无匹配返回空列表，不返回 null

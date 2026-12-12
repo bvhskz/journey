@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -45,6 +46,8 @@ public class CachedMapDecorator implements PoiSearchService, RouteProvider {
     private final L1Cache l1;
     private final L2CacheRepository l2;
     private final CacheProperties properties;
+    /** 缓存策略（读 cache_policy.json，L2 TTL 按前缀/mode 区分）。 */
+    private final CachePolicy cachePolicy;
     private final com.journey.infra.ratelimit.OutboundRateLimiter rateLimiter;
 
     public CachedMapDecorator(
@@ -53,13 +56,21 @@ public class CachedMapDecorator implements PoiSearchService, RouteProvider {
                               L1Cache l1,
                               L2CacheRepository l2,
                               CacheProperties properties,
-                              com.journey.infra.ratelimit.OutboundRateLimiter rateLimiter) {
+                              com.journey.infra.ratelimit.OutboundRateLimiter rateLimiter,
+                              CachePolicy cachePolicy) {
         this.delegateSearch = delegateSearch;
         this.delegateRoute = delegateRoute;
         this.l1 = l1;
         this.l2 = l2;
         this.properties = properties;
         this.rateLimiter = rateLimiter;
+        this.cachePolicy = cachePolicy;
+    }
+
+    /** 委托底层适配器的凭据可用性（供 datasourceVersions 判定 amap@live）。 */
+    @Override
+    public boolean available() {
+        return delegateSearch.available();
     }
 
     // ---------------------------------------------------------------- POI 检索
@@ -88,7 +99,8 @@ public class CachedMapDecorator implements PoiSearchService, RouteProvider {
         List<PoiCandidate> fresh = delegateSearch.searchPoi(query);
 
         boolean negative = fresh == null || fresh.isEmpty();
-        LocalDateTime expiresAt = expiresAt(negative);
+        String prefix = CacheKey.prefixOf(key);
+        LocalDateTime expiresAt = l2ExpiresAt(prefix, null, negative);
         l1.putSearch(key, fresh);
         l2.putSearch(key,
                 query.city(),
@@ -122,9 +134,17 @@ public class CachedMapDecorator implements PoiSearchService, RouteProvider {
         }
 
         rateLimiter.acquirePoi();
-        PoiCandidate fresh = delegateSearch.detail(amapPoiId);
+        PoiCandidate fresh;
+        try {
+            fresh = delegateSearch.detail(amapPoiId);
+        } catch (IllegalArgumentException ex) {
+            // 参数非法（如 ID 为空）：不缓存，转成外部失败让规则记 unknown，
+            // 避免把单个坏项冒泡成整任务 FAILED
+            throw new MapServiceException(com.journey.domain.enums.UnknownReason.AMAP_TIMEOUT,
+                    "POI detail 参数非法: " + ex.getMessage(), ex);
+        }
         l1.putPoi(key, fresh);
-        l2.putPoi(amapPoiId, fresh, expiresAt(fresh == null));
+        l2.putPoi(amapPoiId, fresh, l2ExpiresAt(CacheKey.POI, null, fresh == null));
         return fresh;
     }
 
@@ -148,7 +168,14 @@ public class CachedMapDecorator implements PoiSearchService, RouteProvider {
         }
 
         rateLimiter.acquireRoute();
-        RouteResult fresh = delegateRoute.direction(query);
+        RouteResult fresh;
+        try {
+            fresh = delegateRoute.direction(query);
+        } catch (IllegalArgumentException ex) {
+            // TRANSIT 缺城市等参数问题：同样降级为 unknown，不让任务整体失败
+            throw new MapServiceException(com.journey.domain.enums.UnknownReason.AMAP_TIMEOUT,
+                    "路径规划参数非法: " + ex.getMessage(), ex);
+        }
         l1.putRoute(key, fresh);
         l2.putRoute(key,
                 query.transportMode(),
@@ -156,15 +183,23 @@ public class CachedMapDecorator implements PoiSearchService, RouteProvider {
                 CacheKey.routeDestination(query.destination()),
                 query.city(),
                 fresh,
-                expiresAt(fresh == null));
+                l2ExpiresAt(CacheKey.ROUTE, query.transportMode(), fresh == null));
         return fresh;
     }
 
     // ---------------------------------------------------------------- 内部
 
-    /** 负缓存 30min，正常 TTL 用 L1 配置（L2 侧按 policy 相对更长）。 */
-    private LocalDateTime expiresAt(boolean negative) {
-        long minutes = negative ? properties.getNegativeTtlMinutes() : properties.getL1TtlMinutes();
-        return LocalDateTime.now().plusMinutes(Math.max(1, minutes));
+    /**
+     * L2 过期时间。
+     *
+     * <p>负缓存统一 {@code negative_cache_minutes}（默认 30min）；
+     * 正缓存按 {@code cache_policy.json} 的 <b>per-prefix L2 TTL</b>：
+     * search/around/poi 24h，route WALKING/DRIVING 12h、TRANSIT 6h。
+     */
+    private LocalDateTime l2ExpiresAt(String prefix, String mode, boolean negative) {
+        Duration ttl = negative
+                ? cachePolicy.negativeTtl()
+                : cachePolicy.l2Ttl(prefix, mode);
+        return LocalDateTime.now().plus(ttl);
     }
 }

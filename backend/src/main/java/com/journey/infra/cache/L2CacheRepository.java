@@ -125,7 +125,11 @@ public class L2CacheRepository {
                         + "(cache_key, city, keyword, types, radius_m, center_lng, center_lat, "
                         + " raw_json, missing, source, fetched_at, expires_at) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'amap', ?, ?) "
-                        + "ON DUPLICATE KEY UPDATE raw_json = VALUES(raw_json), "
+                        + "ON DUPLICATE KEY UPDATE city = VALUES(city), "
+                        + "keyword = VALUES(keyword), types = VALUES(types), "
+                        + "radius_m = VALUES(radius_m), "
+                        + "center_lng = VALUES(center_lng), center_lat = VALUES(center_lat), "
+                        + "raw_json = VALUES(raw_json), "
                         + "missing = VALUES(missing), fetched_at = VALUES(fetched_at), "
                         + "expires_at = VALUES(expires_at)",
                 cacheKey,
@@ -149,7 +153,10 @@ public class L2CacheRepository {
                         + "(amap_poi_id, name, city, lng, lat, typecode, type, "
                         + " payload_json, missing, source, fetched_at, expires_at) "
                         + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'amap', ?, ?) "
-                        + "ON DUPLICATE KEY UPDATE payload_json = VALUES(payload_json), "
+                        + "ON DUPLICATE KEY UPDATE name = VALUES(name), "
+                        + "city = VALUES(city), lng = VALUES(lng), lat = VALUES(lat), "
+                        + "typecode = VALUES(typecode), type = VALUES(type), "
+                        + "payload_json = VALUES(payload_json), "
                         + "missing = VALUES(missing), fetched_at = VALUES(fetched_at), "
                         + "expires_at = VALUES(expires_at)",
                 amapPoiId,

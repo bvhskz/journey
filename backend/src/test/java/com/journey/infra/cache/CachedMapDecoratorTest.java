@@ -52,7 +52,8 @@ class CachedMapDecoratorTest {
         rlProps.setAcquireTimeoutMillis(500);
         com.journey.infra.ratelimit.OutboundRateLimiter limiter =
                 new com.journey.infra.ratelimit.OutboundRateLimiter(rlProps);
-        decorator = new CachedMapDecorator(adapter, adapter, l1, l2, props, limiter);
+        decorator = new CachedMapDecorator(adapter, adapter, l1, l2, props, limiter,
+                CachePolicy.empty());
     }
 
     // ---------------------------------------------------------------- L1 命中
