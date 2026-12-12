@@ -1,5 +1,6 @@
 package com.journey.domain.validation;
 
+import com.journey.application.AliasMapping;
 import com.journey.domain.enums.UnknownReason;
 import com.journey.domain.map.PoiCandidate;
 import com.journey.domain.validation.data.CategoryRule;
@@ -28,6 +29,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -50,18 +52,19 @@ class Phase3LabeledSampleTest {
         assertThat(cases).as("labeled_samples.json 缺少 cases").isNotNull();
 
         List<String> mismatches = new ArrayList<>();
+        AliasMapping aliases = AliasMapping.load(JsonMapper.builder().build());
         for (JsonNode caseNode : cases) {
-            replay(caseNode, mismatches);
+            replay(caseNode, aliases, mismatches);
         }
         assertThat(mismatches)
                 .as("3.5 标注样本回放不一致")
                 .isEmpty();
     }
 
-    private void replay(JsonNode caseNode, List<String> mismatches) {
+    private void replay(JsonNode caseNode, AliasMapping aliases, List<String> mismatches) {
         String caseId = caseNode.path("caseId").asString("");
         TripInput trip = tripOf(caseNode);
-        RuleDataProvider provider = providerOf(caseNode);
+        RuleDataProvider provider = providerOf(caseNode, aliases);
         ValidationResult result = new ValidationEngine(EngineConfig.defaults())
                 .validate(trip, provider);
 
@@ -86,7 +89,7 @@ class Phase3LabeledSampleTest {
 
     // ------------------------------------------------------------ 期望模型 → provider
 
-    private static RuleDataProvider providerOf(JsonNode caseNode) {
+    private static RuleDataProvider providerOf(JsonNode caseNode, AliasMapping aliases) {
         Expected expected = Expected.of(caseNode);
         PoiLookup lookup = expected.lookupOf(caseNode);
         int firstLeg = expected.firstLeg();
@@ -127,6 +130,16 @@ class Phase3LabeledSampleTest {
             @Override
             public PoiLookup poiLookupOf(TripInput trip, PlanItem item) {
                 return lookup;
+            }
+
+            @Override
+            public Set<String> aliasesOf(String amapPoiId) {
+                return aliases.aliasesOf(amapPoiId);
+            }
+
+            @Override
+            public String canonicalNameOf(String amapPoiId) {
+                return aliases.canonicalNameOf(amapPoiId);
             }
 
             @Override
@@ -255,7 +268,7 @@ class Phase3LabeledSampleTest {
         }
         for (String key : new String[]{
                 "inputName", "candidateName", "candidateCity", "tripCity", "actualMode",
-                "actualLeg", "unknownReason", "reason"}) {
+                "actualLeg", "unknownReason", "reason", "matchSource", "canonicalName"}) {
             if (expected.has(key)) {
                 String exp = text(expected, key);
                 Object act = actual.get(key);
@@ -292,6 +305,14 @@ class Phase3LabeledSampleTest {
         if (expected.has("earliestStartTime")) {
             compareNullableText(caseId, ruleCode, ref, "earliestStartTime",
                     text(expected, "earliestStartTime"), actual, mismatches);
+        }
+        if (expected.has("aliasMatch")) {
+            boolean expectedValue = expected.path("aliasMatch").asBoolean(false);
+            Object actualValue = actual.get("aliasMatch");
+            if (!(actualValue instanceof Boolean bool) || bool != expectedValue) {
+                mismatches.add(String.format("%s %s %s: evidence.aliasMatch expected=%s actual=%s",
+                        caseId, ruleCode, ref, expectedValue, actualValue));
+            }
         }
     }
 

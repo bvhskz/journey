@@ -1,0 +1,21 @@
+{
+  "_meta": {
+    "purpose": "R1.1 别名精确匹配（阶段三 3.5 后续数据）",
+    "built_by": "B",
+    "built_at": "2026-12-12",
+    "source_policy": "高德 detail 实测/官方资料",
+    "note": "canonicalName 使用高德 detail 返回名；规则需同时匹配 canonicalName 与 aliases；可选项未核实前不要加入"
+  },
+  "mappings": [
+    {
+      "amapPoiId": "B00140B59N",
+      "canonicalName": "广东民间工艺博物馆",
+      "aliases": [
+        "陈家祠",
+        "陈氏书院"
+      ],
+      "source": "高德 detail 实测：输入陈家祠返回广东民间工艺博物馆；陈氏书院为官方旧称",
+      "checkedAt": "2026-12-13"
+    }
+  ]
+}

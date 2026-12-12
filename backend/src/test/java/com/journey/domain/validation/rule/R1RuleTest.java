@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -93,6 +94,61 @@ class R1RuleTest {
 
         assertThat(finding(findings, RuleCode.R1_1).evidence().get("unknownReason"))
                 .isEqualTo("RATE_LIMITED");
+    }
+
+    // ------------------------------------------------------------ 别名精确匹配
+
+    private static final Set<String> CHENJIANCI_NAMES =
+            Set.of("广东民间工艺博物馆", "陈家祠", "陈氏书院");
+    private static final String CHENJIANCI_ID = "P1";
+
+    @Test
+    void aliasCanonicalNamePassesEvenWhenJwIsZero() {
+        TripInput trip = trip(item("广东民间工艺博物馆"));
+        PoiLookup lookup = PoiLookup.found(List.of(candidate("陈家祠", "广州")));
+
+        Finding r11 = finding(new R1Rule(EngineConfig.defaults())
+                        .validate(trip, provider(lookup, CHENJIANCI_ID, CHENJIANCI_NAMES,
+                                "广东民间工艺博物馆")),
+                RuleCode.R1_1);
+
+        assertThat(r11.level()).isEqualTo(FindingLevel.PASS);
+        assertThat(r11.penalty()).isZero();
+        assertThat(r11.evidence().get("similarity")).isEqualTo(0.0);
+        assertThat(r11.evidence().get("matchSource")).isEqualTo("ALIAS");
+        assertThat(r11.evidence().get("canonicalName")).isEqualTo("广东民间工艺博物馆");
+    }
+
+    @Test
+    void aliasInputNamePassesAndKeepsTopCandidates() {
+        TripInput trip = trip(item("　陈家祠　"));
+        PoiLookup lookup = PoiLookup.found(List.of(candidate("广东民间工艺博物馆", "广州")));
+
+        Finding r11 = finding(new R1Rule(EngineConfig.defaults())
+                        .validate(trip, provider(lookup, CHENJIANCI_ID, CHENJIANCI_NAMES,
+                                "广东民间工艺博物馆")),
+                RuleCode.R1_1);
+
+        assertThat(r11.level()).isEqualTo(FindingLevel.PASS);
+        assertThat(r11.evidence().get("matchSource")).isEqualTo("ALIAS");
+        assertThat(r11.evidence().get("candidateName")).isEqualTo("广东民间工艺博物馆");
+        assertThat(r11.evidence()).containsKey("topCandidates");
+    }
+
+    @Test
+    void fakeNameWithRealIdStillFails() {
+        TripInput trip = trip(item("不存在的POI_XYZ"));
+        PoiLookup lookup = PoiLookup.found(List.of(candidate("陈家祠", "广州")));
+
+        Finding r11 = finding(new R1Rule(EngineConfig.defaults())
+                        .validate(trip, provider(lookup, CHENJIANCI_ID, CHENJIANCI_NAMES,
+                                "广东民间工艺博物馆")),
+                RuleCode.R1_1);
+
+        assertThat(r11.level()).isEqualTo(FindingLevel.FAIL);
+        assertThat(r11.penalty()).isEqualTo(18);
+        assertThat(r11.evidence()).doesNotContainKey("matchSource");
+        assertThat(r11.evidence()).doesNotContainKey("aliasMatch");
     }
 
     @Test
@@ -177,6 +233,11 @@ class R1RuleTest {
     }
 
     private static RuleDataProvider provider(PoiLookup lookup) {
+        return provider(lookup, null, Set.of(), null);
+    }
+
+    private static RuleDataProvider provider(PoiLookup lookup, String amapPoiId,
+                                             Set<String> aliases, String canonicalName) {
         return new RuleDataProvider() {
             @Override
             public List<CategoryRule> categoryRules() {
@@ -202,6 +263,16 @@ class R1RuleTest {
             @Override
             public PoiLookup poiLookupOf(TripInput trip, PlanItem item) {
                 return lookup;
+            }
+
+            @Override
+            public Set<String> aliasesOf(String id) {
+                return amapPoiId != null && amapPoiId.equals(id) ? aliases : Set.of();
+            }
+
+            @Override
+            public String canonicalNameOf(String id) {
+                return amapPoiId != null && amapPoiId.equals(id) ? canonicalName : null;
             }
 
             @Override
