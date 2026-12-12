@@ -81,7 +81,9 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
         this.dataSource = dataSource;
         this.objectMapper = objectMapper;
         this.configService = configService;
-        this.llmModelId = llmService == null ? "none" : llmService.modelId();
+        // 未配置 LLM 时写 none，避免审计误报「用了模型」
+        this.llmModelId = (llmService == null || !llmService.available())
+                ? "none" : llmService.modelId();
         this.engine = new ValidationEngine(configService.effective());
     }
 

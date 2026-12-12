@@ -62,8 +62,15 @@ public final class PasteTripParser {
      *
      * <p>用于 R2.1（声明通勤偏差）比对，写入 {@code declaredCommuteMin}。
      */
+    /**
+     * 声明通勤：{@code 通勤25分} / {@code 车程 25 分钟} / {@code commute 25min}。
+     *
+     * <p><b>歧义已消除</b>：{@code 公交} / {@code 地铁} 等交通方式词<b>不再</b>被当作通勤声明，
+     * 它们只影响 {@code transportMode}（见 {@link #TRANSPORT}）。
+     * 只有带数字的「通勤/车程/commute N 分」才写 {@code declaredCommuteMin}。
+     */
     private static final Pattern COMMUTE = Pattern.compile(
-            "(?:通勤|公交|车程|commute)\\s*(\\d{1,3})\\s*(?:分钟|分|min)?",
+            "(?:通勤|车程|commute)\\s*(\\d{1,3})\\s*(?:分钟|分|min)?",
             Pattern.CASE_INSENSITIVE);
 
     /**
@@ -73,7 +80,7 @@ public final class PasteTripParser {
      */
     private static final Pattern TRANSPORT = Pattern.compile(
             "(?:(?:交通|方式|transport)\\s*[:：]?\\s*)?"
-                    + "(TRANSIT|WALKING|DRIVING|自驾|步行|走路|打车|驾车|开车|打车|地铁|公交)",
+                    + "(TRANSIT|WALKING|DRIVING|自驾|步行|走路|打车|驾车|开车|地铁|公交)",
             Pattern.CASE_INSENSITIVE);
 
     /** POI 分隔符：箭头、顿号、逗号、分号、加号。 */
@@ -81,6 +88,9 @@ public final class PasteTripParser {
 
     /** 名称长度上限（与 CandidateItem / ItemInput 一致）。 */
     private static final int MAX_NAME_LENGTH = 128;
+
+    /** 声明通勤分钟上限（与 ItemInput.declaredCommuteMin 的 @Max 一致）。 */
+    private static final int MAX_COMMUTE_MIN = 600;
 
     private PasteTripParser() {
     }
@@ -236,6 +246,12 @@ public final class PasteTripParser {
                 declaredCommute = Integer.parseInt(commuteMatcher.group(1));
             } catch (NumberFormatException ex) {
                 declaredCommute = null;
+            }
+            if (declaredCommute != null
+                    && (declaredCommute < 0 || declaredCommute > MAX_COMMUTE_MIN)) {
+                throw new BizException(ErrorCode.UNPROCESSABLE,
+                        "第 " + lineNo + " 行：无法识别字段「通勤」（" + declaredCommute
+                                + " 分超出 0–" + MAX_COMMUTE_MIN + " 范围）");
             }
             content = content.replace(commuteMatcher.group(0), "").trim();
         }
