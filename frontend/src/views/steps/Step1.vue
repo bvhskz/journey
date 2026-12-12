@@ -5,7 +5,10 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import type { components } from '@/api/types.gen'
 import { createTrip, getTrip } from '@/api/trips'
 import { useTripStore } from '@/store/trip'
-import { PASTE_MAX_LEN, PASTE_SAMPLE, PHASE3_MOCK_ENABLED, importPaste, parsePreferences } from '@/demo/phase3Mock'
+import { PASTE_MAX_LEN, PASTE_SAMPLE, PHASE3_MOCK_ENABLED } from '@/demo/samples'
+import { importTrip,parsePreferences,extractPasteLineError} from "@/api/generation"
+import { isBizError} from "@/api/http"
+
 import { updateTripItems } from '@/api/validation'
 import CandidateDrawer from "@/components/CandidateDrawer.vue";
 
@@ -127,6 +130,18 @@ function validateBudget() {
   return true
 }
 
+// 真实 parse / import 都需要 tripId；还没有行程时先建 DRAFT（表单校验失败则抛错中断）
+async function ensureDraftTrip(): Promise<TripDto> {
+  if (currentTrip.value) return currentTrip.value
+  const valid = await formRef.value?.validate().catch(() => false)
+  if (!valid) throw new Error('FORM_INVALID')
+  if (!validateBudget()) throw new Error('BUDGET_INVALID')
+  const trip = await createTrip(buildCreatePayload())
+  setTrip(trip)
+  currentTrip.value = trip
+  return trip
+}
+
 async function onParsePreferences() {
   if (!form.extraPref.trim()) {
     ElMessage.warning('请先填写补充偏好')
@@ -135,7 +150,8 @@ async function onParsePreferences() {
   parsingPref.value = true
   prefHint.value = ''
   try {
-    const r = await parsePreferences(form.extraPref)
+    const trip = await ensureDraftTrip()
+    const r = await parsePreferences(trip.id, form.extraPref)
     if (r.degraded) {
       // degraded：保留原文，不写回任何字段，也不阻塞流程
       ElMessage.warning('解析失败，请手动选择节奏、预算与标签')
@@ -153,6 +169,10 @@ async function onParsePreferences() {
 
     prefHint.value = '已回填，请确认或修改后开始校验'
     ElMessage.success(prefHint.value)
+  } catch (e) {
+    // 表单校验 / 预算非法：ensureDraftTrip 抛的普通 Error，校验本身已提示，静默即可
+    if (e instanceof Error && (e.message === 'FORM_INVALID' || e.message === 'BUDGET_INVALID')) return
+    // 其余错误 http.ts 已 toast
   } finally {
     parsingPref.value = false
   }
@@ -256,21 +276,30 @@ async function onParsePaste() {
   }
   parsingPaste.value = true
   try {
-    const r = await importPaste(text)
-    if (!r.ok) {
-      // 原文不丢，错误按行号提示
-      pasteError.value = `第 ${r.lineNo} 行：无法识别字段 ${r.field}`
-      importRows.value = []
-      return
-    }
-    importRows.value = r.req.items.map((it, i) => ({
-      key: `imp-${i}`,
-      dayNo: it.dayNo,
-      name: it.poiName,
-      requestedStartTime: it.requestedStartTime ?? null,
-      fixedBooking: it.fixedBooking === true,
-    }))
+    const trip = await ensureDraftTrip()
+    const dto = await importTrip(trip.id, text)
+    // 把 TripDto.dayPlans 展平成可编辑的 importRows；说明行解析的时刻/预约由后端带回
+    importRows.value = (dto.dayPlans ?? [])
+        .flatMap(d => (d.items ?? []).map(it => ({
+          dayNo: d.orderNo,
+          name: it.poiName,
+          requestedStartTime: it.requestedStartTime ?? null,
+          fixedBooking: it.fixedBooking === true,
+        })))
+        .map((r, i) => ({ ...r, key: `imp-${i}` }))
     ElMessage.success('解析成功，请确认或修改后写入')
+  } catch (e) {
+    if (e instanceof Error && (e.message === 'FORM_INVALID' || e.message === 'BUDGET_INVALID')) return
+    // 后端 42201：从 message 提取「第 N 行：无法识别字段 X」，原文保留不丢
+    if (isBizError(e)) {
+      const lineErr = extractPasteLineError(e.message)
+      if (lineErr) {
+        pasteError.value = `第 ${lineErr.lineNo} 行：无法识别字段 ${lineErr.field}`
+        importRows.value = []
+        return
+      }
+    }
+    // 其余错误 http.ts 已 toast
   } finally {
     parsingPaste.value = false
   }

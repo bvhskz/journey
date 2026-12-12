@@ -18,6 +18,19 @@ vi.mock('@/api/validation', () => ({
     getReport:vi.fn(),
 }))
 
+const gen = vi.hoisted(() => ({
+    parsePreferences: vi.fn(),
+    importTrip: vi.fn(),
+}))
+vi.mock('@/api/generation', () => ({
+    parsePreferences: gen.parsePreferences,
+    importTrip: gen.importTrip,
+    extractPasteLineError: (message: string) => {
+        const m = /^第\s*(\d+)\s*行：无法识别字段\s*(.+)$/.exec(message ?? '')
+        return m ? { lineNo: Number(m[1]), field: m[2].trim() } : null
+    },
+}))
+
 interface Step1Vm {
     form: {
         extraPref: string
@@ -59,6 +72,11 @@ describe('Step1 解析偏好', () => {
     it('只粘贴 Day 1 时 days 仍覆盖行程全部天', async () => {
         api.createTrip.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
         api.updateTripItems.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
+        gen.importTrip.mockResolvedValue({
+            id: 1, days: 2, status: 'DRAFT', dayPlans: [
+                { orderNo: 1, items: [{ poiName: '陈家祠' }, { poiName: '沙面' }] },
+            ],
+        })
 
         const wrapper = await mountStep1()
         const vm = wrapper.vm as unknown as Record<string, unknown>
@@ -84,6 +102,10 @@ describe('Step1 解析偏好', () => {
     })
 
     it('解析成功后回填节奏/预算/标签', async () => {
+        api.createTrip.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
+        gen.parsePreferences.mockResolvedValue({
+            pace: 'EASY', budgetMin: 160, budgetMax: 240, tags: ['博物馆', '美食'], degraded: false,
+        })
         const wrapper = await mountStep1()
         const vm = wrapper.vm as unknown as Step1Vm
         vm.form.extraPref = '轻松点，喜欢博物馆和美食，人均 200 左右'
@@ -98,6 +120,10 @@ describe('Step1 解析偏好', () => {
     })
 
     it('degraded 时保留原文且不改任何字段', async () => {
+        api.createTrip.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
+        gen.parsePreferences.mockResolvedValue({
+            pace: null, budgetMin: null, budgetMax: null, tags: [], degraded: true,
+        })
         const wrapper = await mountStep1()
         const vm = wrapper.vm as unknown as Step1Vm
         vm.form.extraPref = '随便看看'

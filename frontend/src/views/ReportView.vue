@@ -5,7 +5,7 @@ import type { components } from '@/api/types.gen'
 import { useTripStore } from '@/store/trip'
 import { LEVEL_LABEL, LEVEL_TAG } from '@/constants'
 import type { Finding } from '@/constants'
-import { MOCK_REPORT, PHASE3_MOCK_ENABLED } from '@/demo/phase3Mock'
+import { MOCK_REPORT, PHASE3_MOCK_ENABLED } from '@/demo/samples'
 
 type Report = components['schemas']['Report']
 
