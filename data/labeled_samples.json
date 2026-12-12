@@ -547,7 +547,7 @@
       "expected": [
         {
           "ruleCode": "R1.1",
-          "level": "FAIL",
+          "level": "PASS",
           "itemRef": {
             "dayNo": 1,
             "orderNo": 1
@@ -556,7 +556,8 @@
             "inputName": "广东民间工艺博物馆",
             "candidateName": "陈家祠",
             "similarity": 0.0,
-            "threshold": 0.6
+            "threshold": 0.6,
+            "matchSource": "ALIAS"
           }
         }
       ],

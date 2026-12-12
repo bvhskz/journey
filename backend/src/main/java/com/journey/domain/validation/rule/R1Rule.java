@@ -69,7 +69,7 @@ public final class R1Rule {
                 }
                 Ranked ranked = rank(item, lookup.candidates());
                 if (config.ruleR11Enabled()) {
-                    findings.add(r11(day, item, lookup, ranked));
+                    findings.add(r11(day, item, lookup, ranked, data));
                 }
                 if (config.ruleR12Enabled()) {
                     findings.add(r12(trip, day, item, lookup, ranked));
@@ -81,7 +81,8 @@ public final class R1Rule {
 
     // ------------------------------------------------------------ R1.1
 
-    private Finding r11(DayPlan day, PlanItem item, PoiLookup lookup, Ranked ranked) {
+    private Finding r11(DayPlan day, PlanItem item, PoiLookup lookup, Ranked ranked,
+                        RuleDataProvider data) {
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("inputName", item.poiName());
         evidence.put("normalizedInput", NameUtil.normalize(item.poiName()));
@@ -104,7 +105,20 @@ public final class R1Rule {
             evidence.put("amapPoiId", best.candidate().amapPoiId());
         }
 
-        boolean pass = best != null && similarity >= config.similarityThreshold();
+        // 别名命中是「精确名称匹配」，不是「ID 相同」：虚构名 + 真实 ID 仍会走 JW 判 fail。
+        String aliasPoiId = aliasMatchedPoiId(data, ranked, item);
+        boolean aliasMatch = aliasPoiId != null;
+        if (aliasMatch) {
+            evidence.put("matchSource", "ALIAS");
+            evidence.put("aliasMatch", true);
+            String canonicalName = data.canonicalNameOf(aliasPoiId);
+            if (canonicalName != null && !canonicalName.isBlank()) {
+                evidence.put("canonicalName", canonicalName);
+            }
+        }
+
+        boolean pass = aliasMatch
+                || (best != null && similarity >= config.similarityThreshold());
         return finding(day, item, RuleCode.R1_1,
                 pass ? FindingLevel.PASS : FindingLevel.FAIL,
                 evidence,
@@ -189,6 +203,33 @@ public final class R1Rule {
             result.add(node);
         }
         return result;
+    }
+
+    /**
+     * 规范化后的精确别名匹配：输入名等于任一候选所属 POI 的 canonicalName/alias。
+     *
+     * <p>只按「名称 + 该候选的 amapPoiId」匹配；<b>不得</b>因为输入项与候选 ID 相同就通过，
+     * 否则虚构名 + 真实 ID（L12）会被误判。
+     *
+     * @return 命中的候选 amapPoiId；未命中返回 null
+     */
+    private static String aliasMatchedPoiId(RuleDataProvider data, Ranked ranked, PlanItem item) {
+        String input = NameUtil.normalize(item.poiName());
+        if (input.isEmpty()) {
+            return null;
+        }
+        for (Scored scored : ranked.scored()) {
+            String amapId = scored.candidate().amapPoiId();
+            if (amapId == null || amapId.isBlank()) {
+                continue;
+            }
+            for (String alias : data.aliasesOf(amapId)) {
+                if (input.equals(NameUtil.normalize(alias))) {
+                    return amapId;
+                }
+            }
+        }
+        return null;
     }
 
     // ------------------------------------------------------------ 工具

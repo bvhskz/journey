@@ -64,22 +64,30 @@ public class JpaRuleDataProvider implements RuleDataProvider, RuleDataSnapshotSo
     private final ObjectMapper objectMapper;
     private final CommuteFixture commuteFixture;
     private final TagMapping tagMapping;
+    private final AliasMapping aliasMapping;
 
     @Autowired
     public JpaRuleDataProvider(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
-        this.jdbcTemplate = jdbcTemplate;
-        this.objectMapper = objectMapper;
-        this.commuteFixture = CommuteFixture.load(objectMapper);
-        this.tagMapping = TagMapping.load(objectMapper);
+        this(jdbcTemplate, objectMapper,
+                CommuteFixture.load(objectMapper), TagMapping.load(objectMapper),
+                AliasMapping.load(objectMapper));
     }
 
     /** 供单测注入固定 fixture / 映射。 */
     JpaRuleDataProvider(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper,
                         CommuteFixture commuteFixture, TagMapping tagMapping) {
+        this(jdbcTemplate, objectMapper, commuteFixture, tagMapping, AliasMapping.empty());
+    }
+
+    /** 供单测注入固定 fixture / 映射（含别名表）。 */
+    JpaRuleDataProvider(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper,
+                        CommuteFixture commuteFixture, TagMapping tagMapping,
+                        AliasMapping aliasMapping) {
         this.jdbcTemplate = jdbcTemplate;
         this.objectMapper = objectMapper;
         this.commuteFixture = commuteFixture;
         this.tagMapping = tagMapping;
+        this.aliasMapping = aliasMapping;
     }
 
     // ------------------------------------------------------------ 快照
@@ -101,7 +109,7 @@ public class JpaRuleDataProvider implements RuleDataProvider, RuleDataSnapshotSo
         log.debug("Rule data snapshot: rules={}, knowledge={}, openPeriods={}",
                 rules.size(), knowledge.byAmapId().size(), openPeriods.size());
         return new ValidationDataSnapshot(
-                List.copyOf(rules), knowledge, openPeriods, commuteFixture, tagMapping);
+                List.copyOf(rules), knowledge, openPeriods, commuteFixture, tagMapping, aliasMapping);
     }
 
     private List<CategoryRule> loadCategoryRules() {
@@ -225,6 +233,16 @@ public class JpaRuleDataProvider implements RuleDataProvider, RuleDataSnapshotSo
     }
 
     @Override
+    public Set<String> aliasesOf(String amapPoiId) {
+        return aliasMapping.aliasesOf(amapPoiId);
+    }
+
+    @Override
+    public String canonicalNameOf(String amapPoiId) {
+        return aliasMapping.canonicalNameOf(amapPoiId);
+    }
+
+    @Override
     public PriceRange priceOf(PlanItem item) {
         PoiKnowledge knowledge = loadSnapshot().knowledge().find(item);
         return knowledge == null ? null : knowledge.price();
@@ -243,7 +261,8 @@ public class JpaRuleDataProvider implements RuleDataProvider, RuleDataSnapshotSo
             KnowledgeIndex knowledge,
             Map<String, Map<Integer, List<OpenPeriodRow>>> openPeriods,
             CommuteFixture commute,
-            TagMapping tags
+            TagMapping tags,
+            AliasMapping aliases
     ) {
 
         /** 只读快照的 RuleDataProvider：不做任何数据库访问。 */
@@ -328,6 +347,16 @@ public class JpaRuleDataProvider implements RuleDataProvider, RuleDataSnapshotSo
             PoiKnowledge knowledge = snapshot.knowledge().find(item);
             return snapshot.tags().tagsOf(item,
                     knowledge == null ? null : knowledge.categoryRuleKey());
+        }
+
+        @Override
+        public Set<String> aliasesOf(String amapPoiId) {
+            return snapshot.aliases().aliasesOf(amapPoiId);
+        }
+
+        @Override
+        public String canonicalNameOf(String amapPoiId) {
+            return snapshot.aliases().canonicalNameOf(amapPoiId);
         }
 
         @Override

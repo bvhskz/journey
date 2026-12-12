@@ -38,7 +38,7 @@
       "threshold": 0.6,
       "expectedLevel": "FAIL",
       "boundary": false,
-      "note": "别名与正式名低相似，需人工知识库兜底"
+      "note": "别名与正式名低相似，需人工知识库兜底；规则层由 alias_mapping 兜底：陈家祠/陈氏书院 → 广东民间工艺博物馆"
     },
     {
       "caseId": "N03",
