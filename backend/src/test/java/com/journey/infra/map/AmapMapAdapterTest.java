@@ -40,9 +40,15 @@ class AmapMapAdapterTest {
     private final List<String> receivedPaths = new ArrayList<>();
     private final List<Map<String, String>> receivedQueries = new ArrayList<>();
     private final AtomicInteger hits = new AtomicInteger();
+    private volatile int forceStatus = 200;
+    private volatile int delayMs = 0;
+    private volatile byte[] rawBytes = null;
 
     @BeforeEach
     void startServer() throws IOException {
+        forceStatus = 200;
+        delayMs = 0;
+        rawBytes = null;
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", this::handle);
         server.start();
@@ -58,11 +64,23 @@ class AmapMapAdapterTest {
         String raw = exchange.getRequestURI().getRawQuery();
         receivedPaths.add(exchange.getRequestURI().getPath());
         receivedQueries.add(parseQuery(raw));
+        if (delayMs > 0) {
+            try {
+                Thread.sleep(delayMs);
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        }
         int n = hits.incrementAndGet();
-        String response = responder.apply(n, exchange.getRequestURI().getPath(), parseQuery(raw));
-        byte[] body = response.getBytes(StandardCharsets.UTF_8);
-        exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
-        exchange.sendResponseHeaders(200, body.length);
+        byte[] body;
+        if (rawBytes != null) {
+            body = rawBytes;
+        } else {
+            String response = responder.apply(n, exchange.getRequestURI().getPath(), parseQuery(raw));
+            body = response.getBytes(StandardCharsets.UTF_8);
+        }
+        exchange.getResponseHeaders().set("Content-Type", "application/octet-stream");
+        exchange.sendResponseHeaders(forceStatus, body.length);
         exchange.getResponseBody().write(body);
         exchange.close();
     }
@@ -209,11 +227,22 @@ class AmapMapAdapterTest {
 
     @Test
     void directionDefaultsToTransitAndRequiresCity() {
+        // P2：缺 city 是调用方参数错误，不再是 AMAP_TIMEOUT
         assertThatThrownBy(() -> adapter("k").direction(new RouteQuery(
                 new MapPoint(113.1, 23.1), new MapPoint(113.2, 23.2), null, null)))
-                .isInstanceOf(MapServiceException.class)
-                .extracting(e -> ((MapServiceException) e).reason())
-                .isEqualTo(UnknownReason.AMAP_TIMEOUT);
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void directionNoRouteReturnsNull() {
+        // P1：高德成功但无路径 → null（D-3.7 记负缓存），不是异常
+        responder = (hit, path, query) -> ok("\"route\":{\"paths\":[]}");
+        assertThat(adapter("k").direction(new RouteQuery(
+                new MapPoint(113.1, 23.1), new MapPoint(113.2, 23.2), "WALKING", "广州"))).isNull();
+
+        responder = (hit, path, query) -> ok("\"route\":{\"transits\":[]}");
+        assertThat(adapter("k").direction(new RouteQuery(
+                new MapPoint(113.1, 23.1), new MapPoint(113.2, 23.2), "TRANSIT", "广州"))).isNull();
     }
 
     // --------------------------------------------------------------- failures
@@ -252,6 +281,29 @@ class AmapMapAdapterTest {
     }
 
     @Test
+    void serverErrorRetriesThenMapsToTimeout() {
+        forceStatus = 500;
+        assertThatThrownBy(() -> adapter("k").searchPoi(
+                new PoiSearchQuery("x", null, null, null, null, null, null)))
+                .isInstanceOf(MapServiceException.class)
+                .extracting(e -> ((MapServiceException) e).reason())
+                .isEqualTo(UnknownReason.AMAP_TIMEOUT);
+        assertThat(hits.get()).isEqualTo(3); // 首试 + 2 重试
+    }
+
+    @Test
+    void timeoutRetriesThenMapsToTimeout() {
+        delayMs = 600; // 超过 adapter 的 2s? 不，用更短超时单独构造
+        AmapMapAdapter shortAdapter = new AmapMapAdapter("k", baseUrl,
+                Duration.ofMillis(80), 2, new ObjectMapper(), java.net.http.HttpClient.newHttpClient());
+        assertThatThrownBy(() -> shortAdapter.searchPoi(
+                new PoiSearchQuery("x", null, null, null, null, null, null)))
+                .isInstanceOf(MapServiceException.class)
+                .extracting(e -> ((MapServiceException) e).reason())
+                .isEqualTo(UnknownReason.AMAP_TIMEOUT);
+    }
+
+    @Test
     void retrySucceedsAfterParseFailure() {
         responder = new Responder() {
             @Override
@@ -268,14 +320,40 @@ class AmapMapAdapterTest {
     // ------------------------------------------------------------- staticMap
 
     @Test
-    void staticMapUrlContainsKeyAndBounds() {
-        String url = adapter("secret").staticMapUrl(113.245448, 23.12715, 15, 400);
-        assertThat(url).startsWith(baseUrl + "/v3/staticmap?")
-                .contains("location=113.245448%2C23.127150")
+    void staticMapProxyPathNeverContainsKey() {
+        // P0-1：对外路径不含 Key；Key 只留在服务端取图请求里
+        String path = adapter("secret").staticMapProxyPath(113.245448, 23.12715, 15, 400);
+        assertThat(path).startsWith("/api/map/staticmap?")
+                .contains("lng=113.245448")
+                .contains("lat=23.127150")
                 .contains("zoom=15")
-                .contains("size=400x400")
-                .contains("key=secret");
-        assertThatThrownBy(() -> adapter("k").staticMapUrl(113.2, 23.1, 2, 400))
+                .contains("size=400")
+                .doesNotContain("key")
+                .doesNotContain("secret");
+        assertThatThrownBy(() -> adapter("k").staticMapProxyPath(113.2, 23.1, 2, 400))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void staticMapPngFetchesBytesWithKeyServerSide() {
+        rawBytes = new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10};
+        byte[] png = adapter("secret").staticMapPng(113.245448, 23.12715, 15, 400);
+        assertThat(png).containsExactly(rawBytes);
+        assertThat(receivedPaths).containsExactly("/v3/staticmap");
+        // Key 出现在发往高德的服务端请求中，但绝不在返回值里
+        assertThat(receivedQueries.get(0)).containsEntry("key", "secret")
+                .containsEntry("size", "400x400")
+                .containsEntry("location", "113.245448,23.127150");
+        assertThat(png).doesNotContain("secret".getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void staticMapPngMapsHttpErrors() {
+        forceStatus = 503;
+        assertThatThrownBy(() -> adapter("k").staticMapPng(113.2, 23.1, 15, 400))
+                .isInstanceOf(MapServiceException.class)
+                .extracting(e -> ((MapServiceException) e).reason())
+                .isEqualTo(UnknownReason.AMAP_TIMEOUT);
+        assertThat(hits.get()).isEqualTo(3);
     }
 }

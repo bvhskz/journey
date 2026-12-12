@@ -35,8 +35,9 @@ import tools.jackson.databind.ObjectMapper;
  * 高德 Web 服务适配器（B-3.6）。
  *
  * <p>实现 {@link PoiSearchService}（searchPoi / detail）与 {@link RouteProvider}
- * （direction），另外提供 {@link #staticMapUrl(double, double, int, int)} 生成静态地图 URL
- * （静态图按 M7 由前端/代理层使用，本适配器只产出签名 URL，不做图片落库）。
+ * （direction），另外提供静态图代理路径 {@link #staticMapProxyPath(double, double, int, int)}
+ * 与后端取图 {@link #staticMapPng(double, double, int, int)}。按详设「前端不直接持有第三方
+ * Web Service Key」：对外只暴露不含 Key 的后端代理路径，Key 只在服务端取图请求中使用。
  *
  * <p><b>密钥红线</b>：Key 只从 {@code AMAP_KEY} 环境变量读取，不写入仓库、不写入
  * application.yml 默认值、不打印到日志；未配置时 {@link #available()} 返回 false，
@@ -205,10 +206,9 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
         params.put("key", apiKey);
         params.put("output", "json");
         if ("TRANSIT".equals(mode)) {
-            // 公交详尽规划要求城市；缺失时按外部失败处理，交给规则记 unknown
+            // 公交详尽规划要求城市；缺失属于调用方参数错误（P2 建议），不是外部超时
             if (query.city() == null || query.city().isBlank()) {
-                throw new MapServiceException(UnknownReason.AMAP_TIMEOUT,
-                        "direction: TRANSIT requires city");
+                throw new IllegalArgumentException("direction: TRANSIT requires city");
             }
             params.put("city", query.city());
             params.put("cityd", query.city());
@@ -228,9 +228,10 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
         } else if (pathNode != null && pathNode.isArray() && !pathNode.isEmpty()) {
             chosen = pathNode.get(0);
         }
+        // P1：高德成功但无可用路径属于「无路线」语义，返回 null 交给 D-3.7 记负缓存 30min；
+        // 与真正的外部超时/限流（由 requestJson 抛 MapServiceException）区分开。
         if (chosen == null) {
-            throw new MapServiceException(UnknownReason.AMAP_TIMEOUT,
-                    "direction: no route returned");
+            return null;
         }
 
         long durationSec = asLong(chosen.get("duration"));
@@ -239,8 +240,7 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
             distanceMeters = asLong(route.get("distance"));
         }
         if (durationSec <= 0) {
-            throw new MapServiceException(UnknownReason.AMAP_TIMEOUT,
-                    "direction: missing duration");
+            return null;
         }
         // 域接口口径：秒向上取整为分钟
         int durationMin = (int) Math.ceil(durationSec / 60.0);
@@ -250,22 +250,45 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
     // ------------------------------------------------------------ STATIC MAP
 
     /**
-     * 生成高德静态地图 URL（不落库、不走缓存；M7 前端/代理层按需调用）。
+     * 返回<b>不含 Key</b> 的后端静态图代理路径，供前端/报告页调用（P0-1）。
+     *
+     * <p>前端只持有此相对路径，由后端控制器接收后调用 {@link #staticMapPng} 取图；
+     * 第三方 Web Service Key 永不下发到浏览器。本适配器不注册 HTTP 端点（属 D/C 接线）。
      *
      * @param zoom 缩放级别 3–17
      * @param size 宽×高，各不超过 1024
      */
-    public String staticMapUrl(double lng, double lat, int zoom, int size) {
-        requireKey("staticMapUrl");
-        if (zoom < 3 || zoom > 17 || size <= 0 || size > 1024) {
-            throw new IllegalArgumentException("staticMapUrl: invalid zoom or size");
-        }
+    public String staticMapProxyPath(double lng, double lat, int zoom, int size) {
+        validateStaticMap(zoom, size);
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("lng", String.format(Locale.ROOT, "%.6f", lng));
+        params.put("lat", String.format(Locale.ROOT, "%.6f", lat));
+        params.put("zoom", String.valueOf(zoom));
+        params.put("size", String.valueOf(size));
+        return "/api/map/staticmap?" + encodeParams(params);
+    }
+
+    /**
+     * 后端调用 {@code /v3/staticmap} 取图返回 PNG 字节（P0-1 替代暴露 Key 的 URL）。
+     *
+     * <p>Key 只在此处的服务端请求参数中出现；返回的是图片字节，不含任何 Key。
+     * 静态图不落库、不走缓存；错误码复用 {@link #requestBytes} 的统一映射。
+     */
+    public byte[] staticMapPng(double lng, double lat, int zoom, int size) {
+        requireKey("staticMapPng");
+        validateStaticMap(zoom, size);
         Map<String, String> params = new LinkedHashMap<>();
         params.put("location", String.format(Locale.ROOT, "%.6f,%.6f", lng, lat));
         params.put("zoom", String.valueOf(zoom));
         params.put("size", size + "x" + size);
         params.put("key", apiKey);
-        return baseUrl + "/v3/staticmap?" + encodeParams(params);
+        return requestBytes("/v3/staticmap", params, "staticMapPng");
+    }
+
+    private static void validateStaticMap(int zoom, int size) {
+        if (zoom < 3 || zoom > 17 || size <= 0 || size > 1024) {
+            throw new IllegalArgumentException("staticMap: invalid zoom or size");
+        }
     }
 
     // --------------------------------------------------------------- helpers
@@ -314,6 +337,55 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
                 last = new MapServiceException(ex.reason,
                         operation + " failed: " + ex.getMessage(), ex.cause);
                 // 限流在 HTTP 层已给出明确原因，不再重试；超时/5xx/解析失败重试
+                if (ex.reason == UnknownReason.RATE_LIMITED) {
+                    throw last;
+                }
+                if (attempt < attempts) {
+                    backoff(attempt);
+                }
+            } catch (java.net.http.HttpTimeoutException ex) {
+                last = new MapServiceException(UnknownReason.AMAP_TIMEOUT,
+                        operation + " timeout after " + timeout.toSeconds() + "s", ex);
+                if (attempt < attempts) {
+                    backoff(attempt);
+                }
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                throw new MapServiceException(UnknownReason.AMAP_TIMEOUT,
+                        operation + " interrupted", ex);
+            } catch (java.io.IOException ex) {
+                last = new MapServiceException(UnknownReason.AMAP_TIMEOUT,
+                        operation + " io error: " + ex.getClass().getSimpleName(), ex);
+                if (attempt < attempts) {
+                    backoff(attempt);
+                }
+            }
+        }
+        throw last == null
+                ? new MapServiceException(UnknownReason.AMAP_TIMEOUT, operation + " failed")
+                : last;
+    }
+
+    /** 二进制 GET（静态图）：统一 3 次尝试 + HTTP 错误码映射；高德成功返回图片字节。 */
+    private byte[] requestBytes(String path, Map<String, String> params, String operation) {
+        URI uri = URI.create(baseUrl + path + "?" + encodeParams(params));
+        MapServiceException last = null;
+        for (int attempt = 1; attempt <= attempts; attempt++) {
+            try {
+                HttpRequest request = HttpRequest.newBuilder(uri).timeout(timeout).GET().build();
+                HttpResponse<byte[]> response = httpClient.send(request,
+                        HttpResponse.BodyHandlers.ofByteArray());
+                int statusCode = response.statusCode();
+                if (statusCode == 429) {
+                    throw new HttpFailure(UnknownReason.RATE_LIMITED, "http 429", null);
+                }
+                if (statusCode / 100 != 2) {
+                    throw new HttpFailure(UnknownReason.AMAP_TIMEOUT, "http " + statusCode, null);
+                }
+                return response.body();
+            } catch (HttpFailure ex) {
+                last = new MapServiceException(ex.reason,
+                        operation + " failed: " + ex.getMessage(), ex.cause);
                 if (ex.reason == UnknownReason.RATE_LIMITED) {
                     throw last;
                 }
