@@ -2,6 +2,7 @@ package com.journey.domain.validation.rule;
 
 import com.journey.domain.enums.FindingLevel;
 import com.journey.domain.enums.RuleCode;
+import com.journey.domain.enums.UnknownReason;
 import com.journey.domain.validation.data.OpenPeriodInfo;
 import com.journey.domain.validation.data.OpenSegment;
 import com.journey.domain.validation.data.RuleDataProvider;
@@ -16,29 +17,42 @@ import com.journey.domain.validation.model.PlanItem;
 import com.journey.domain.validation.model.TripInput;
 import com.journey.domain.validation.util.TimeUtil;
 
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * R2.3 开放时间窗与 R2.4 单日总时长（阶段二本地规则）。
+ * R2.1–R2.4 时空可行性规则。
  *
- * <p>R2.3 按项判定：整段游览必须落在<b>同一</b>开放段内且开始不晚于 lastEntry；
+ * <p><b>R2.1 通勤时耗</b>：仅当 {@code declaredCommuteMin} 有值时比较声明值与调度实算值，
+ * |Δ| &gt; 阈值（初始 10 分钟）warn；无声明 N/A；路径失败 unknown。
+ *
+ * <p><b>R2.2 到达时刻</b>：仅当 {@code requestedStartTime} 有值时判定，
+ * requested &lt; earliest 判 fail；无请求 N/A；路径失败 unknown。
+ *
+ * <p><b>R2.3 开放时间窗</b>：整段游览必须落在同一开放段内且开始不晚于 lastEntry；
  * 闭馆日 fail；缺开放数据或路径失败 unknown。
  *
- * <p>R2.4 按天判定：daySpan = 最后一项 computedEnd − dayStartTime，超过节奏预算 fail；
- * 空日 N/A；缺 origin 或任一段路径失败 unknown。组件和与 idleMin 只进证据。
+ * <p><b>R2.4 单日总时长</b>：daySpan = 最后一项 computedEnd − dayStartTime，超过节奏预算 fail；
+ * 空日 N/A；缺 origin 或任一段路径失败 unknown。
+ *
+ * <p>R2.1/R2.2 仅在 {@link RuleDataProvider#supportsNetworkRules()} 为 true 时产出，
+ * 阶段二本地夹具保持零变化；R2.3/R2.4 不依赖联网能力。
  */
 public final class R2Rule {
 
+    static final int PENALTY_R2_1_WARN = 4;
+    static final int PENALTY_R2_2_FAIL = 12;
     static final int PENALTY_R2_3_FAIL = 12;
     static final int PENALTY_R2_4_FAIL = 10;
+    static final int ATTEMPTS = 3;
 
     private final EngineConfig config;
 
     public R2Rule(EngineConfig config) {
-        this.config = config;
+        this.config = config == null ? EngineConfig.defaults() : config;
     }
 
     public List<Finding> validate(TripInput trip, ScheduleResult schedule, RuleDataProvider data) {
@@ -47,13 +61,104 @@ public final class R2Rule {
             if (day.originMissing()) {
                 findings.add(missingOrigin(day));
             }
-            for (ItemSchedule item : day.items()) {
+            List<ItemSchedule> items = day.items();
+            for (int i = 0; i < items.size(); i++) {
+                ItemSchedule item = items.get(i);
+                if (data.supportsNetworkRules()) {
+                    Finding r21 = r21(trip, day, items, i);
+                    if (r21 != null) {
+                        findings.add(r21);
+                    }
+                    Finding r22 = r22(day, items, i);
+                    if (r22 != null) {
+                        findings.add(r22);
+                    }
+                }
                 findings.add(r23(day, item, data));
             }
             findings.add(r24(trip, day));
         }
         return findings;
     }
+
+    // ------------------------------------------------------------ R2.1 通勤时耗
+
+    private Finding r21(TripInput trip, DaySchedule day, List<ItemSchedule> items, int index) {
+        if (!config.ruleR21Enabled()) {
+            return null;
+        }
+        ItemSchedule item = items.get(index);
+        PlanItem planItem = item.item();
+        Map<String, Object> evidence = new LinkedHashMap<>();
+        evidence.put("actualMode", actualMode(trip, planItem));
+
+        Integer declared = planItem.declaredCommuteMin();
+        if (declared == null) {
+            evidence.put("declaredCommuteMin", null);
+            evidence.put("reason", "NO_DECLARATION");
+            return itemFinding(day, item, RuleCode.R2_1, FindingLevel.NA, evidence, null, 0);
+        }
+        evidence.put("declaredCommuteMin", declared);
+
+        if (item.pathFailed() || item.commuteMin() == null) {
+            addUnknown(evidence, day.pathFailureReason());
+            return itemFinding(day, item, RuleCode.R2_1, FindingLevel.UNKNOWN, evidence,
+                    "路径不可用：通勤偏差暂无法判定", 0);
+        }
+
+        int actual = item.commuteMin();
+        int delta = Math.abs(declared - actual);
+        evidence.put("actualCommuteMin", actual);
+        evidence.put("actualLeg", legName(trip, items, index));
+        evidence.put("deltaMin", delta);
+        evidence.put("thresholdMin", config.commuteDeviationThreshold());
+
+        boolean warn = delta > config.commuteDeviationThreshold();
+        return itemFinding(day, item, RuleCode.R2_1,
+                warn ? FindingLevel.WARN : FindingLevel.PASS,
+                evidence,
+                warn ? "声明通勤与实算偏差 " + delta + " 分钟：请核实声明值或调整交通方式" : null,
+                warn ? PENALTY_R2_1_WARN : 0);
+    }
+
+    // ------------------------------------------------------------ R2.2 到达时刻
+
+    private Finding r22(DaySchedule day, List<ItemSchedule> items, int index) {
+        if (!config.ruleR22Enabled()) {
+            return null;
+        }
+        ItemSchedule item = items.get(index);
+        PlanItem planItem = item.item();
+        Map<String, Object> evidence = new LinkedHashMap<>();
+        evidence.put("dayStart", dayStartText(day));
+
+        LocalTime requested = planItem.requestedStartTime();
+        if (requested == null) {
+            evidence.put("requestedStartTime", null);
+            evidence.put("reason", "NO_REQUEST");
+            evidence.put("earliestStartTime", item.earliestStartText());
+            return itemFinding(day, item, RuleCode.R2_2, FindingLevel.NA, evidence, null, 0);
+        }
+        evidence.put("requestedStartTime", TimeUtil.formatHm(requested));
+
+        if (item.pathFailed() || item.earliestStartMin() == null) {
+            evidence.put("earliestStartTime", null);
+            addUnknown(evidence, day.pathFailureReason());
+            return itemFinding(day, item, RuleCode.R2_2, FindingLevel.UNKNOWN, evidence,
+                    "路径不可用：请求时刻暂无法判定", 0);
+        }
+
+        evidence.put("earliestStartTime", item.earliestStartText());
+        boolean fail = TimeUtil.minutesOf(requested) < item.earliestStartMin();
+        return itemFinding(day, item, RuleCode.R2_2,
+                fail ? FindingLevel.FAIL : FindingLevel.PASS,
+                evidence,
+                fail ? "请求时刻早于最早可行时刻 " + item.earliestStartText()
+                        + "：请推迟或调整前一天项目" : null,
+                fail ? PENALTY_R2_2_FAIL : 0);
+    }
+
+    // ------------------------------------------------------------ R2.3 开放时间窗
 
     private Finding r23(DaySchedule day, ItemSchedule item, RuleDataProvider data) {
         PlanItem planItem = item.item();
@@ -62,6 +167,7 @@ public final class R2Rule {
 
         if (item.pathFailed()) {
             evidence.put("reason", "PATH_FAILED");
+            addUnknown(evidence, day.pathFailureReason());
             return finding(day, planItem, RuleCode.R2_3, FindingLevel.UNKNOWN,
                     evidence, null, 0, item.category().durationSource());
         }
@@ -116,6 +222,8 @@ public final class R2Rule {
                 item.category().durationSource());
     }
 
+    // ------------------------------------------------------------ R2.4 单日总时长
+
     private Finding r24(TripInput trip, DaySchedule day) {
         Map<String, Object> evidence = new LinkedHashMap<>();
         if (day.empty()) {
@@ -128,6 +236,7 @@ public final class R2Rule {
         }
         if (day.pathFailed() || day.daySpanMin() == null) {
             evidence.put("reason", "PATH_FAILED");
+            addUnknown(evidence, day.pathFailureReason());
             return dayFinding(day, RuleCode.R2_4, FindingLevel.UNKNOWN, evidence, null, 0);
         }
 
@@ -154,6 +263,15 @@ public final class R2Rule {
         evidence.put("reason", "MISSING_ORIGIN");
         return dayFinding(day, RuleCode.MISSING_ORIGIN, FindingLevel.WARN, evidence,
                 "补充出发地以获得通勤与单日跨度判定", 0);
+    }
+
+    // ------------------------------------------------------------ 工具
+
+    private Finding itemFinding(DaySchedule day, ItemSchedule item, RuleCode ruleCode,
+                                FindingLevel level, Map<String, Object> evidence,
+                                String suggestion, int penalty) {
+        return finding(day, item.item(), ruleCode, level, evidence, suggestion, penalty,
+                item.category().durationSource());
     }
 
     private Finding finding(DaySchedule day, PlanItem item, RuleCode ruleCode,
@@ -183,6 +301,35 @@ public final class R2Rule {
                 penalty,
                 false,
                 null);
+    }
+
+    private static void addUnknown(Map<String, Object> evidence, UnknownReason reason) {
+        if (reason != null) {
+            evidence.put("unknownReason", reason.name());
+            evidence.put("attempts", ATTEMPTS);
+        } else {
+            evidence.put("reason", "PATH_FAILED");
+        }
+    }
+
+    private static String actualMode(TripInput trip, PlanItem item) {
+        String mode = item.transportMode();
+        if (mode == null || mode.isBlank()) {
+            mode = trip.transportMode();
+        }
+        return mode == null || mode.isBlank() ? "TRANSIT" : mode;
+    }
+
+    private static String legName(TripInput trip, List<ItemSchedule> items, int index) {
+        String from;
+        if (index > 0) {
+            from = items.get(index - 1).item().poiName();
+        } else {
+            from = trip.origin() == null ? null : trip.origin().name();
+        }
+        String to = items.get(index).item().poiName();
+        return (from == null || from.isBlank() ? "出发地" : from) + "→"
+                + (to == null ? "" : to);
     }
 
     private static List<Map<String, Object>> segmentsEvidence(List<OpenSegment> segments) {

@@ -176,7 +176,7 @@ public class B26Replay {
                 }
                 dayPlans.add(new DayPlan(dno, date, start, its));
             }
-            TripInput input = new TripInput(null, pace, bmin, bmax, tags, origin, transport, dayPlans);
+            TripInput input = new TripInput(null, "广州", pace, bmin, bmax, tags, origin, transport, dayPlans);
             RuleDataProvider provider = buildProvider(legs.getOrDefault(caseId, Map.of()));
             ValidationResult result = new ValidationEngine().validate(input, provider);
             results.put(caseId, result.findings());

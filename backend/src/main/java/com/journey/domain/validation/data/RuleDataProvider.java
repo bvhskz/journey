@@ -13,6 +13,10 @@ import java.util.Set;
  *
  * <p>阶段二由应用层实现为内存/固定夹具或 JPA 仓储查询；规则引擎本身只依赖本接口，
  * 不直接访问数据库、缓存或知识库，保证单测可复现。
+ *
+ * <p><b>阶段三 3.5 扩展</b>：R1.1/R1.2 需要 POI 检索，R2.1/R2.2 需要带失败原因的通勤结果。
+ * 联网实现（D 的 3.7）覆写 {@link #supportsNetworkRules()}、{@link #poiLookupOf} 与
+ * {@link #commuteOutcome}；阶段二夹具保持默认值，不产出联网规则发现。
  */
 public interface RuleDataProvider {
 
@@ -38,6 +42,36 @@ public interface RuleDataProvider {
      * @return 通勤分钟；返回 null 表示路径不可用（该项及后续时刻置空）
      */
     Integer commuteMinutes(TripInput trip, DayPlan day, PlanItem previous, PlanItem current);
+
+    /**
+     * 通勤结果（含失败原因），调度器使用。默认包装 {@link #commuteMinutes}：
+     * 返回 null 视为本地路径失败（无外部原因码）。
+     *
+     * <p>联网实现覆写本方法，失败时返回 {@link CommuteOutcome#failed} 携带原因码，
+     * 供 R2.1/R2.2/R2.3/R2.4 写入 {@code evidence.unknownReason}。
+     */
+    default CommuteOutcome commuteOutcome(TripInput trip, DayPlan day,
+                                          PlanItem previous, PlanItem current) {
+        Integer minutes = commuteMinutes(trip, day, previous, current);
+        return minutes == null ? CommuteOutcome.failed(null) : CommuteOutcome.ok(minutes);
+    }
+
+    /**
+     * 单项 POI 检索（R1.1/R1.2）。default 表示未接入：规则不产出 R1 发现。
+     */
+    default PoiLookup poiLookupOf(TripInput trip, PlanItem item) {
+        return PoiLookup.unsupported();
+    }
+
+    /**
+     * 是否启用联网规则（R1.1/R1.2/R2.1/R2.2）。
+     *
+     * <p>联网实现必须覆写为 {@code true}；阶段二本地夹具保持 {@code false}，
+     * 避免历史场景因新增 R2.1/R2.2 的 N/A 发现而回归。
+     */
+    default boolean supportsNetworkRules() {
+        return false;
+    }
 
     /**
      * 行程项可匹配的偏好标签（R4.1）。

@@ -66,6 +66,7 @@ public class SnapshotTripInputParser {
 
         return new TripInput(
                 root.path("tripId").asLong(0L),
+                firstText(root, "destination", "destinationCity"),
                 textOrNull(root, "pace"),
                 intOrNull(root, "budgetMin"),
                 intOrNull(root, "budgetMax"),
@@ -149,6 +150,17 @@ public class SnapshotTripInputParser {
             }
         }
         return result;
+    }
+
+    /** 依次读取第一个非空文本字段；用于兼容 {@code destination} / {@code destinationCity}。 */
+    private static String firstText(JsonNode root, String... keys) {
+        for (String key : keys) {
+            String value = textOrNull(root, key);
+            if (value != null) {
+                return value;
+            }
+        }
+        return null;
     }
 
     // ------------------------------------------------------------ 类型转换（容错）
