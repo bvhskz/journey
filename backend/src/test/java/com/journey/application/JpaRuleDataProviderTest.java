@@ -151,7 +151,7 @@ class JpaRuleDataProviderTest {
             java.util.Map<String, java.util.Map<Integer, List<JpaRuleDataProvider.OpenPeriodRow>>> periods) {
         return new JpaRuleDataProvider.ValidationDataSnapshot(
                 List.<CategoryRule>of(), knowledge, periods,
-                CommuteFixture.empty(), TagMapping.empty());
+                CommuteFixture.empty(), TagMapping.empty(), AliasMapping.empty());
     }
 
     private static JpaRuleDataProvider.KnowledgeIndex knowledgeOf(PoiKnowledge... items) {

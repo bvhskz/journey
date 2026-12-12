@@ -64,6 +64,28 @@ public interface RuleDataProvider {
     }
 
     /**
+     * 候选 POI 的规范名与别名（R1.1 精确别名匹配），按 {@code amapPoiId} 索引。
+     *
+     * <p>默认空集：阶段二夹具与未接入别名数据时，R1.1 只按 Jaro-Winkler 判定。
+     * <b>规则层禁止</b>把「输入项 amapPoiId 与候选相同」直接当 PASS——虚构名 + 真实 ID
+     * （标注样本 L12）必须仍为 fail。
+     *
+     * @return 原始名称集合（canonicalName + aliases）；无映射返回空集
+     */
+    default Set<String> aliasesOf(String amapPoiId) {
+        return Set.of();
+    }
+
+    /**
+     * 候选 POI 的高德 detail 规范名（仅用于 R1.1 的 ALIAS 证据展示）。
+     *
+     * @return 规范名；无别名映射返回 null
+     */
+    default String canonicalNameOf(String amapPoiId) {
+        return null;
+    }
+
+    /**
      * 是否启用联网规则（R1.1/R1.2/R2.1/R2.2）。
      *
      * <p>联网实现必须覆写为 {@code true}；阶段二本地夹具保持 {@code false}，
