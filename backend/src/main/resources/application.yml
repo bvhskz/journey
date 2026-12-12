@@ -21,6 +21,15 @@ springdoc:
     path: /swagger-ui.html
     url: /openapi.yaml
 
+# 阶段三 3.4：规则开关与阈值配置源（DefaultConfigService 读取，构造 EngineConfig）
+# 关闭某条规则后，该规则的 finding 不再产出，且 configHash 会随之变化（幂等校验可感知）。
+rules:
+  switches:
+    "R1.1": true
+    "R1.2": true
+    "R2.1": true
+    "R2.2": true
+
 app:
   version: 0.1.0
   invite-code: ${INVITE_CODE:}

@@ -66,50 +66,35 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
     private final SnapshotTripInputParser parser;
     private final RuleDataSnapshotSource dataSource;
     private final ObjectMapper objectMapper;
-    private final EngineConfig config;
+    /** 规则配置与哈希的单一来源（阶段三 3.4 §6），禁止在此另算哈希。 */
+    private final ConfigService configService;
+    /** 大模型来源标识写入 datasourceVersions（只取模型名，不含 Key）。 */
+    private final String llmModelId;
     private final ValidationEngine engine;
 
     public RuleSetOrchestrator(SnapshotTripInputParser parser,
                                RuleDataSnapshotSource dataSource,
-                               ObjectMapper objectMapper) {
+                               ObjectMapper objectMapper,
+                               ConfigService configService,
+                               com.journey.domain.llm.LlmService llmService) {
         this.parser = parser;
         this.dataSource = dataSource;
         this.objectMapper = objectMapper;
-        this.config = EngineConfig.defaults();
-        this.engine = new ValidationEngine(config);
+        this.configService = configService;
+        // 未配置 LLM 时写 none，避免审计误报「用了模型」
+        this.llmModelId = (llmService == null || !llmService.available())
+                ? "none" : llmService.modelId();
+        this.engine = new ValidationEngine(configService.effective());
     }
 
     @Override
     public String rulesetVersion() {
-        return config.rulesetVersion();
+        return configService.rulesetVersion();
     }
 
     @Override
     public String configHash() {
-        return computeConfigHash();
-    }
-
-    /**
-     * 对配置做规范 JSON 的 SHA-256（64 hex，不含时间戳），保证同配置同哈希。
-     *
-     * <p>参与哈希的字段固定为：规则集版本、各节奏预算、缓冲、兜底时长、
-     * 绕行 / 覆盖率阈值。字段用 {@link TreeMap} 排序，避免序列化顺序影响结果。
-     */
-    String computeConfigHash() {
-        Map<String, Object> spec = new TreeMap<>();
-        spec.put("rulesetVersion", config.rulesetVersion());
-        spec.put("easyBudgetMinutes", config.easyBudgetMinutes());
-        spec.put("standardBudgetMinutes", config.standardBudgetMinutes());
-        spec.put("compactBudgetMinutes", config.compactBudgetMinutes());
-        spec.put("defaultBufferMin", config.defaultBufferMin());
-        spec.put("fallbackDurationMin", config.fallbackDurationMin());
-        spec.put("detourThreshold", config.detourThreshold());
-        spec.put("coverageThreshold", config.coverageThreshold());
-        try {
-            return sha256(objectMapper.writeValueAsString(spec));
-        } catch (JacksonException ex) {
-            throw new IllegalStateException("配置哈希计算失败", ex);
-        }
+        return configService.configHash();
     }
 
     // ------------------------------------------------------------ 主流程
@@ -225,6 +210,8 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
         node.put("computedStartTime", schedule.plannedStartText());
         node.put("computedEndTime", schedule.endText());
         node.put("commuteMin", schedule.commuteMin());
+        // 阶段三 §4：用户声明的通勤时长，供 R2.1 比对；无声明为 null
+        node.put("declaredCommuteMin", item.declaredCommuteMin());
         node.put("bufferMin", schedule.bufferMin());
         node.put("fixedBooking", item.fixedBooking());
         node.put("mustVisit", item.mustVisit());
@@ -273,11 +260,13 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
         // 2.6 数据包：通勤 fixture 与标签映射（缺失时退回直线估算 / 空集）
         versions.put("commute", COMMUTE_SOURCE);
         versions.put("tags", TAGS_SOURCE);
+        // 阶段三 §4：大模型来源标识（模型名/版本，绝不含 Key）
+        versions.put("llm", llmModelId);
         // POI 知识库 / 开放时间：来自 V5 种子（B 的 2.2 CSV）
         versions.put("knowledge", KNOWLEDGE_VERSION);
         versions.put("categoryRules", rulesetVersion());
         versions.put("ruleset", rulesetVersion());
-        versions.put("configHash", computeConfigHash());
+        versions.put("configHash", configService.configHash());
         return versions;
     }
 
