@@ -65,7 +65,7 @@ class JpaRuleDataProviderTest {
     }
 
     private static TripInput tripWithOrigin(Double lng, Double lat) {
-        return new TripInput(1L, "STANDARD", 100, 300, List.of(),
+        return new TripInput(1L, "广州", "STANDARD", 100, 300, List.of(),
                 new Origin("广州南站", lng, lat), "TRANSIT", List.of());
     }
 
@@ -109,7 +109,7 @@ class JpaRuleDataProviderTest {
 
     @Test
     void commuteIsNullWhenOriginMissing() {
-        TripInput trip = new TripInput(1L, "STANDARD", 100, 300, List.of(), null, "TRANSIT", List.of());
+        TripInput trip = new TripInput(1L, "广州", "STANDARD", 100, 300, List.of(), null, "TRANSIT", List.of());
         assertThat(CommuteFixture.empty().minutes(trip, null, item("B1", "A"))).isNull();
     }
 

@@ -10,6 +10,7 @@ import java.util.List;
  */
 public record TripInput(
         Long tripId,
+        String destinationCity,
         String pace,
         Integer budgetMin,
         Integer budgetMax,
