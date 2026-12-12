@@ -81,17 +81,24 @@ class CachePolicyTest {
                 map, map, new L1Cache(props), l2, props,
                 new OutboundRateLimiter(rl), policy);
 
+        // 说明：lastPoiTtl 是 Duration.between(捕获时刻的 now, expiresAt)，
+        // 两次 now() 之间会有微秒级差异，这里允许 1 秒误差。
+        Duration tolerance = Duration.ofSeconds(1);
+
         // poi 详情 → 24h
         decorator.detail("B00140B59N");
-        assertThat(l2.lastPoiTtl).isEqualTo(Duration.ofHours(24));
+        assertThat(l2.lastPoiTtl)
+                .isCloseTo(Duration.ofHours(24), tolerance);
 
         // TRANSIT 路径 → 6h
         decorator.direction(transit());
-        assertThat(l2.lastRouteTtl).isEqualTo(Duration.ofHours(6));
+        assertThat(l2.lastRouteTtl)
+                .isCloseTo(Duration.ofHours(6), tolerance);
 
         // WALKING 路径 → 12h
         decorator.direction(walking());
-        assertThat(l2.lastRouteTtl).isEqualTo(Duration.ofHours(12));
+        assertThat(l2.lastRouteTtl)
+                .isCloseTo(Duration.ofHours(12), tolerance);
     }
 
     private static RouteQuery transit() {
