@@ -114,7 +114,8 @@ public class CachedMapDecorator implements PoiSearchService, RouteProvider {
         if (hit1.found()) {
             return hit1.candidate();
         }
-        L2CacheRepository.PoiDetailHit hit2 = l2.poi(key);
+        // poi_cache 主键是 amap_poi_id，这里传原始 ID（L1 仍用带前缀的 key 避免与其它类型冲突）
+        L2CacheRepository.PoiDetailHit hit2 = l2.poi(amapPoiId);
         if (hit2.found()) {
             l1.putPoi(key, hit2.candidate());
             return hit2.candidate();

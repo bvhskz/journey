@@ -64,13 +64,18 @@ public class L2CacheRepository {
         return parsed == null ? null : parsed;
     }
 
-    /** 读 POI 详情；未命中/过期返回 {@code null}。用 {@link PoiDetailHit} 区分「负缓存」与「真未命中」。 */
-    public PoiDetailHit poi(String cacheKey) {
+    /**
+     * 读 POI 详情；未命中/过期返回 {@link PoiDetailHit#miss()}。
+     *
+     * <p>{@code poi_cache} 的主键是 {@code amap_poi_id}（不是 {@code cache_key}），
+     * 故这里按 POI ID 查，不传带前缀的缓存键。
+     */
+    public PoiDetailHit poi(String amapPoiId) {
         List<Row> rows = jdbc.query(
                 "SELECT payload_json, missing FROM poi_cache "
-                        + "WHERE cache_key = ? AND expires_at > ?",
+                        + "WHERE amap_poi_id = ? AND expires_at > ?",
                 (rs, i) -> new Row(rs.getString("payload_json"), rs.getBoolean("missing")),
-                cacheKey, LocalDateTime.now());
+                amapPoiId, LocalDateTime.now());
         if (rows.isEmpty()) {
             return PoiDetailHit.miss();
         }
