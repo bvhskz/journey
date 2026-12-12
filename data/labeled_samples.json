@@ -5,6 +5,7 @@
     "labeledAt": "2026-12-11",
     "reuse_note": "不复用阶段二 C01-C13；本文件独立标注 R1.1/R1.2/R2.1/R2.2，与阶段二 expected 不冲突",
     "schema": "caseId / trip / items / expected[] / source / annotator / labeledAt",
+    "recompute_2026_12_12": "PR#23 第二次 review 重算：R2.1 actual 改 WALKING 实测并与 trip/item.transportMode 对齐；R2.2 earliest 不再写死 10:40，按引擎逐项累积公式 dayStart(09:00)+origin通勤32+buffer10+item1.duration60+item1→item2通勤19+buffer10=11:11，evidence 显式带 actualCommuteMin / earliestStartTime / 逐段链。",
     "total": 36,
     "coverage": {
       "R1.1:PASS": 8,
@@ -1209,7 +1210,7 @@
     },
     {
       "caseId": "L21",
-      "purpose": "R2.1 PASS：声明=30 实测=32",
+      "purpose": "R2.1 PASS：声明=30 实测=32 (WALKING)",
       "trip": {
         "destinationCity": "广州",
         "startDate": "2026-12-12",
@@ -1222,11 +1223,11 @@
           "历史街区"
         ],
         "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
+          "name": "陈家祠(出发地)",
+          "lng": 113.245448,
+          "lat": 23.12715
         },
-        "transportMode": "TRANSIT",
+        "transportMode": "WALKING",
         "daySettings": [
           {
             "dayNo": 1,
@@ -1244,7 +1245,8 @@
           "lat": 23.12715,
           "cityName": "广州",
           "fixedBooking": false,
-          "mustVisit": false
+          "mustVisit": false,
+          "transportMode": "WALKING"
         },
         {
           "dayNo": 1,
@@ -1256,7 +1258,8 @@
           "cityName": "广州",
           "fixedBooking": false,
           "mustVisit": false,
-          "declaredCommuteMin": 30
+          "declaredCommuteMin": 30,
+          "transportMode": "WALKING"
         }
       ],
       "expected": [
@@ -1270,18 +1273,20 @@
           "evidence": {
             "declaredCommuteMin": 30,
             "actualCommuteMin": 32,
+            "actualMode": "WALKING",
+            "actualLeg": "陈家祠→永庆坊",
             "deltaMin": 2,
             "thresholdMin": 10
           }
         }
       ],
-      "source": "data/connectivity/phase3_commute_samples.json 实测",
+      "source": "详设 §8 R2.1（|Δ|>10min WARN）+ phase3_commute_samples.json WALKING 实测；引擎 ScheduleEngine/TimelineScheduler commuteMinutes",
       "annotator": "陈俊铭(B)",
       "labeledAt": "2026-12-11"
     },
     {
       "caseId": "L22",
-      "purpose": "R2.1 PASS：声明=20 实测=19",
+      "purpose": "R2.1 PASS：声明=20 实测=19 (WALKING)",
       "trip": {
         "destinationCity": "广州",
         "startDate": "2026-12-12",
@@ -1294,11 +1299,11 @@
           "历史街区"
         ],
         "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
+          "name": "永庆坊(出发地)",
+          "lng": 113.237495,
+          "lat": 23.114821
         },
-        "transportMode": "TRANSIT",
+        "transportMode": "WALKING",
         "daySettings": [
           {
             "dayNo": 1,
@@ -1316,7 +1321,8 @@
           "lat": 23.114821,
           "cityName": "广州",
           "fixedBooking": false,
-          "mustVisit": false
+          "mustVisit": false,
+          "transportMode": "WALKING"
         },
         {
           "dayNo": 1,
@@ -1328,7 +1334,8 @@
           "cityName": "广州",
           "fixedBooking": false,
           "mustVisit": false,
-          "declaredCommuteMin": 20
+          "declaredCommuteMin": 20,
+          "transportMode": "WALKING"
         }
       ],
       "expected": [
@@ -1342,18 +1349,20 @@
           "evidence": {
             "declaredCommuteMin": 20,
             "actualCommuteMin": 19,
+            "actualMode": "WALKING",
+            "actualLeg": "永庆坊→沙面",
             "deltaMin": 1,
             "thresholdMin": 10
           }
         }
       ],
-      "source": "data/connectivity/phase3_commute_samples.json 实测",
+      "source": "详设 §8 R2.1（|Δ|>10min WARN）+ phase3_commute_samples.json WALKING 实测；引擎 ScheduleEngine/TimelineScheduler commuteMinutes",
       "annotator": "陈俊铭(B)",
       "labeledAt": "2026-12-11"
     },
     {
       "caseId": "L23",
-      "purpose": "R2.1 PASS：声明=40 实测=39",
+      "purpose": "R2.1 PASS：声明=90 实测=95 (WALKING)",
       "trip": {
         "destinationCity": "广州",
         "startDate": "2026-12-12",
@@ -1366,227 +1375,11 @@
           "历史街区"
         ],
         "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
+          "name": "广东省博物馆(出发地)",
+          "lng": 113.326369,
+          "lat": 23.114763
         },
-        "transportMode": "TRANSIT",
-        "daySettings": [
-          {
-            "dayNo": 1,
-            "dayStartTime": "09:00"
-          }
-        ]
-      },
-      "items": [
-        {
-          "dayNo": 1,
-          "orderNo": 1,
-          "poiName": "沙面",
-          "amapPoiId": "B0FFHOSSGH",
-          "lng": 113.244611,
-          "lat": 23.108002,
-          "cityName": "广州",
-          "fixedBooking": false,
-          "mustVisit": false
-        },
-        {
-          "dayNo": 1,
-          "orderNo": 2,
-          "poiName": "广州塔",
-          "amapPoiId": "B00140WBI1",
-          "lng": 113.324521,
-          "lat": 23.106428,
-          "cityName": "广州",
-          "fixedBooking": false,
-          "mustVisit": false,
-          "declaredCommuteMin": 40
-        }
-      ],
-      "expected": [
-        {
-          "ruleCode": "R2.1",
-          "level": "PASS",
-          "itemRef": {
-            "dayNo": 1,
-            "orderNo": 2
-          },
-          "evidence": {
-            "declaredCommuteMin": 40,
-            "actualCommuteMin": 39,
-            "deltaMin": 1,
-            "thresholdMin": 10
-          }
-        }
-      ],
-      "source": "data/connectivity/phase3_commute_samples.json 实测",
-      "annotator": "陈俊铭(B)",
-      "labeledAt": "2026-12-11"
-    },
-    {
-      "caseId": "L24",
-      "purpose": "R2.1 WARN：声明=10 实测=32",
-      "trip": {
-        "destinationCity": "广州",
-        "startDate": "2026-12-12",
-        "days": 1,
-        "pace": "STANDARD",
-        "budgetMin": 100,
-        "budgetMax": 300,
-        "tags": [
-          "博物馆",
-          "历史街区"
-        ],
-        "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
-        },
-        "transportMode": "TRANSIT",
-        "daySettings": [
-          {
-            "dayNo": 1,
-            "dayStartTime": "09:00"
-          }
-        ]
-      },
-      "items": [
-        {
-          "dayNo": 1,
-          "orderNo": 1,
-          "poiName": "陈家祠",
-          "amapPoiId": "B00140B59N",
-          "lng": 113.245448,
-          "lat": 23.12715,
-          "cityName": "广州",
-          "fixedBooking": false,
-          "mustVisit": false
-        },
-        {
-          "dayNo": 1,
-          "orderNo": 2,
-          "poiName": "永庆坊",
-          "amapPoiId": "B0IUPDSJHU",
-          "lng": 113.237495,
-          "lat": 23.114821,
-          "cityName": "广州",
-          "fixedBooking": false,
-          "mustVisit": false,
-          "declaredCommuteMin": 10
-        }
-      ],
-      "expected": [
-        {
-          "ruleCode": "R2.1",
-          "level": "WARN",
-          "itemRef": {
-            "dayNo": 1,
-            "orderNo": 2
-          },
-          "evidence": {
-            "declaredCommuteMin": 10,
-            "actualCommuteMin": 32,
-            "deltaMin": 22,
-            "thresholdMin": 10
-          }
-        }
-      ],
-      "source": "data/connectivity/phase3_commute_samples.json 实测",
-      "annotator": "陈俊铭(B)",
-      "labeledAt": "2026-12-11"
-    },
-    {
-      "caseId": "L25",
-      "purpose": "R2.1 WARN：声明=5 实测=19",
-      "trip": {
-        "destinationCity": "广州",
-        "startDate": "2026-12-12",
-        "days": 1,
-        "pace": "STANDARD",
-        "budgetMin": 100,
-        "budgetMax": 300,
-        "tags": [
-          "博物馆",
-          "历史街区"
-        ],
-        "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
-        },
-        "transportMode": "TRANSIT",
-        "daySettings": [
-          {
-            "dayNo": 1,
-            "dayStartTime": "09:00"
-          }
-        ]
-      },
-      "items": [
-        {
-          "dayNo": 1,
-          "orderNo": 1,
-          "poiName": "永庆坊",
-          "amapPoiId": "B0IUPDSJHU",
-          "lng": 113.237495,
-          "lat": 23.114821,
-          "cityName": "广州",
-          "fixedBooking": false,
-          "mustVisit": false
-        },
-        {
-          "dayNo": 1,
-          "orderNo": 2,
-          "poiName": "沙面",
-          "amapPoiId": "B0FFHOSSGH",
-          "lng": 113.244611,
-          "lat": 23.108002,
-          "cityName": "广州",
-          "fixedBooking": false,
-          "mustVisit": false,
-          "declaredCommuteMin": 5
-        }
-      ],
-      "expected": [
-        {
-          "ruleCode": "R2.1",
-          "level": "WARN",
-          "itemRef": {
-            "dayNo": 1,
-            "orderNo": 2
-          },
-          "evidence": {
-            "declaredCommuteMin": 5,
-            "actualCommuteMin": 19,
-            "deltaMin": 14,
-            "thresholdMin": 10
-          }
-        }
-      ],
-      "source": "data/connectivity/phase3_commute_samples.json 实测",
-      "annotator": "陈俊铭(B)",
-      "labeledAt": "2026-12-11"
-    },
-    {
-      "caseId": "L26",
-      "purpose": "R2.1 WARN：声明=120 实测=95",
-      "trip": {
-        "destinationCity": "广州",
-        "startDate": "2026-12-12",
-        "days": 1,
-        "pace": "STANDARD",
-        "budgetMin": 100,
-        "budgetMax": 300,
-        "tags": [
-          "博物馆",
-          "历史街区"
-        ],
-        "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
-        },
-        "transportMode": "TRANSIT",
+        "transportMode": "WALKING",
         "daySettings": [
           {
             "dayNo": 1,
@@ -1604,7 +1397,8 @@
           "lat": 23.114763,
           "cityName": "广州",
           "fixedBooking": false,
-          "mustVisit": false
+          "mustVisit": false,
+          "transportMode": "WALKING"
         },
         {
           "dayNo": 1,
@@ -1616,7 +1410,236 @@
           "cityName": "广州",
           "fixedBooking": false,
           "mustVisit": false,
-          "declaredCommuteMin": 120
+          "declaredCommuteMin": 90,
+          "transportMode": "WALKING"
+        }
+      ],
+      "expected": [
+        {
+          "ruleCode": "R2.1",
+          "level": "PASS",
+          "itemRef": {
+            "dayNo": 1,
+            "orderNo": 2
+          },
+          "evidence": {
+            "declaredCommuteMin": 90,
+            "actualCommuteMin": 95,
+            "actualMode": "WALKING",
+            "actualLeg": "广东省博物馆→南越王博物院",
+            "deltaMin": 5,
+            "thresholdMin": 10
+          }
+        }
+      ],
+      "source": "详设 §8 R2.1（|Δ|>10min WARN）+ phase3_commute_samples.json WALKING 实测；引擎 ScheduleEngine/TimelineScheduler commuteMinutes",
+      "annotator": "陈俊铭(B)",
+      "labeledAt": "2026-12-11"
+    },
+    {
+      "caseId": "L24",
+      "purpose": "R2.1 WARN：声明=10 实测=32 (WALKING)",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": 1,
+        "pace": "STANDARD",
+        "budgetMin": 100,
+        "budgetMax": 300,
+        "tags": [
+          "博物馆",
+          "历史街区"
+        ],
+        "origin": {
+          "name": "陈家祠(出发地)",
+          "lng": 113.245448,
+          "lat": 23.12715
+        },
+        "transportMode": "WALKING",
+        "daySettings": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          }
+        ]
+      },
+      "items": [
+        {
+          "dayNo": 1,
+          "orderNo": 1,
+          "poiName": "陈家祠",
+          "amapPoiId": "B00140B59N",
+          "lng": 113.245448,
+          "lat": 23.12715,
+          "cityName": "广州",
+          "fixedBooking": false,
+          "mustVisit": false,
+          "transportMode": "WALKING"
+        },
+        {
+          "dayNo": 1,
+          "orderNo": 2,
+          "poiName": "永庆坊",
+          "amapPoiId": "B0IUPDSJHU",
+          "lng": 113.237495,
+          "lat": 23.114821,
+          "cityName": "广州",
+          "fixedBooking": false,
+          "mustVisit": false,
+          "declaredCommuteMin": 10,
+          "transportMode": "WALKING"
+        }
+      ],
+      "expected": [
+        {
+          "ruleCode": "R2.1",
+          "level": "WARN",
+          "itemRef": {
+            "dayNo": 1,
+            "orderNo": 2
+          },
+          "evidence": {
+            "declaredCommuteMin": 10,
+            "actualCommuteMin": 32,
+            "actualMode": "WALKING",
+            "actualLeg": "陈家祠→永庆坊",
+            "deltaMin": 22,
+            "thresholdMin": 10
+          }
+        }
+      ],
+      "source": "详设 §8 R2.1（|Δ|>10min WARN）+ phase3_commute_samples.json WALKING 实测；引擎 ScheduleEngine/TimelineScheduler commuteMinutes",
+      "annotator": "陈俊铭(B)",
+      "labeledAt": "2026-12-11"
+    },
+    {
+      "caseId": "L25",
+      "purpose": "R2.1 WARN：声明=5 实测=19 (WALKING)",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": 1,
+        "pace": "STANDARD",
+        "budgetMin": 100,
+        "budgetMax": 300,
+        "tags": [
+          "博物馆",
+          "历史街区"
+        ],
+        "origin": {
+          "name": "永庆坊(出发地)",
+          "lng": 113.237495,
+          "lat": 23.114821
+        },
+        "transportMode": "WALKING",
+        "daySettings": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          }
+        ]
+      },
+      "items": [
+        {
+          "dayNo": 1,
+          "orderNo": 1,
+          "poiName": "永庆坊",
+          "amapPoiId": "B0IUPDSJHU",
+          "lng": 113.237495,
+          "lat": 23.114821,
+          "cityName": "广州",
+          "fixedBooking": false,
+          "mustVisit": false,
+          "transportMode": "WALKING"
+        },
+        {
+          "dayNo": 1,
+          "orderNo": 2,
+          "poiName": "沙面",
+          "amapPoiId": "B0FFHOSSGH",
+          "lng": 113.244611,
+          "lat": 23.108002,
+          "cityName": "广州",
+          "fixedBooking": false,
+          "mustVisit": false,
+          "declaredCommuteMin": 5,
+          "transportMode": "WALKING"
+        }
+      ],
+      "expected": [
+        {
+          "ruleCode": "R2.1",
+          "level": "WARN",
+          "itemRef": {
+            "dayNo": 1,
+            "orderNo": 2
+          },
+          "evidence": {
+            "declaredCommuteMin": 5,
+            "actualCommuteMin": 19,
+            "actualMode": "WALKING",
+            "actualLeg": "永庆坊→沙面",
+            "deltaMin": 14,
+            "thresholdMin": 10
+          }
+        }
+      ],
+      "source": "详设 §8 R2.1（|Δ|>10min WARN）+ phase3_commute_samples.json WALKING 实测；引擎 ScheduleEngine/TimelineScheduler commuteMinutes",
+      "annotator": "陈俊铭(B)",
+      "labeledAt": "2026-12-11"
+    },
+    {
+      "caseId": "L26",
+      "purpose": "R2.1 WARN：声明=120 实测=95 (WALKING)",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": 1,
+        "pace": "STANDARD",
+        "budgetMin": 100,
+        "budgetMax": 300,
+        "tags": [
+          "博物馆",
+          "历史街区"
+        ],
+        "origin": {
+          "name": "广东省博物馆(出发地)",
+          "lng": 113.326369,
+          "lat": 23.114763
+        },
+        "transportMode": "WALKING",
+        "daySettings": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          }
+        ]
+      },
+      "items": [
+        {
+          "dayNo": 1,
+          "orderNo": 1,
+          "poiName": "广东省博物馆",
+          "amapPoiId": "B00140U6L3",
+          "lng": 113.326369,
+          "lat": 23.114763,
+          "cityName": "广州",
+          "fixedBooking": false,
+          "mustVisit": false,
+          "transportMode": "WALKING"
+        },
+        {
+          "dayNo": 1,
+          "orderNo": 2,
+          "poiName": "南越王博物院",
+          "amapPoiId": "B00140USZS",
+          "lng": 113.269853,
+          "lat": 23.126878,
+          "cityName": "广州",
+          "fixedBooking": false,
+          "mustVisit": false,
+          "declaredCommuteMin": 120,
+          "transportMode": "WALKING"
         }
       ],
       "expected": [
@@ -1630,12 +1653,14 @@
           "evidence": {
             "declaredCommuteMin": 120,
             "actualCommuteMin": 95,
+            "actualMode": "WALKING",
+            "actualLeg": "广东省博物馆→南越王博物院",
             "deltaMin": 25,
             "thresholdMin": 10
           }
         }
       ],
-      "source": "data/connectivity/phase3_commute_samples.json 实测",
+      "source": "详设 §8 R2.1（|Δ|>10min WARN）+ phase3_commute_samples.json WALKING 实测；引擎 ScheduleEngine/TimelineScheduler commuteMinutes",
       "annotator": "陈俊铭(B)",
       "labeledAt": "2026-12-11"
     },
@@ -1654,11 +1679,11 @@
           "历史街区"
         ],
         "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
+          "name": "陈家祠(出发地)",
+          "lng": 113.245448,
+          "lat": 23.12715
         },
-        "transportMode": "TRANSIT",
+        "transportMode": "WALKING",
         "daySettings": [
           {
             "dayNo": 1,
@@ -1676,7 +1701,8 @@
           "lat": 23.12715,
           "cityName": "广州",
           "fixedBooking": false,
-          "mustVisit": false
+          "mustVisit": false,
+          "transportMode": "WALKING"
         },
         {
           "dayNo": 1,
@@ -1687,7 +1713,8 @@
           "lat": 23.114821,
           "cityName": "广州",
           "fixedBooking": false,
-          "mustVisit": false
+          "mustVisit": false,
+          "transportMode": "WALKING"
         }
       ],
       "expected": [
@@ -1700,11 +1727,12 @@
           },
           "evidence": {
             "declaredCommuteMin": null,
-            "reason": "NO_DECLARATION"
+            "reason": "NO_DECLARATION",
+            "actualMode": "WALKING"
           }
         }
       ],
-      "source": "data/connectivity/phase3_commute_samples.json 实测",
+      "source": "详设 §8 R2.1（|Δ|>10min WARN）+ phase3_commute_samples.json WALKING 实测；引擎 ScheduleEngine/TimelineScheduler commuteMinutes",
       "annotator": "陈俊铭(B)",
       "labeledAt": "2026-12-11"
     },
@@ -1723,11 +1751,11 @@
           "历史街区"
         ],
         "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
+          "name": "陈家祠(出发地)",
+          "lng": 113.245448,
+          "lat": 23.12715
         },
-        "transportMode": "TRANSIT",
+        "transportMode": "WALKING",
         "daySettings": [
           {
             "dayNo": 1,
@@ -1745,7 +1773,8 @@
           "lat": 23.12715,
           "cityName": "广州",
           "fixedBooking": false,
-          "mustVisit": false
+          "mustVisit": false,
+          "transportMode": "WALKING"
         },
         {
           "dayNo": 1,
@@ -1757,7 +1786,8 @@
           "cityName": "广州",
           "fixedBooking": false,
           "mustVisit": false,
-          "declaredCommuteMin": 30
+          "declaredCommuteMin": 30,
+          "transportMode": "WALKING"
         }
       ],
       "expected": [
@@ -1770,17 +1800,18 @@
           },
           "evidence": {
             "unknownReason": "AMAP_TIMEOUT",
-            "attempts": 3
+            "attempts": 3,
+            "actualMode": "WALKING"
           }
         }
       ],
-      "source": "data/connectivity/phase3_commute_samples.json 实测",
+      "source": "详设 §8 R2.1（|Δ|>10min WARN）+ phase3_commute_samples.json WALKING 实测；引擎 ScheduleEngine/TimelineScheduler commuteMinutes",
       "annotator": "陈俊铭(B)",
       "labeledAt": "2026-12-11"
     },
     {
       "caseId": "L29",
-      "purpose": "R2.2 PASS：请求=11:00 earliest=10:40",
+      "purpose": "R2.2 PASS：请求=11:30 earliest=11:11",
       "trip": {
         "destinationCity": "广州",
         "startDate": "2026-12-12",
@@ -1793,11 +1824,11 @@
           "历史街区"
         ],
         "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
+          "name": "陈家祠(出发地)",
+          "lng": 113.245448,
+          "lat": 23.12715
         },
-        "transportMode": "TRANSIT",
+        "transportMode": "WALKING",
         "daySettings": [
           {
             "dayNo": 1,
@@ -1809,17 +1840,6 @@
         {
           "dayNo": 1,
           "orderNo": 1,
-          "poiName": "陈家祠",
-          "amapPoiId": "B00140B59N",
-          "lng": 113.245448,
-          "lat": 23.12715,
-          "cityName": "广州",
-          "fixedBooking": false,
-          "mustVisit": false
-        },
-        {
-          "dayNo": 1,
-          "orderNo": 2,
           "poiName": "永庆坊",
           "amapPoiId": "B0IUPDSJHU",
           "lng": 113.237495,
@@ -1827,7 +1847,20 @@
           "cityName": "广州",
           "fixedBooking": false,
           "mustVisit": false,
-          "requestedStartTime": "11:00"
+          "transportMode": "WALKING"
+        },
+        {
+          "dayNo": 1,
+          "orderNo": 2,
+          "poiName": "沙面",
+          "amapPoiId": "B0FFHOSSGH",
+          "lng": 113.244611,
+          "lat": 23.108002,
+          "cityName": "广州",
+          "fixedBooking": false,
+          "mustVisit": false,
+          "requestedStartTime": "11:30",
+          "transportMode": "WALKING"
         }
       ],
       "expected": [
@@ -1839,19 +1872,33 @@
             "orderNo": 2
           },
           "evidence": {
-            "requestedStartTime": "11:00",
-            "earliestStartTime": "10:40",
-            "bufferMin": 10
+            "dayStart": "09:00",
+            "item1": "永庆坊",
+            "item1OriginCommuteMin": 32,
+            "item1CommuteLeg": "陈家祠→永庆坊(WALKING 实测)",
+            "item1BufferMin": 10,
+            "item1DurationMin": 60,
+            "item1Requested": null,
+            "item1Earliest": "09:42",
+            "item1End": "10:42",
+            "item2": "沙面",
+            "item2CommuteMin": 19,
+            "item2CommuteLeg": "永庆坊→沙面(WALKING 实测)",
+            "item2BufferMin": 10,
+            "item2Earliest": "11:11",
+            "formula": "earliest2 = dayStart(09:00) + origin→item1(32) + buffer(10) + item1.duration(60) + item1→item2(19) + buffer(10) = 11:11",
+            "requestedStartTime": "11:30",
+            "earliestStartTime": "11:11"
           }
         }
       ],
-      "source": "详设 §8 调度口径：earliest=cursor+commute+buffer(10min)",
+      "source": "详设 §8 R2.2（requested<earliest FAIL）+ 引擎 ScheduleEngine/TimelineScheduler 逐项累积；通勤取 phase3_commute_samples.json WALKING 实测",
       "annotator": "陈俊铭(B)",
       "labeledAt": "2026-12-11"
     },
     {
       "caseId": "L30",
-      "purpose": "R2.2 PASS：请求=10:40 earliest=10:40",
+      "purpose": "R2.2 PASS：请求=11:11 earliest=11:11",
       "trip": {
         "destinationCity": "广州",
         "startDate": "2026-12-12",
@@ -1864,11 +1911,11 @@
           "历史街区"
         ],
         "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
+          "name": "陈家祠(出发地)",
+          "lng": 113.245448,
+          "lat": 23.12715
         },
-        "transportMode": "TRANSIT",
+        "transportMode": "WALKING",
         "daySettings": [
           {
             "dayNo": 1,
@@ -1880,17 +1927,6 @@
         {
           "dayNo": 1,
           "orderNo": 1,
-          "poiName": "陈家祠",
-          "amapPoiId": "B00140B59N",
-          "lng": 113.245448,
-          "lat": 23.12715,
-          "cityName": "广州",
-          "fixedBooking": false,
-          "mustVisit": false
-        },
-        {
-          "dayNo": 1,
-          "orderNo": 2,
           "poiName": "永庆坊",
           "amapPoiId": "B0IUPDSJHU",
           "lng": 113.237495,
@@ -1898,7 +1934,20 @@
           "cityName": "广州",
           "fixedBooking": false,
           "mustVisit": false,
-          "requestedStartTime": "10:40"
+          "transportMode": "WALKING"
+        },
+        {
+          "dayNo": 1,
+          "orderNo": 2,
+          "poiName": "沙面",
+          "amapPoiId": "B0FFHOSSGH",
+          "lng": 113.244611,
+          "lat": 23.108002,
+          "cityName": "广州",
+          "fixedBooking": false,
+          "mustVisit": false,
+          "requestedStartTime": "11:11",
+          "transportMode": "WALKING"
         }
       ],
       "expected": [
@@ -1910,19 +1959,33 @@
             "orderNo": 2
           },
           "evidence": {
-            "requestedStartTime": "10:40",
-            "earliestStartTime": "10:40",
-            "bufferMin": 10
+            "dayStart": "09:00",
+            "item1": "永庆坊",
+            "item1OriginCommuteMin": 32,
+            "item1CommuteLeg": "陈家祠→永庆坊(WALKING 实测)",
+            "item1BufferMin": 10,
+            "item1DurationMin": 60,
+            "item1Requested": null,
+            "item1Earliest": "09:42",
+            "item1End": "10:42",
+            "item2": "沙面",
+            "item2CommuteMin": 19,
+            "item2CommuteLeg": "永庆坊→沙面(WALKING 实测)",
+            "item2BufferMin": 10,
+            "item2Earliest": "11:11",
+            "formula": "earliest2 = dayStart(09:00) + origin→item1(32) + buffer(10) + item1.duration(60) + item1→item2(19) + buffer(10) = 11:11",
+            "requestedStartTime": "11:11",
+            "earliestStartTime": "11:11"
           }
         }
       ],
-      "source": "详设 §8 调度口径：earliest=cursor+commute+buffer(10min)",
+      "source": "详设 §8 R2.2（requested<earliest FAIL）+ 引擎 ScheduleEngine/TimelineScheduler 逐项累积；通勤取 phase3_commute_samples.json WALKING 实测",
       "annotator": "陈俊铭(B)",
       "labeledAt": "2026-12-11"
     },
     {
       "caseId": "L31",
-      "purpose": "R2.2 PASS：请求=11:30 earliest=10:40",
+      "purpose": "R2.2 PASS：请求=12:00 earliest=11:11",
       "trip": {
         "destinationCity": "广州",
         "startDate": "2026-12-12",
@@ -1935,11 +1998,11 @@
           "历史街区"
         ],
         "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
+          "name": "陈家祠(出发地)",
+          "lng": 113.245448,
+          "lat": 23.12715
         },
-        "transportMode": "TRANSIT",
+        "transportMode": "WALKING",
         "daySettings": [
           {
             "dayNo": 1,
@@ -1951,17 +2014,6 @@
         {
           "dayNo": 1,
           "orderNo": 1,
-          "poiName": "陈家祠",
-          "amapPoiId": "B00140B59N",
-          "lng": 113.245448,
-          "lat": 23.12715,
-          "cityName": "广州",
-          "fixedBooking": false,
-          "mustVisit": false
-        },
-        {
-          "dayNo": 1,
-          "orderNo": 2,
           "poiName": "永庆坊",
           "amapPoiId": "B0IUPDSJHU",
           "lng": 113.237495,
@@ -1969,7 +2021,20 @@
           "cityName": "广州",
           "fixedBooking": false,
           "mustVisit": false,
-          "requestedStartTime": "11:30"
+          "transportMode": "WALKING"
+        },
+        {
+          "dayNo": 1,
+          "orderNo": 2,
+          "poiName": "沙面",
+          "amapPoiId": "B0FFHOSSGH",
+          "lng": 113.244611,
+          "lat": 23.108002,
+          "cityName": "广州",
+          "fixedBooking": false,
+          "mustVisit": false,
+          "requestedStartTime": "12:00",
+          "transportMode": "WALKING"
         }
       ],
       "expected": [
@@ -1981,19 +2046,33 @@
             "orderNo": 2
           },
           "evidence": {
-            "requestedStartTime": "11:30",
-            "earliestStartTime": "10:40",
-            "bufferMin": 10
+            "dayStart": "09:00",
+            "item1": "永庆坊",
+            "item1OriginCommuteMin": 32,
+            "item1CommuteLeg": "陈家祠→永庆坊(WALKING 实测)",
+            "item1BufferMin": 10,
+            "item1DurationMin": 60,
+            "item1Requested": null,
+            "item1Earliest": "09:42",
+            "item1End": "10:42",
+            "item2": "沙面",
+            "item2CommuteMin": 19,
+            "item2CommuteLeg": "永庆坊→沙面(WALKING 实测)",
+            "item2BufferMin": 10,
+            "item2Earliest": "11:11",
+            "formula": "earliest2 = dayStart(09:00) + origin→item1(32) + buffer(10) + item1.duration(60) + item1→item2(19) + buffer(10) = 11:11",
+            "requestedStartTime": "12:00",
+            "earliestStartTime": "11:11"
           }
         }
       ],
-      "source": "详设 §8 调度口径：earliest=cursor+commute+buffer(10min)",
+      "source": "详设 §8 R2.2（requested<earliest FAIL）+ 引擎 ScheduleEngine/TimelineScheduler 逐项累积；通勤取 phase3_commute_samples.json WALKING 实测",
       "annotator": "陈俊铭(B)",
       "labeledAt": "2026-12-11"
     },
     {
       "caseId": "L32",
-      "purpose": "R2.2 FAIL：请求=10:10 earliest=10:40",
+      "purpose": "R2.2 FAIL：请求=11:00 earliest=11:11",
       "trip": {
         "destinationCity": "广州",
         "startDate": "2026-12-12",
@@ -2006,11 +2085,11 @@
           "历史街区"
         ],
         "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
+          "name": "陈家祠(出发地)",
+          "lng": 113.245448,
+          "lat": 23.12715
         },
-        "transportMode": "TRANSIT",
+        "transportMode": "WALKING",
         "daySettings": [
           {
             "dayNo": 1,
@@ -2022,17 +2101,6 @@
         {
           "dayNo": 1,
           "orderNo": 1,
-          "poiName": "陈家祠",
-          "amapPoiId": "B00140B59N",
-          "lng": 113.245448,
-          "lat": 23.12715,
-          "cityName": "广州",
-          "fixedBooking": false,
-          "mustVisit": false
-        },
-        {
-          "dayNo": 1,
-          "orderNo": 2,
           "poiName": "永庆坊",
           "amapPoiId": "B0IUPDSJHU",
           "lng": 113.237495,
@@ -2040,7 +2108,20 @@
           "cityName": "广州",
           "fixedBooking": false,
           "mustVisit": false,
-          "requestedStartTime": "10:10"
+          "transportMode": "WALKING"
+        },
+        {
+          "dayNo": 1,
+          "orderNo": 2,
+          "poiName": "沙面",
+          "amapPoiId": "B0FFHOSSGH",
+          "lng": 113.244611,
+          "lat": 23.108002,
+          "cityName": "广州",
+          "fixedBooking": false,
+          "mustVisit": false,
+          "requestedStartTime": "11:00",
+          "transportMode": "WALKING"
         }
       ],
       "expected": [
@@ -2052,19 +2133,33 @@
             "orderNo": 2
           },
           "evidence": {
-            "requestedStartTime": "10:10",
-            "earliestStartTime": "10:40",
-            "bufferMin": 10
+            "dayStart": "09:00",
+            "item1": "永庆坊",
+            "item1OriginCommuteMin": 32,
+            "item1CommuteLeg": "陈家祠→永庆坊(WALKING 实测)",
+            "item1BufferMin": 10,
+            "item1DurationMin": 60,
+            "item1Requested": null,
+            "item1Earliest": "09:42",
+            "item1End": "10:42",
+            "item2": "沙面",
+            "item2CommuteMin": 19,
+            "item2CommuteLeg": "永庆坊→沙面(WALKING 实测)",
+            "item2BufferMin": 10,
+            "item2Earliest": "11:11",
+            "formula": "earliest2 = dayStart(09:00) + origin→item1(32) + buffer(10) + item1.duration(60) + item1→item2(19) + buffer(10) = 11:11",
+            "requestedStartTime": "11:00",
+            "earliestStartTime": "11:11"
           }
         }
       ],
-      "source": "详设 §8 调度口径：earliest=cursor+commute+buffer(10min)",
+      "source": "详设 §8 R2.2（requested<earliest FAIL）+ 引擎 ScheduleEngine/TimelineScheduler 逐项累积；通勤取 phase3_commute_samples.json WALKING 实测",
       "annotator": "陈俊铭(B)",
       "labeledAt": "2026-12-11"
     },
     {
       "caseId": "L33",
-      "purpose": "R2.2 FAIL：请求=09:50 earliest=10:40",
+      "purpose": "R2.2 FAIL：请求=10:30 earliest=11:11",
       "trip": {
         "destinationCity": "广州",
         "startDate": "2026-12-12",
@@ -2077,11 +2172,11 @@
           "历史街区"
         ],
         "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
+          "name": "陈家祠(出发地)",
+          "lng": 113.245448,
+          "lat": 23.12715
         },
-        "transportMode": "TRANSIT",
+        "transportMode": "WALKING",
         "daySettings": [
           {
             "dayNo": 1,
@@ -2093,17 +2188,6 @@
         {
           "dayNo": 1,
           "orderNo": 1,
-          "poiName": "陈家祠",
-          "amapPoiId": "B00140B59N",
-          "lng": 113.245448,
-          "lat": 23.12715,
-          "cityName": "广州",
-          "fixedBooking": false,
-          "mustVisit": false
-        },
-        {
-          "dayNo": 1,
-          "orderNo": 2,
           "poiName": "永庆坊",
           "amapPoiId": "B0IUPDSJHU",
           "lng": 113.237495,
@@ -2111,7 +2195,20 @@
           "cityName": "广州",
           "fixedBooking": false,
           "mustVisit": false,
-          "requestedStartTime": "09:50"
+          "transportMode": "WALKING"
+        },
+        {
+          "dayNo": 1,
+          "orderNo": 2,
+          "poiName": "沙面",
+          "amapPoiId": "B0FFHOSSGH",
+          "lng": 113.244611,
+          "lat": 23.108002,
+          "cityName": "广州",
+          "fixedBooking": false,
+          "mustVisit": false,
+          "requestedStartTime": "10:30",
+          "transportMode": "WALKING"
         }
       ],
       "expected": [
@@ -2123,19 +2220,33 @@
             "orderNo": 2
           },
           "evidence": {
-            "requestedStartTime": "09:50",
-            "earliestStartTime": "10:40",
-            "bufferMin": 10
+            "dayStart": "09:00",
+            "item1": "永庆坊",
+            "item1OriginCommuteMin": 32,
+            "item1CommuteLeg": "陈家祠→永庆坊(WALKING 实测)",
+            "item1BufferMin": 10,
+            "item1DurationMin": 60,
+            "item1Requested": null,
+            "item1Earliest": "09:42",
+            "item1End": "10:42",
+            "item2": "沙面",
+            "item2CommuteMin": 19,
+            "item2CommuteLeg": "永庆坊→沙面(WALKING 实测)",
+            "item2BufferMin": 10,
+            "item2Earliest": "11:11",
+            "formula": "earliest2 = dayStart(09:00) + origin→item1(32) + buffer(10) + item1.duration(60) + item1→item2(19) + buffer(10) = 11:11",
+            "requestedStartTime": "10:30",
+            "earliestStartTime": "11:11"
           }
         }
       ],
-      "source": "详设 §8 调度口径：earliest=cursor+commute+buffer(10min)",
+      "source": "详设 §8 R2.2（requested<earliest FAIL）+ 引擎 ScheduleEngine/TimelineScheduler 逐项累积；通勤取 phase3_commute_samples.json WALKING 实测",
       "annotator": "陈俊铭(B)",
       "labeledAt": "2026-12-11"
     },
     {
       "caseId": "L34",
-      "purpose": "R2.2 FAIL：请求=10:20 earliest=10:40",
+      "purpose": "R2.2 FAIL：请求=11:10 earliest=11:11",
       "trip": {
         "destinationCity": "广州",
         "startDate": "2026-12-12",
@@ -2148,11 +2259,11 @@
           "历史街区"
         ],
         "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
+          "name": "陈家祠(出发地)",
+          "lng": 113.245448,
+          "lat": 23.12715
         },
-        "transportMode": "TRANSIT",
+        "transportMode": "WALKING",
         "daySettings": [
           {
             "dayNo": 1,
@@ -2164,17 +2275,6 @@
         {
           "dayNo": 1,
           "orderNo": 1,
-          "poiName": "陈家祠",
-          "amapPoiId": "B00140B59N",
-          "lng": 113.245448,
-          "lat": 23.12715,
-          "cityName": "广州",
-          "fixedBooking": false,
-          "mustVisit": false
-        },
-        {
-          "dayNo": 1,
-          "orderNo": 2,
           "poiName": "永庆坊",
           "amapPoiId": "B0IUPDSJHU",
           "lng": 113.237495,
@@ -2182,7 +2282,20 @@
           "cityName": "广州",
           "fixedBooking": false,
           "mustVisit": false,
-          "requestedStartTime": "10:20"
+          "transportMode": "WALKING"
+        },
+        {
+          "dayNo": 1,
+          "orderNo": 2,
+          "poiName": "沙面",
+          "amapPoiId": "B0FFHOSSGH",
+          "lng": 113.244611,
+          "lat": 23.108002,
+          "cityName": "广州",
+          "fixedBooking": false,
+          "mustVisit": false,
+          "requestedStartTime": "11:10",
+          "transportMode": "WALKING"
         }
       ],
       "expected": [
@@ -2194,13 +2307,27 @@
             "orderNo": 2
           },
           "evidence": {
-            "requestedStartTime": "10:20",
-            "earliestStartTime": "10:40",
-            "bufferMin": 10
+            "dayStart": "09:00",
+            "item1": "永庆坊",
+            "item1OriginCommuteMin": 32,
+            "item1CommuteLeg": "陈家祠→永庆坊(WALKING 实测)",
+            "item1BufferMin": 10,
+            "item1DurationMin": 60,
+            "item1Requested": null,
+            "item1Earliest": "09:42",
+            "item1End": "10:42",
+            "item2": "沙面",
+            "item2CommuteMin": 19,
+            "item2CommuteLeg": "永庆坊→沙面(WALKING 实测)",
+            "item2BufferMin": 10,
+            "item2Earliest": "11:11",
+            "formula": "earliest2 = dayStart(09:00) + origin→item1(32) + buffer(10) + item1.duration(60) + item1→item2(19) + buffer(10) = 11:11",
+            "requestedStartTime": "11:10",
+            "earliestStartTime": "11:11"
           }
         }
       ],
-      "source": "详设 §8 调度口径：earliest=cursor+commute+buffer(10min)",
+      "source": "详设 §8 R2.2（requested<earliest FAIL）+ 引擎 ScheduleEngine/TimelineScheduler 逐项累积；通勤取 phase3_commute_samples.json WALKING 实测",
       "annotator": "陈俊铭(B)",
       "labeledAt": "2026-12-11"
     },
@@ -2219,11 +2346,11 @@
           "历史街区"
         ],
         "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
+          "name": "陈家祠(出发地)",
+          "lng": 113.245448,
+          "lat": 23.12715
         },
-        "transportMode": "TRANSIT",
+        "transportMode": "WALKING",
         "daySettings": [
           {
             "dayNo": 1,
@@ -2235,24 +2362,26 @@
         {
           "dayNo": 1,
           "orderNo": 1,
-          "poiName": "陈家祠",
-          "amapPoiId": "B00140B59N",
-          "lng": 113.245448,
-          "lat": 23.12715,
-          "cityName": "广州",
-          "fixedBooking": false,
-          "mustVisit": false
-        },
-        {
-          "dayNo": 1,
-          "orderNo": 2,
           "poiName": "永庆坊",
           "amapPoiId": "B0IUPDSJHU",
           "lng": 113.237495,
           "lat": 23.114821,
           "cityName": "广州",
           "fixedBooking": false,
-          "mustVisit": false
+          "mustVisit": false,
+          "transportMode": "WALKING"
+        },
+        {
+          "dayNo": 1,
+          "orderNo": 2,
+          "poiName": "沙面",
+          "amapPoiId": "B0FFHOSSGH",
+          "lng": 113.244611,
+          "lat": 23.108002,
+          "cityName": "广州",
+          "fixedBooking": false,
+          "mustVisit": false,
+          "transportMode": "WALKING"
         }
       ],
       "expected": [
@@ -2264,12 +2393,28 @@
             "orderNo": 2
           },
           "evidence": {
+            "dayStart": "09:00",
+            "item1": "永庆坊",
+            "item1OriginCommuteMin": 32,
+            "item1CommuteLeg": "陈家祠→永庆坊(WALKING 实测)",
+            "item1BufferMin": 10,
+            "item1DurationMin": 60,
+            "item1Requested": null,
+            "item1Earliest": "09:42",
+            "item1End": "10:42",
+            "item2": "沙面",
+            "item2CommuteMin": 19,
+            "item2CommuteLeg": "永庆坊→沙面(WALKING 实测)",
+            "item2BufferMin": 10,
+            "item2Earliest": "11:11",
+            "formula": "earliest2 = dayStart(09:00) + origin→item1(32) + buffer(10) + item1.duration(60) + item1→item2(19) + buffer(10) = 11:11",
             "requestedStartTime": null,
-            "reason": "NO_REQUEST"
+            "reason": "NO_REQUEST",
+            "earliestStartTime": "11:11"
           }
         }
       ],
-      "source": "详设 §8 调度口径：earliest=cursor+commute+buffer(10min)",
+      "source": "详设 §8 R2.2（requested<earliest FAIL）+ 引擎 ScheduleEngine/TimelineScheduler 逐项累积；通勤取 phase3_commute_samples.json WALKING 实测",
       "annotator": "陈俊铭(B)",
       "labeledAt": "2026-12-11"
     },
@@ -2288,11 +2433,11 @@
           "历史街区"
         ],
         "origin": {
-          "name": "广州南站",
-          "lng": 113.269,
-          "lat": 22.988
+          "name": "陈家祠(出发地)",
+          "lng": 113.245448,
+          "lat": 23.12715
         },
-        "transportMode": "TRANSIT",
+        "transportMode": "WALKING",
         "daySettings": [
           {
             "dayNo": 1,
@@ -2304,17 +2449,6 @@
         {
           "dayNo": 1,
           "orderNo": 1,
-          "poiName": "陈家祠",
-          "amapPoiId": "B00140B59N",
-          "lng": 113.245448,
-          "lat": 23.12715,
-          "cityName": "广州",
-          "fixedBooking": false,
-          "mustVisit": false
-        },
-        {
-          "dayNo": 1,
-          "orderNo": 2,
           "poiName": "永庆坊",
           "amapPoiId": "B0IUPDSJHU",
           "lng": 113.237495,
@@ -2322,7 +2456,20 @@
           "cityName": "广州",
           "fixedBooking": false,
           "mustVisit": false,
-          "requestedStartTime": "11:00"
+          "transportMode": "WALKING"
+        },
+        {
+          "dayNo": 1,
+          "orderNo": 2,
+          "poiName": "沙面",
+          "amapPoiId": "B0FFHOSSGH",
+          "lng": 113.244611,
+          "lat": 23.108002,
+          "cityName": "广州",
+          "fixedBooking": false,
+          "mustVisit": false,
+          "requestedStartTime": "11:30",
+          "transportMode": "WALKING"
         }
       ],
       "expected": [
@@ -2334,12 +2481,28 @@
             "orderNo": 2
           },
           "evidence": {
+            "dayStart": "09:00",
+            "item1": "永庆坊",
+            "item1OriginCommuteMin": 32,
+            "item1CommuteLeg": "陈家祠→永庆坊(WALKING 实测)",
+            "item1BufferMin": 10,
+            "item1DurationMin": 60,
+            "item1Requested": null,
+            "item1Earliest": "09:42",
+            "item1End": "10:42",
+            "item2": "沙面",
+            "item2CommuteMin": 19,
+            "item2CommuteLeg": "永庆坊→沙面(WALKING 实测)",
+            "item2BufferMin": 10,
+            "item2Earliest": "11:11",
+            "formula": "earliest2 = dayStart(09:00) + origin→item1(32) + buffer(10) + item1.duration(60) + item1→item2(19) + buffer(10) = 11:11",
             "unknownReason": "AMAP_TIMEOUT",
-            "attempts": 3
+            "attempts": 3,
+            "earliestStartTime": null
           }
         }
       ],
-      "source": "详设 §8 调度口径：earliest=cursor+commute+buffer(10min)",
+      "source": "详设 §8 R2.2（requested<earliest FAIL）+ 引擎 ScheduleEngine/TimelineScheduler 逐项累积；通勤取 phase3_commute_samples.json WALKING 实测",
       "annotator": "陈俊铭(B)",
       "labeledAt": "2026-12-11"
     }

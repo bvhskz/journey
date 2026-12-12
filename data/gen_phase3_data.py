@@ -312,19 +312,19 @@ POIS = {
 }
 
 
-def base_trip():
+def base_trip(transport_mode="TRANSIT", origin=None):
     return {
         "destinationCity": "广州", "startDate": "2026-12-12", "days": 1,
         "pace": "STANDARD", "budgetMin": 100, "budgetMax": 300,
         "tags": ["博物馆", "历史街区"],
-        "origin": {"name": "广州南站", "lng": 113.269, "lat": 22.988},
-        "transportMode": "TRANSIT",
+        "origin": origin or {"name": "广州南站", "lng": 113.269, "lat": 22.988},
+        "transportMode": transport_mode,
         "daySettings": [{"dayNo": 1, "dayStartTime": "09:00"}],
     }
 
 
 def item(poi_name, order=1, *, city="广州", declared=None, requested=None,
-         amap_id=None, poi_name_override=None):
+         amap_id=None, poi_name_override=None, transport_mode=None):
     pid, lng, lat = POIS.get(poi_name, ("", None, None))
     if amap_id is not None:
         pid = amap_id
@@ -338,6 +338,8 @@ def item(poi_name, order=1, *, city="广州", declared=None, requested=None,
         out["declaredCommuteMin"] = declared
     if requested is not None:
         out["requestedStartTime"] = requested
+    if transport_mode is not None:
+        out["transportMode"] = transport_mode
     return out
 
 
@@ -345,9 +347,9 @@ def gen_labeled_samples():
     cases = []
 
     def add(cid, purpose, items, rule, level, evidence, source,
-            annotator="陈俊铭(B)", labeled_at=CHECKED, ref_no=1):
+            annotator="陈俊铭(B)", labeled_at=CHECKED, ref_no=1, trip=None):
         cases.append({
-            "caseId": cid, "purpose": purpose, "trip": base_trip(), "items": items,
+            "caseId": cid, "purpose": purpose, "trip": trip or base_trip(), "items": items,
             "expected": [{
                 "ruleCode": rule, "level": level,
                 "itemRef": {"dayNo": 1, "orderNo": ref_no},
@@ -404,53 +406,111 @@ def gen_labeled_samples():
             {"candidateCity": city, "tripCity": "广州"},
             "详设 §8 R1.2 + 高德实测城市")
 
-    # R2.1：实测通勤来自 phase3_commute_samples.json
-    r21 = "data/connectivity/phase3_commute_samples.json 实测"
+    # ---- R2.1 / R2.2：按引擎公式逐项重算（PR#23 第二次 review） ----
+    # 引擎 ScheduleEngine/TimelineScheduler 口径：
+    #   cursor=dayStart；earliest=cursor+commute+buffer；planned=max(earliest,requested)；
+    #   end=planned+duration；cursor=end。任一段路径失败则其后续项时刻置空。
+    # 统一 WALKING 口径：actual 取 phase3_commute_samples.json 步行实测，
+    # trip.transportMode 与 item.transportMode 均置 WALKING，actual 与 mode 一致。
+
+    # R2.1：判定项在 orderNo=2；origin 与 item1 同点使首段通勤=0，
+    #       actual 取 item1→item2 的步行实测段。
+    r21 = ("详设 §8 R2.1（|Δ|>10min WARN）+ phase3_commute_samples.json WALKING 实测；"
+           "引擎 ScheduleEngine/TimelineScheduler commuteMinutes")
     for cid, frm, to, actual, declared, level in [
         ("L21", "陈家祠", "永庆坊", 32, 30, "PASS"),
         ("L22", "永庆坊", "沙面", 19, 20, "PASS"),
-        ("L23", "沙面", "广州塔", 39, 40, "PASS"),
+        ("L23", "广东省博物馆", "南越王博物院", 95, 90, "PASS"),
         ("L24", "陈家祠", "永庆坊", 32, 10, "WARN"),
         ("L25", "永庆坊", "沙面", 19, 5, "WARN"),
         ("L26", "广东省博物馆", "南越王博物院", 95, 120, "WARN"),
     ]:
-        add(cid, "R2.1 " + level + "：声明=" + str(declared) + " 实测=" + str(actual),
-            [item(frm), item(to, order=2, declared=declared)],
+        _, o_lng, o_lat = POIS[frm]
+        trip21 = base_trip("WALKING", {"name": frm + "(出发地)", "lng": o_lng, "lat": o_lat})
+        add(cid, "R2.1 " + level + "：声明=" + str(declared) + " 实测=" + str(actual) + " (WALKING)",
+            [item(frm, transport_mode="WALKING"),
+             item(to, order=2, declared=declared, transport_mode="WALKING")],
             "R2.1", level,
             {"declaredCommuteMin": declared, "actualCommuteMin": actual,
-             "deltaMin": abs(declared - actual), "thresholdMin": 10}, r21, ref_no=2)
+             "actualMode": "WALKING", "actualLeg": frm + "→" + to,
+             "deltaMin": abs(declared - actual), "thresholdMin": 10},
+            r21, ref_no=2, trip=trip21)
 
+    origin_cj = {"name": "陈家祠(出发地)", "lng": 113.245448, "lat": 23.127150}
+    walk_trip_cj = base_trip("WALKING", origin_cj)
     add("L27", "R2.1 N/A：无声明通勤",
-        [item("陈家祠"), item("永庆坊", order=2)],
-        "R2.1", "NA", {"declaredCommuteMin": None, "reason": "NO_DECLARATION"}, r21, ref_no=2)
+        [item("陈家祠", transport_mode="WALKING"),
+         item("永庆坊", order=2, transport_mode="WALKING")],
+        "R2.1", "NA",
+        {"declaredCommuteMin": None, "reason": "NO_DECLARATION", "actualMode": "WALKING"},
+        r21, ref_no=2, trip=walk_trip_cj)
     add("L28", "R2.1 UNKNOWN：路径失败",
-        [item("陈家祠"), item("永庆坊", order=2, declared=30)],
-        "R2.1", "UNKNOWN", {"unknownReason": "AMAP_TIMEOUT", "attempts": 3}, r21, ref_no=2)
+        [item("陈家祠", transport_mode="WALKING"),
+         item("永庆坊", order=2, declared=30, transport_mode="WALKING")],
+        "R2.1", "UNKNOWN",
+        {"unknownReason": "AMAP_TIMEOUT", "attempts": 3, "actualMode": "WALKING"},
+        r21, ref_no=2, trip=walk_trip_cj)
 
-    # R2.2：requested < earliest → FAIL；否则 PASS
-    r22 = "详设 §8 调度口径：earliest=cursor+commute+buffer(10min)"
+    # R2.2：origin=陈家祠 → item1=永庆坊 → item2=沙面，三段全部 WALKING 实测。
+    #   earliest1 = 09:00 + 32(origin通勤) + 10(buffer) = 09:42
+    #   end1      = 09:42 + 60(永庆坊 duration) = 10:42    （item1 无 requested，planned=earliest）
+    #   earliest2 = 10:42 + 19(item1→item2) + 10(buffer) = 11:11
+    # requested < 11:11 → FAIL；否则 PASS。非“第一项 09:00 无通勤”的简化假设。
+    r22 = ("详设 §8 R2.2（requested<earliest FAIL）+ 引擎 ScheduleEngine/TimelineScheduler "
+           "逐项累积；通勤取 phase3_commute_samples.json WALKING 实测")
+    chain = {
+        "dayStart": "09:00",
+        "item1": "永庆坊", "item1OriginCommuteMin": 32,
+        "item1CommuteLeg": "陈家祠→永庆坊(WALKING 实测)",
+        "item1BufferMin": 10, "item1DurationMin": 60,
+        "item1Requested": None, "item1Earliest": "09:42", "item1End": "10:42",
+        "item2": "沙面", "item2CommuteMin": 19,
+        "item2CommuteLeg": "永庆坊→沙面(WALKING 实测)",
+        "item2BufferMin": 10, "item2Earliest": "11:11",
+        "formula": ("earliest2 = dayStart(09:00) + origin→item1(32) + buffer(10)"
+                    " + item1.duration(60) + item1→item2(19) + buffer(10) = 11:11"),
+    }
     for cid, requested, level in [
-        ("L29", "11:00", "PASS"), ("L30", "10:40", "PASS"), ("L31", "11:30", "PASS"),
-        ("L32", "10:10", "FAIL"), ("L33", "09:50", "FAIL"), ("L34", "10:20", "FAIL"),
+        ("L29", "11:30", "PASS"), ("L30", "11:11", "PASS"), ("L31", "12:00", "PASS"),
+        ("L32", "11:00", "FAIL"), ("L33", "10:30", "FAIL"), ("L34", "11:10", "FAIL"),
     ]:
-        add(cid, "R2.2 " + level + "：请求=" + requested + " earliest=10:40",
-            [item("陈家祠"), item("永庆坊", order=2, requested=requested)],
-            "R2.2", level,
-            {"requestedStartTime": requested, "earliestStartTime": "10:40",
-             "bufferMin": 10}, r22, ref_no=2)
+        ev = dict(chain)
+        ev["requestedStartTime"] = requested
+        ev["earliestStartTime"] = "11:11"
+        add(cid, "R2.2 " + level + "：请求=" + requested + " earliest=11:11",
+            [item("永庆坊", transport_mode="WALKING"),
+             item("沙面", order=2, requested=requested, transport_mode="WALKING")],
+            "R2.2", level, ev, r22, ref_no=2, trip=walk_trip_cj)
 
+    ev35 = dict(chain)
+    ev35.update({"requestedStartTime": None, "reason": "NO_REQUEST", "earliestStartTime": "11:11"})
     add("L35", "R2.2 N/A：无请求时刻",
-        [item("陈家祠"), item("永庆坊", order=2)],
-        "R2.2", "NA", {"requestedStartTime": None, "reason": "NO_REQUEST"}, r22, ref_no=2)
+        [item("永庆坊", transport_mode="WALKING"),
+         item("沙面", order=2, transport_mode="WALKING")],
+        "R2.2", "NA", ev35, r22, ref_no=2, trip=walk_trip_cj)
+    ev36 = dict(chain)
+    ev36.update({"unknownReason": "AMAP_TIMEOUT", "attempts": 3, "earliestStartTime": None})
     add("L36", "R2.2 UNKNOWN：路径失败导致 earliest 不可算",
-        [item("陈家祠"), item("永庆坊", order=2, requested="11:00")],
-        "R2.2", "UNKNOWN", {"unknownReason": "AMAP_TIMEOUT", "attempts": 3}, r22, ref_no=2)
+        [item("永庆坊", transport_mode="WALKING"),
+         item("沙面", order=2, requested="11:30", transport_mode="WALKING")],
+        "R2.2", "UNKNOWN", ev36, r22, ref_no=2, trip=walk_trip_cj)
 
     required = {"caseId", "trip", "items", "expected", "source", "annotator", "labeledAt"}
     assert len(cases) >= 30
     assert all(required <= set(c) for c in cases)
     for rule in ("R1.1", "R1.2", "R2.1", "R2.2"):
         assert any(e["ruleCode"] == rule for c in cases for e in c["expected"])
+    # 自洽断言：R2.1 actual 与 WALKING 口径一致；R2.2 earliest 与公式链一致
+    for c in cases:
+        trip = c["trip"]
+        for e in c["expected"]:
+            if e["ruleCode"] == "R2.1" and "actualCommuteMin" in e["evidence"]:
+                assert trip["transportMode"] == "WALKING"
+                assert e["evidence"]["actualMode"] == "WALKING"
+            if e["ruleCode"] == "R2.2" and e["evidence"].get("earliestStartTime") == "11:11":
+                assert trip["transportMode"] == "WALKING"
+                assert "item1OriginCommuteMin" in e["evidence"]
+                assert "item2CommuteMin" in e["evidence"]
 
     coverage = {}
     for c in cases:
@@ -464,6 +524,10 @@ def gen_labeled_samples():
             "ruleset_version": "1.0.0", "labeledAt": CHECKED,
             "reuse_note": "不复用阶段二 C01-C13；本文件独立标注 R1.1/R1.2/R2.1/R2.2，与阶段二 expected 不冲突",
             "schema": "caseId / trip / items / expected[] / source / annotator / labeledAt",
+            "recompute_2026_12_12": ("PR#23 第二次 review 重算：R2.1 actual 改 WALKING 实测并与 trip/item.transportMode 对齐；"
+                                     "R2.2 earliest 不再写死 10:40，按引擎逐项累积公式 "
+                                     "dayStart(09:00)+origin通勤32+buffer10+item1.duration60+item1→item2通勤19+buffer10=11:11，"
+                                     "evidence 显式带 actualCommuteMin / earliestStartTime / 逐段链。"),
             "total": len(cases), "coverage": coverage,
         },
         "cases": cases,

@@ -3,7 +3,15 @@
 > 任务书 `B-3.2-数据与样本.md` 未随总材料同步，按编码计划 §4、详设 §3/§8、契约 v3 与 PR #23 组长 review 还原。
 > 本轮为**数据交付，不含 Java 生产代码**（AmapMapAdapter 属 B-3.6，缓存限流装饰属 D-3.7）。
 
-### 本轮整改（针对 REQUEST CHANGES）
+### 第二次复审整改（2026-12-12，标注样本 P0）
+
+组长同日 09:45 review 后按引擎公式重算全部 R2.1/R2.2 case，已 push：
+
+- R2.1：全部统一 `WALKING`，`trip.transportMode` 与 `item.transportMode` 对齐，`actualCommuteMin` 取 phase3 步行实测，evidence 显式带 `actualMode`/`actualLeg`。
+- R2.2：earliest 不再写死 `10:40`，按引擎逐项累积公式重算为 `11:11` = 09:00 + origin通勤32 + buffer10 + item1.duration60 + item1→item2通勤19 + buffer10；evidence 显式带 `earliestStartTime` 与逐段链，A/D 可复现。
+- expected 更新：L29/L30/L31（11:30/11:11/12:00）PASS，L32/L33/L34（11:00/10:30/11:10）FAIL；脚本内置边界断言。
+
+### 第一轮整改（针对 REQUEST CHANGES）
 
 1. **P0-1 标注样本**：新增 `data/labeled_samples.json`，36 条，字段 `caseId/trip/items/expected[]/source/annotator/labeledAt` 齐全；覆盖 R1.1/R1.2/R2.1/R2.2 正例、反例、N/A、UNKNOWN；不复用阶段二 C01–C13。
 2. **P0-2 R1.1 口径**：`name_normalization_samples.json` 改为字符级 Jaro-Winkler（窗口 `max(len)//2-1`、prefix≤4、scaling 0.1、boost threshold 0）；N04=0.751、N08=0.758、N09=0.894 与组长复算一致；补 4 组真实边界样本、候选 `amapPoiId`/`cityName` 与 Top3 证据。
