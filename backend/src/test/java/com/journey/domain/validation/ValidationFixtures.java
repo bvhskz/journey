@@ -106,7 +106,7 @@ public final class ValidationFixtures {
         }
 
         public TripInput build() {
-            return new TripInput(1L, pace, budgetMin, budgetMax, tags, origin, transportMode, days);
+            return new TripInput(1L, "广州", pace, budgetMin, budgetMax, tags, origin, transportMode, days);
         }
     }
 

@@ -2,7 +2,9 @@ package com.journey.domain.validation.engine;
 
 import com.journey.domain.enums.FindingLevel;
 import com.journey.domain.enums.RuleCode;
+import com.journey.domain.enums.UnknownReason;
 import com.journey.domain.validation.data.CategoryRule;
+import com.journey.domain.validation.data.CommuteOutcome;
 import com.journey.domain.validation.data.PoiKnowledge;
 import com.journey.domain.validation.data.RuleDataProvider;
 import com.journey.domain.validation.model.DayPlan;
@@ -62,6 +64,7 @@ public final class ScheduleEngine {
         int cursor = dayStart;
         PlanItem previous = null;
         boolean pathFailed = false;
+        UnknownReason pathFailureReason = null;
         int commuteTotal = 0;
         int durationTotal = 0;
         int bufferTotal = 0;
@@ -76,22 +79,26 @@ public final class ScheduleEngine {
                     ? config.defaultBufferMin()
                     : Math.max(0, item.bufferMin());
 
-            Integer commute = pathFailed
-                    ? null
-                    : data.commuteMinutes(trip, day, previous, item);
-            if (commute == null) {
+            CommuteOutcome commute = pathFailed
+                    ? CommuteOutcome.failed(null)
+                    : data.commuteOutcome(trip, day, previous, item);
+            if (commute.failed()) {
                 pathFailed = true;
+                if (pathFailureReason == null) {
+                    pathFailureReason = commute.failure();
+                }
                 schedules.add(new ItemSchedule(item, category, null, null, null, null, true, buffer));
             } else {
+                int commuteMin = Math.max(0, commute.minutes());
                 Integer requested = item.requestedStartTime() == null
                         ? null
                         : TimeUtil.minutesOf(item.requestedStartTime());
                 TimelineScheduler.TimeSlot slot = timeline.computeTimes(
-                        cursor, commute, buffer, requested, category.durationMin());
-                schedules.add(new ItemSchedule(item, category, Math.max(0, commute),
+                        cursor, commuteMin, buffer, requested, category.durationMin());
+                schedules.add(new ItemSchedule(item, category, commuteMin,
                         slot.earliestStartMin(), slot.plannedStartMin(), slot.endMin(), false, buffer));
                 cursor = slot.endMin();
-                commuteTotal += Math.max(0, commute);
+                commuteTotal += commuteMin;
                 durationTotal += category.durationMin();
                 bufferTotal += buffer;
             }
@@ -107,7 +114,7 @@ public final class ScheduleEngine {
         }
         boolean originMissing = !items.isEmpty() && trip.origin() == null;
         return new DaySchedule(day, schedules, commuteTotal, durationTotal, bufferTotal,
-                daySpan, idle, originMissing, pathFailed);
+                daySpan, idle, originMissing, pathFailed, pathFailureReason);
     }
 
     /**
