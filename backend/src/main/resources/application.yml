@@ -29,8 +29,9 @@ cache:
   negative-ttl-minutes: 30    # 负缓存（空结果/无路线）
 
 rate-limit:
-  poi-qps: 3                  # 出站：高德 POI 服务组
-  route-qps: 3                # 出站：高德路径规划
+  shared-qps: 3               # 出站：POI+route 共享（高德服务组配额是共享的）
+  poi-qps: 3                  # 仅观测，不单独限流
+  route-qps: 3                # 仅观测，不单独限流
   ip-per-minute: 60           # 入站：单 IP
   global-per-minute: 300      # 入站：全局
   acquire-timeout-millis: 2000

@@ -67,6 +67,9 @@ public class TripAppService {
 
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss");
 
+    /** 时钟：生产用系统时钟；测试可注入固定时钟以消除「今天」随时间漂移。 */
+    private final java.time.Clock clock;
+
     private static final TypeReference<List<String>> STRING_LIST = new TypeReference<>() {
     };
 
@@ -75,14 +78,27 @@ public class TripAppService {
     private final TripItemRepository tripItemRepository;
     private final ObjectMapper objectMapper;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public TripAppService(TripRepository tripRepository,
                           TripDayRepository tripDayRepository,
                           TripItemRepository tripItemRepository,
-                          ObjectMapper objectMapper) {
+                          ObjectMapper objectMapper,
+                          org.springframework.beans.factory.ObjectProvider<java.time.Clock> clockProvider) {
+        this(tripRepository, tripDayRepository, tripItemRepository, objectMapper,
+                clockProvider.getIfAvailable(() -> java.time.Clock.system(BUSINESS_ZONE)));
+    }
+
+    /** 供测试注入固定时钟（例如把「今天」固定到样本数据所在的日期）。 */
+    public TripAppService(TripRepository tripRepository,
+                          TripDayRepository tripDayRepository,
+                          TripItemRepository tripItemRepository,
+                          ObjectMapper objectMapper,
+                          java.time.Clock clock) {
         this.tripRepository = tripRepository;
         this.tripDayRepository = tripDayRepository;
         this.tripItemRepository = tripItemRepository;
         this.objectMapper = objectMapper;
+        this.clock = clock;
     }
 
     /**
@@ -152,7 +168,7 @@ public class TripAppService {
      * 业务约束判定，违反时抛 42201。
      */
     private void validateBusinessRules(TripCreateReq req) {
-        LocalDate today = LocalDate.now(BUSINESS_ZONE);
+        LocalDate today = LocalDate.now(clock);
         LocalDate startDate = req.startDate();
         if (startDate.isBefore(today)) {
             throw new BizException(ErrorCode.UNPROCESSABLE, "开始日期不得早于今天");

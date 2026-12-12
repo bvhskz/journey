@@ -177,6 +177,25 @@ public class NetworkRuleDataProvider implements RuleDataProvider {
         return outcome.minutes();
     }
 
+    // ---------------------------------------------------------------- 别名委托（A 的 3.5 跨阶段别名）
+
+    /**
+     * 委托本地的别名集合（R1.1 精确别名匹配用）。
+     *
+     * <p><b>只委托，不实现别名规则</b>：本类负责联网数据，别名口径属 A 的 3.5，
+     * 已由 {@code JpaRuleDataProvider} 从 {@code data/alias_mapping.json} 加载。
+     */
+    @Override
+    public java.util.Set<String> aliasesOf(String amapPoiId) {
+        return local.aliasesOf(amapPoiId);
+    }
+
+    /** 委托本地的规范名（R1.1 的 ALIAS 证据展示）。 */
+    @Override
+    public String canonicalNameOf(String amapPoiId) {
+        return local.canonicalNameOf(amapPoiId);
+    }
+
     // ---------------------------------------------------------------- 本地委托
 
     @Override

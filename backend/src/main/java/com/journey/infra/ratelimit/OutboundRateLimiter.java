@@ -25,27 +25,32 @@ public class OutboundRateLimiter {
 
     private static final Logger log = LoggerFactory.getLogger(OutboundRateLimiter.class);
 
-    private final TokenBucket poiBucket;
-    private final TokenBucket routeBucket;
+    /**
+     * <b>共享令牌桶</b>：POI 与 route 共用。
+     *
+     * <p>原因：高德 Key 的服务组配额是共享的，之前分成两个 3QPS 桶会让实际并发
+     * 打到 6QPS，真实冒烟已复现 RATE_LIMITED（评审 P1-3）。
+     */
+    private final TokenBucket amapBucket;
     private final RateLimitProperties properties;
 
     public OutboundRateLimiter(RateLimitProperties properties) {
         this.properties = properties;
         // 容量取 1 秒的量，允许 1 秒突发
-        this.poiBucket = new TokenBucket(properties.getPoiQps());
-        this.routeBucket = new TokenBucket(properties.getRouteQps());
-        log.info("Outbound rate limiter ready: poi={} QPS, route={} QPS",
-                properties.getPoiQps(), properties.getRouteQps());
+        this.amapBucket = new TokenBucket(properties.getSharedQps());
+        log.info("Outbound rate limiter ready (shared): {} QPS for POI+route, "
+                        + "per-service observation poi={} route={}",
+                properties.getSharedQps(), properties.getPoiQps(), properties.getRouteQps());
     }
 
-    /** 取 POI 检索令牌；超时抛 RATE_LIMITED。 */
+    /** 取 POI 检索令牌（共享桶）；超时抛 RATE_LIMITED。 */
     public void acquirePoi() {
-        acquire(poiBucket, "poi");
+        acquire(amapBucket, "poi");
     }
 
-    /** 取路径规划令牌；超时抛 RATE_LIMITED。 */
+    /** 取路径规划令牌（共享桶）；超时抛 RATE_LIMITED。 */
     public void acquireRoute() {
-        acquire(routeBucket, "route");
+        acquire(amapBucket, "route");
     }
 
     private void acquire(TokenBucket bucket, String name) {
@@ -59,8 +64,7 @@ public class OutboundRateLimiter {
 
     /** 仅供测试：重置桶内令牌。 */
     void resetForTest() {
-        poiBucket.reset();
-        routeBucket.reset();
+        amapBucket.reset();
     }
 
     /**

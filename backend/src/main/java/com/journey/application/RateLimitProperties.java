@@ -13,7 +13,15 @@ import org.springframework.stereotype.Component;
 @ConfigurationProperties(prefix = "rate-limit")
 public class RateLimitProperties {
 
-    /** 出站 POI 检索 QPS（高德服务组限流）。 */
+    /**
+     * 出站【共享】QPS：POI 与 route 共用一个令牌桶。
+     *
+     * <p>高德 Key 的服务组配额是共享的，分成两个 3QPS 桶会让实际并发打到 6QPS，
+     * 真实冒烟已复现 RATE_LIMITED。故按评审口径改为单桶。
+     */
+    private double sharedQps = 3.0;
+
+    /** 出站 POI 检索 QPS（仅用于观测/兼容，<b>不再单独限流</b>）。 */
     private double poiQps = 3.0;
 
     /** 出站路径规划 QPS。 */
@@ -53,6 +61,14 @@ public class RateLimitProperties {
 
     public void setPoiQps(double poiQps) {
         this.poiQps = poiQps;
+    }
+
+    public double getSharedQps() {
+        return sharedQps;
+    }
+
+    public void setSharedQps(double sharedQps) {
+        this.sharedQps = sharedQps;
     }
 
     public double getRouteQps() {
