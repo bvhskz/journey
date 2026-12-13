@@ -142,6 +142,26 @@ class GenerationServiceTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void standaloneParseDoesNotRequireTrip() {
+        FakeLlm llm = FakeLlm.returning("""
+                {"pace":"EASY","budgetMin":150,"budgetMax":250,"tags":["博物馆"]}
+                """);
+        TripAppService trips = mock(TripAppService.class);
+        PreferenceParseService service = new PreferenceParseService(llm, trips, mapper);
+
+        PreferencesParseResultDto result = service.parse("轻松点，喜欢博物馆，人均200左右");
+
+        assertThat(result.degraded()).isFalse();
+        assertThat(result.pace()).isEqualTo("EASY");
+        assertThat(result.budgetMin()).isEqualTo(150);
+        assertThat(result.tags()).containsExactly("博物馆");
+        org.mockito.Mockito.verifyNoInteractions(trips);
+    }
+
+    @Test
+>>>>>>> origin/main
     void templateCandidatesNeverUseCityNameAsPoi() {
         FakeLlm llm = FakeLlm.notConfigured();
         TripGenerateService service = new TripGenerateService(llm, mockTrips(1, "\u5e7f\u5dde", "STANDARD"), mapper);

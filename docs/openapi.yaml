@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: 智能行程助手 API
-  version: 3.0.0
+  version: 3.1.0
   description: |
-    智能行程助手后端接口契约 v3（阶段三，2026-12）。
+    智能行程助手后端接口契约 v3.1（阶段三，2026-12）。
 
     统一响应：`{status, message, success, data, traceId}`。成功时 `status=0`、`message=""`；
     失败时 `status` 为错误码、`data=null`。`traceId` 同时通过 `X-Trace-Id` 响应头返回。
@@ -15,6 +15,8 @@ info:
     `POST /api/trips/{id}/import`；`Report` 的版本块（rulesetVersion / configHash /
     datasourceVersions / inputSnapshot / reportSnapshot / iterations）自 v3 起冻结，
     阶段四起不再增删字段。
+    v3.1 新增无行程的 `POST /api/preferences/parse`，供步骤 1 表单在创建/更新行程前解析偏好；
+    原 `POST /api/trips/{id}/preferences/parse` 保留兼容。Report 冻结结构不变。
     其余接口（repair/export/admin 等）在后续阶段追加，前端与后端不得按聊天内容私改契约。
     写接口（POST/PUT/PATCH/DELETE）必须携带 `X-Invite-Code`；阶段一骨架未配置邀请码时默认放行，
     M10 接入后强制校验。
@@ -30,6 +32,8 @@ tags:
     description: 校验任务提交与轮询
   - name: Reports
     description: 校验报告读取
+  - name: Preferences
+    description: 自然语言偏好解析（不依赖行程）
 
 paths:
   /api/health:
@@ -56,6 +60,50 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /api/preferences/parse:
+    post:
+      tags: [Preferences]
+      summary: 解析自然语言偏好（无行程）
+      description: |
+        不依赖行程 ID，供步骤 1 表单在创建/更新行程前解析偏好；请求与响应结构同
+        `POST /api/trips/{id}/preferences/parse`。
+
+        解析结果仅回填表单，用户确认后才参与生成或行程编辑；大模型不可用或超时（30 秒）时
+        返回 `degraded=true` 与空结果，不阻塞流程。本端点不做行程存在性校验，因此不返回 40401。
+      operationId: parsePreferencesStandalone
+      parameters:
+        - $ref: '#/components/parameters/InviteCode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferencesParseReq'
+            example:
+              text: 轻松点、别太赶，喜欢园林和博物馆，人均 200 左右
+      responses:
+        '200':
+          description: 解析完成；degraded=true 时字段为空
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreferencesParseResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
 
   /api/trips:
     post:
@@ -302,8 +350,9 @@ paths:
         调用大模型把一句偏好描述解析为 `pace` / `budgetMin` / `budgetMax` / `tags`，回填表单供用户
         确认或修改；未确认的结果不参与生成。
 
-        大模型不可用或超时（30 秒）时返回 `degraded=true` 与空结果，不阻塞流程；解析失败的原文由
-        前端保留，用户可改为手动选择。
+        表单阶段可先用 `POST /api/preferences/parse`（无 tripId）解析，确认后再创建/更新行程；
+        本端点保留用于已有行程的场景。大模型不可用或超时（30 秒）时返回 `degraded=true` 与空结果，
+        不阻塞流程；解析失败的原文由前端保留，用户可改为手动选择。
       operationId: parsePreferences
       parameters:
         - $ref: '#/components/parameters/TripId'
