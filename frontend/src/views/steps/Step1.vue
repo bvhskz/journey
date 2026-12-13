@@ -6,7 +6,7 @@ import type { components } from '@/api/types.gen'
 import { createTrip, getTrip } from '@/api/trips'
 import { useTripStore } from '@/store/trip'
 import { PASTE_MAX_LEN, PASTE_SAMPLE } from '@/demo/samples'
-import { importTrip,parsePreferences,extractPasteLineError} from "@/api/generation"
+import { importTrip, parsePreferencesText, extractPasteLineError } from "@/api/generation"
 import { isBizError} from "@/api/http"
 
 import { updateTripItems } from '@/api/validation'
@@ -143,7 +143,8 @@ function validateBudget() {
   return true
 }
 
-// 真实 parse / import 都需要 tripId；还没有行程时先建 DRAFT（表单校验失败则抛错中断）
+// 粘贴导入需要 tripId；还没有行程时先建 DRAFT（表单校验失败则抛错中断）。
+// 解析偏好已切独立端点，不再经过这里。
 async function ensureDraftTrip(): Promise<TripDto> {
   if (currentTrip.value) return currentTrip.value
   const valid = await formRef.value?.validate().catch(() => false)
@@ -155,6 +156,8 @@ async function ensureDraftTrip(): Promise<TripDto> {
   return trip
 }
 
+// 解析偏好走独立端点：不建草稿、不动 currentTrip，只回填表单；
+// 用户点「开始校验」时才用解析后的表单创建行程
 async function onParsePreferences() {
   if (!form.extraPref.trim()) {
     ElMessage.warning('请先填写补充偏好')
@@ -163,8 +166,7 @@ async function onParsePreferences() {
   parsingPref.value = true
   prefHint.value = ''
   try {
-    const trip = await ensureDraftTrip()
-    const r = await parsePreferences(trip.id, form.extraPref)
+    const r = await parsePreferencesText(form.extraPref)
     if (r.degraded) {
       // degraded：保留原文，不写回任何字段，也不阻塞流程
       ElMessage.warning('解析失败，请手动选择节奏、预算与标签')
@@ -182,9 +184,7 @@ async function onParsePreferences() {
 
     prefHint.value = '已回填，请确认或修改后开始校验'
     ElMessage.success(prefHint.value)
-  } catch (e) {
-    // 表单校验 / 预算非法：ensureDraftTrip 抛的普通 Error，校验本身已提示，静默即可
-    if (e instanceof Error && (e.message === 'FORM_INVALID' || e.message === 'BUDGET_INVALID')) return
+  } catch {
     // 其余错误 http.ts 已 toast
   } finally {
     parsingPref.value = false

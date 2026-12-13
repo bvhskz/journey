@@ -23,6 +23,18 @@ export function parsePreferences(
 }
 
 /**
+ * 解析自然语言偏好（独立端点，无需 tripId）。
+ * LLM 不可用 / 超时 / 输出不合法时后端返回 degraded=true（HTTP 200），不抛错；
+ * 调用方据此保留原文、让用户手动选择。
+ */
+export function parsePreferencesText(text: string): Promise<PreferencesParseResult> {
+    return request<PreferencesParseResult>(
+        '/api/preferences/parse',
+        { method: 'POST', body: JSON.stringify({ text }) },
+    )
+}
+
+/**
  * 生成候选行程。
  * preferences 可省略（传 null/undefined），缺省沿用行程默认偏好；
  * 候选仅含 dayNo/orderNo/name/cityHint，越权字段后端已丢弃。

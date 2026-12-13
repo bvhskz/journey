@@ -19,15 +19,18 @@ vi.mock('@/api/validation', () => ({
 }))
 
 const gen = vi.hoisted(() => ({
-    parsePreferences: vi.fn(),
+    parsePreferencesText: vi.fn(),
     importTrip: vi.fn(),
 }))
 vi.mock('@/api/generation', () => ({
-    parsePreferences: gen.parsePreferences,
+    parsePreferencesText: gen.parsePreferencesText,
     importTrip: gen.importTrip,
     extractPasteLineError: (message: string) => {
-        const m = /^第\s*(\d+)\s*行：无法识别字段\s*(.+)$/.exec(message ?? '')
-        return m ? { lineNo: Number(m[1]), field: m[2].trim() } : null
+        const m = /^第\s*(\d+)\s*行[：:]\s*(.+)$/.exec(message ?? '')
+        if (!m) return null
+        const rest = m[2].trim()
+        const f = /^无法识别字段\s*「?([^」（]+)」?$/.exec(rest)
+        return { lineNo: Number(m[1]), field: f ? f[1].trim() : rest }
     },
 }))
 
@@ -101,9 +104,8 @@ describe('Step1 解析偏好', () => {
         wrapper.unmount()
     })
 
-    it('解析成功后回填节奏/预算/标签', async () => {
-        api.createTrip.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
-        gen.parsePreferences.mockResolvedValue({
+    it('解析成功后回填节奏/预算/标签，且不创建行程', async () => {
+        gen.parsePreferencesText.mockResolvedValue({
             pace: 'EASY', budgetMin: 160, budgetMax: 240, tags: ['博物馆', '美食'], degraded: false,
         })
         const wrapper = await mountStep1()
@@ -116,12 +118,13 @@ describe('Step1 解析偏好', () => {
         expect(vm.form.budgetMin).toBe(160)
         expect(vm.form.budgetMax).toBe(240)
         expect(vm.form.tags).toEqual(['博物馆', '美食'])
+        // 新流程：解析阶段不建 DRAFT、不设置行程
+        expect(api.createTrip).not.toHaveBeenCalled()
         wrapper.unmount()
     })
 
     it('degraded 时保留原文且不改任何字段', async () => {
-        api.createTrip.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
-        gen.parsePreferences.mockResolvedValue({
+        gen.parsePreferencesText.mockResolvedValue({
             pace: null, budgetMin: null, budgetMax: null, tags: [], degraded: true,
         })
         const wrapper = await mountStep1()
@@ -145,9 +148,9 @@ describe('Step1 解析偏好', () => {
         wrapper.unmount()
     })
 
-    it('已有草稿时开始校验不再重复创建行程', async () => {
+    it('解析后开始校验：恰好创建一次 trip，payload 使用解析后的偏好', async () => {
         api.createTrip.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
-        gen.parsePreferences.mockResolvedValue({
+        gen.parsePreferencesText.mockResolvedValue({
             pace: 'EASY', budgetMin: 160, budgetMax: 240, tags: ['博物馆'], degraded: false,
         })
         const wrapper = await mountStep1()
@@ -155,9 +158,18 @@ describe('Step1 解析偏好', () => {
         ;(vm.form as { extraPref: string }).extraPref = '轻松点，喜欢博物馆'
         await (vm.onParsePreferences as () => Promise<void>)()
         await flushPromises()
+        // 解析阶段不建行程
+        expect(api.createTrip).not.toHaveBeenCalled()
+
         await (vm.onSubmit as () => Promise<void>)()
         await flushPromises()
+        // 提交阶段恰好创建一次，且用解析回填后的表单值
         expect(api.createTrip).toHaveBeenCalledTimes(1)
+        const [payload] = api.createTrip.mock.calls[0]
+        expect(payload.pace).toBe('EASY')
+        expect(payload.budgetMin).toBe(160)
+        expect(payload.budgetMax).toBe(240)
+        expect(payload.tags).toEqual(['博物馆'])
         wrapper.unmount()
     })
 
