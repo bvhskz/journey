@@ -159,9 +159,8 @@ function hasPoint(i: ReportItemVm) {
               {{ fmtClock(row.computedStartTime) }} ~ {{ fmtClock(row.computedEndTime) }}
             </template>
           </el-table-column>
-          <!-- declaredCommuteMin 不在 reportSnapshot（R2.1 属阶段三），声明值固定显示 — -->
           <el-table-column label="通勤/声明" width="110">
-            <template #default="{ row }">{{ row.commuteMin ?? '—' }} / — 分</template>
+            <template #default="{ row }">{{ row.commuteMin ?? '—' }} / {{ row.declaredCommuteMin ?? '—' }} 分</template>
           </el-table-column>
           <el-table-column label="游览" width="80">
             <template #default="{ row }">{{ row.durationMin }} 分</template>

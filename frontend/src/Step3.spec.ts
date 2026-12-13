@@ -114,6 +114,23 @@ describe('Step3 渲染 reportSnapshot', () => {
         wrapper.unmount()
     })
 
+    it('reportSnapshot 带声明通勤时显示声明值，不再固定 —', async () => {
+        const store = useTripStore()
+        store.state.days = [
+            {
+                ...DAYS[0],
+                items: [
+                    item({ itemId: 2001, orderNo: 1, poiName: '陈家祠', declaredCommuteMin: 25 }),
+                ],
+            },
+        ]
+
+        const wrapper = await mountStep3()
+        expect(wrapper.text()).toContain('25')
+        expect(wrapper.text()).not.toContain('/ — 分')
+        wrapper.unmount()
+    })
+
     it('定位项级规则后对应行出现 is-highlight 且无递归告警', async () => {
         const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
         const wrapper = await mountStep3()

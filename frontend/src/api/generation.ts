@@ -51,13 +51,15 @@ export function importTrip(tripId: number, text: string): Promise<TripDto> {
 }
 
 /**
- * 从后端 422 message 提取行号与字段名，用于粘贴区行号高亮。
- * 匹配「第 N 行：无法识别字段 X」格式；匹配不上返回 null。
+ * 从后端 422 message 提取行号与原因，用于粘贴区行号高亮。
+ * 「无法识别字段 X」提取 X 作为 field；天序号越界/重复等把完整原因作为 field；匹配不上返回 null。
  */
 export function extractPasteLineError(
     message: string,
 ): { lineNo: number; field: string } | null {
-    const m = /^第\s*(\d+)\s*行：无法识别字段\s*「?([^」（]+)」?/.exec(message ?? '')
+    const m = /^第\s*(\d+)\s*行[：:]\s*(.+)$/.exec(message ?? '')
     if (!m) return null
-    return { lineNo: Number(m[1]), field: m[2].trim() }
+    const rest = m[2].trim()
+    const f = /^无法识别字段\s*「?([^」（]+)」?$/.exec(rest)
+    return { lineNo: Number(m[1]), field: f ? f[1].trim() : rest }
 }

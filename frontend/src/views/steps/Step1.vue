@@ -312,11 +312,11 @@ async function onParsePaste() {
     ElMessage.success('解析成功，请确认或修改后写入')
   } catch (e) {
     if (e instanceof Error && (e.message === 'FORM_INVALID' || e.message === 'BUDGET_INVALID')) return
-    // 后端 42201：从 message 提取「第 N 行：无法识别字段 X」，原文保留不丢
+    // 后端 42201：从 message 提取行号与原因，行内显示，原文保留不丢
     if (isBizError(e)) {
       const lineErr = extractPasteLineError(e.message)
       pasteError.value = lineErr
-          ? `第 ${lineErr.lineNo} 行：无法识别字段 ${lineErr.field}`
+          ? `第 ${lineErr.lineNo} 行：${lineErr.field}`
           : (e.message || '解析失败，请检查粘贴格式')
       importRows.value = []
       return
