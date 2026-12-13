@@ -36,7 +36,10 @@ class RuleSetOrchestratorTest {
                 () -> data,
                 mapper,
                 new DefaultConfigService(mapper, new RuleProperties()),
-                new NoopLlmService());
+                new NoopLlmService(),
+                null,   // 单测不接入联网 provider
+                null,
+                new RuleProperties());
     }
 
     /** 单测用空 LLM：始终返回降级，不触网。 */

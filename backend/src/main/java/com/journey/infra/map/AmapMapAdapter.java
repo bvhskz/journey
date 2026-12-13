@@ -11,6 +11,7 @@ import com.journey.domain.map.RouteQuery;
 import com.journey.domain.map.RouteResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -71,6 +72,10 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
 
+    /**
+     * Spring 注入用构造；本类另有单测构造，必须显式标注，否则容器找不到无参构造。
+     */
+    @Autowired
     public AmapMapAdapter(
             @Value("${AMAP_KEY:}") String apiKey,
             @Value("${AMAP_BASE_URL:https://restapi.amap.com}") String baseUrl,
