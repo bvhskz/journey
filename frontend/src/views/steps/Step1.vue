@@ -5,7 +5,7 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import type { components } from '@/api/types.gen'
 import { createTrip, getTrip } from '@/api/trips'
 import { useTripStore } from '@/store/trip'
-import { PASTE_MAX_LEN, PASTE_SAMPLE, PHASE3_MOCK_ENABLED } from '@/demo/samples'
+import { PASTE_MAX_LEN, PASTE_SAMPLE } from '@/demo/samples'
 import { importTrip,parsePreferences,extractPasteLineError} from "@/api/generation"
 import { isBizError} from "@/api/http"
 
@@ -25,6 +25,8 @@ const loadingDemo = ref(false)
 const formRef = ref<FormInstance>()
 const submitting = ref(false)
 const currentTrip = ref<TripDto | null>(null)
+// 是否已点「开始校验」：只由它控制表单/草稿卡切换，草稿存在不代表要隐藏表单
+const committed = ref ( false )
 const parsingPref = ref(false)
 const prefHint =ref('')
 const candidateOpen=ref(false)
@@ -56,11 +58,6 @@ const importGrouped = computed(() => {
       .map(([dayNo, list]) => ({ dayNo, list }))
 })
 
-const genPreferences = computed<PreferencesOverride | null>(() => {
-  const t = currentTrip.value;
-  if (!t) return null;
-  return { pace: t.pace as Pace, budgetMin: t.budgetMin, budgetMax: t.budgetMax, tags: t.tags ?? [] };
-})
 
 const paceLabels: Record<Pace, string> = {
   EASY: '轻松（7h）',
@@ -88,6 +85,14 @@ const form = reactive({
   tags: [] as string[],
   extraPref: '',
 })
+
+// 生成候选一律用表单当前值（解析回填后的值才算数），行程默认值只作后端兜底
+const genPreferences = computed<PreferencesOverride>(() => ({
+  pace: form.pace,
+  budgetMin: form.budgetMin,
+  budgetMax: form.budgetMax,
+  tags: form.tags ?? [],
+}))
 
 const presetTags = ['历史街区', '博物馆', '亲子', '自然风光', '美食']
 
@@ -195,10 +200,17 @@ async function onSubmit() {
 
   submitting.value = true
   try {
-    const payload = buildCreatePayload()
-    const trip = await createTrip(payload)
-    currentTrip.value = trip
-    ElMessage.success('行程创建成功')
+    // 解析/导入可能已建过草稿：直接复用，避免出现两个行程
+    let trip = currentTrip.value
+    if (!trip) {
+      trip = await createTrip(buildCreatePayload())
+      setTrip(trip)
+      currentTrip.value = trip
+      ElMessage.success('行程创建成功')
+    } else {
+      ElMessage.success(`已复用草稿行程（ID ${trip.id}）`)
+    }
+    committed.value = true
   } catch {
     // http.ts 已经 toast 了
   } finally {
@@ -286,23 +298,21 @@ async function onParsePaste() {
           requestedStartTime: it.requestedStartTime ?? null,
           fixedBooking: it.fixedBooking === true,
         })))
-        .map((r, i) => ({ ...r, key: `imp-${i}` }))
+        .map((r, i) => ({...r, key: `imp-${i}`}))
     ElMessage.success('解析成功，请确认或修改后写入')
   } catch (e) {
     if (e instanceof Error && (e.message === 'FORM_INVALID' || e.message === 'BUDGET_INVALID')) return
     // 后端 42201：从 message 提取「第 N 行：无法识别字段 X」，原文保留不丢
     if (isBizError(e)) {
       const lineErr = extractPasteLineError(e.message)
-      if (lineErr) {
-        pasteError.value = `第 ${lineErr.lineNo} 行：无法识别字段 ${lineErr.field}`
-        importRows.value = []
-        return
-      }
+      pasteError.value = lineErr
+          ? `第 ${lineErr.lineNo} 行：无法识别字段 ${lineErr.field}`
+          : (e.message || '解析失败，请检查粘贴格式')
+      importRows.value = []
+      return
     }
-    // 其余错误 http.ts 已 toast
-  } finally {
-    parsingPaste.value = false
   }
+  // 其余错误 http.ts 已 toast
 }
 
 async function onConfirmImport() {
@@ -381,7 +391,7 @@ function nextStep() {
     </div>
 
     <!-- 草稿预览区 -->
-    <div v-if="currentTrip" class="card draft-card">
+    <div v-if="currentTrip && committed" class="card draft-card">
       <div class="card-h">
         <span>草稿预览</span>
         <span class="sub">ID: {{ currentTrip.id }} · 状态: {{ currentTrip.status }}</span>
@@ -410,7 +420,7 @@ function nextStep() {
         </div>
       </div>
       <div class="card-f">
-        <el-button v-if="PHASE3_MOCK_ENABLED" @click="candidateOpen=true">生成候选</el-button>
+        <el-button @click="candidateOpen=true">生成候选</el-button>
         <el-button @click="refreshCurrent">刷新</el-button>
         <el-button type="primary" @click="nextStep">进入步骤 2 →</el-button>
       </div>
@@ -426,8 +436,17 @@ function nextStep() {
     <!-- 表单：手动填写 / 粘贴导入 -->
     <el-tabs v-model="inputTab" class="input-tabs">
       <el-tab-pane label="手动填写" name="manual">
+        <el-alert
+            v-if="currentTrip"
+            type="info"
+            :closable="false"
+            show-icon
+            :title="`草稿已生成（ID ${currentTrip.id}）`"
+            description="目的地/日期/天数/出发地/交通已固定；节奏、预算、标签的修改会在「生成候选」时生效，校验与报告按草稿创建时的偏好记录。"
+            style="margin-bottom:12px"
+        />
         <el-form
-            v-show="!currentTrip"
+            v-show="!committed"
             ref="formRef"
             :model="form"
             :rules="rules"
@@ -436,9 +455,10 @@ function nextStep() {
         >
           <div class="row2">
             <el-form-item label="目的地" prop="destinationCity">
-              <el-input v-model="form.destinationCity" maxlength="64" placeholder="例如：广州" />
+              <el-input v-model="form.destinationCity" maxlength="64" placeholder="例如：广州" :disabled="!!currentTrip"/>
             </el-form-item>
-            <el-form-item label="开始日期" prop="startDate">
+            <el-form-item label="开始日期" prop="startDate"
+            :disable="!!currentTrip">
               <el-date-picker
                   v-model="form.startDate"
                   type="date"
@@ -453,7 +473,7 @@ function nextStep() {
 
           <div class="row2">
             <el-form-item label="天数" prop="days">
-              <el-select v-model="form.days" style="width:100%">
+              <el-select v-model="form.days" style="width:100%" :disabled="!!currentTrip">
                 <el-option v-for="d in 7" :key="d" :label="d" :value="d" />
               </el-select>
             </el-form-item>
@@ -477,7 +497,7 @@ function nextStep() {
 
           <div class="row2">
             <el-form-item label="交通方式">
-              <el-select v-model="form.transportMode" style="width:100%">
+              <el-select v-model="form.transportMode" style="width:100%" :disabled="!!currentTrip">
                 <el-option
                     v-for="t in transportOptions"
                     :key="t"
@@ -487,7 +507,7 @@ function nextStep() {
               </el-select>
             </el-form-item>
             <el-form-item label="出发地">
-              <el-input v-model="form.origin" placeholder="例如：广州南站（选填）" />
+              <el-input v-model="form.origin" placeholder="例如：广州南站（选填）" :disabled="!!currentTrip"/>
               <div v-if="form.origin.trim()" class="field-hint">
                 手工输入仅含名称、无坐标，通勤判定将为 unknown；演示请用「载入演示行程」（已内置坐标）。
               </div>

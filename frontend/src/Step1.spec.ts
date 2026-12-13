@@ -144,4 +144,20 @@ describe('Step1 解析偏好', () => {
         expect(vm.form.tags).toEqual(before.tags)
         wrapper.unmount()
     })
+
+    it('已有草稿时开始校验不再重复创建行程', async () => {
+        api.createTrip.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
+        gen.parsePreferences.mockResolvedValue({
+            pace: 'EASY', budgetMin: 160, budgetMax: 240, tags: ['博物馆'], degraded: false,
+        })
+        const wrapper = await mountStep1()
+        const vm = wrapper.vm as unknown as Record<string, unknown>
+        ;(vm.form as { extraPref: string }).extraPref = '轻松点，喜欢博物馆'
+        await (vm.onParsePreferences as () => Promise<void>)()
+        await flushPromises()
+        await (vm.onSubmit as () => Promise<void>)()
+        await flushPromises()
+        expect(api.createTrip).toHaveBeenCalledTimes(1)
+        wrapper.unmount()
+    })
 })

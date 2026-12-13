@@ -57,7 +57,7 @@ export function importTrip(tripId: number, text: string): Promise<TripDto> {
 export function extractPasteLineError(
     message: string,
 ): { lineNo: number; field: string } | null {
-    const m = /^第\s*(\d+)\s*行：无法识别字段\s*(.+)$/.exec(message ?? '')
+    const m = /^第\s*(\d+)\s*行：无法识别字段\s*「?([^」（]+)」?/.exec(message ?? '')
     if (!m) return null
     return { lineNo: Number(m[1]), field: m[2].trim() }
 }
