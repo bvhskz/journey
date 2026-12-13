@@ -5,7 +5,7 @@ import type { components } from '@/api/types.gen'
 import { useTripStore } from '@/store/trip'
 import { LEVEL_LABEL, LEVEL_TAG } from '@/constants'
 import type { Finding } from '@/constants'
-import { MOCK_REPORT, PHASE3_MOCK_ENABLED } from '@/demo/samples'
+import { MOCK_REPORT, SHOW_SAMPLE_REPORT } from '@/demo/samples'
 
 type Report = components['schemas']['Report']
 
@@ -103,8 +103,10 @@ const UNKNOWN_REASON_LABEL: Record<string, string> = {
   MISSING_COORDINATES: '缺 POI 坐标',
 }
 
-// 后端有两种键：外部调用失败用 unknownReason，数据缺失用 reason，都兜底
+// 后端有两种键：外部调用失败用 unknownReason，数据缺失用 reason；只在 UNKNOWN 级别展示，
+// WARN/NA 的 reason（如 MISSING_ORIGIN）属于规则语义，不是未知原因
 function unknownReason(f: Finding): string | null {
+  if (f.level !== 'UNKNOWN') return null
   const raw = f.evidence?.['unknownReason'] ?? f.evidence?.['reason']
   if (typeof raw !== 'string' || !raw) return null
   return UNKNOWN_REASON_LABEL[raw] ?? raw
@@ -136,7 +138,7 @@ function evidenceText(f: Finding): string {
       <p>还没有可查看的校验报告</p>
       <div class="empty-ops">
         <el-button type="primary" @click="router.push('/workspace/step1')">返回工作区</el-button>
-        <el-button v-if="PHASE3_MOCK_ENABLED" @click="loadMock">载入示例报告</el-button>
+        <el-button v-if="SHOW_SAMPLE_REPORT" @click="loadMock">载入示例报告</el-button>
       </div>
     </div>
 

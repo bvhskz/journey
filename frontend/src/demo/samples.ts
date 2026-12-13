@@ -11,7 +11,8 @@ export const PASTE_SAMPLE = 'Day 1：陈家祠 → 上下九步行街 → 沙面
 
 export const PASTE_MAX_LEN = 5000
 
-export const PHASE3_MOCK_ENABLED = true
+// 空态「载入示例报告」按钮开关；数据为静态示例，非真实链路
+export const SHOW_SAMPLE_REPORT = true
 // 阶段三 3.3 报告页骨架用的示例数据；3.8 真接线后仅空态手动载入时使用
 export const MOCK_REPORT: Report = {
     runId: 9001,

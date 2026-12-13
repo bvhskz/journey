@@ -42,6 +42,14 @@ interface ImportRow {
   name: string
   requestedStartTime: string | null
   fixedBooking: boolean
+  declaredCommuteMin: number | null
+  transportMode: string | null
+}
+
+// import 返回 HH:mm:ss（如 10:00:00），PUT /items 只收 HH:mm
+function normalizeTime(t: string | null): string | null {
+  if (!t) return null
+  return /^\d{2}:\d{2}/.test(t) ? t.slice(0, 5) : t
 }
 
 const importRows = ref<ImportRow[]>([])
@@ -295,8 +303,10 @@ async function onParsePaste() {
         .flatMap(d => (d.items ?? []).map(it => ({
           dayNo: d.orderNo,
           name: it.poiName,
-          requestedStartTime: it.requestedStartTime ?? null,
+          requestedStartTime: normalizeTime(it.requestedStartTime ?? null),
           fixedBooking: it.fixedBooking === true,
+          declaredCommuteMin: typeof it.declaredCommuteMin === 'number' ? it.declaredCommuteMin : null,
+          transportMode: typeof it.transportMode === 'string' ? it.transportMode : null,
         })))
         .map((r, i) => ({...r, key: `imp-${i}`}))
     ElMessage.success('解析成功，请确认或修改后写入')
@@ -311,6 +321,8 @@ async function onParsePaste() {
       importRows.value = []
       return
     }
+  } finally {
+    parsingPaste.value = false
   }
   // 其余错误 http.ts 已 toast
 }
@@ -361,6 +373,8 @@ async function onConfirmImport() {
             const node: TripItemInput = { dayNo, orderNo: i + 1, poiName: r.name.trim() }
             if (r.requestedStartTime) node.requestedStartTime = r.requestedStartTime
             if (r.fixedBooking) node.fixedBooking = true
+            if (r.declaredCommuteMin != null) node.declaredCommuteMin = r.declaredCommuteMin
+            if (r.transportMode) node.transportMode = r.transportMode as TripItemInput['transportMode']
             items.push(node)
           })
     }

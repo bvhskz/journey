@@ -160,4 +160,37 @@ describe('Step1 解析偏好', () => {
         expect(api.createTrip).toHaveBeenCalledTimes(1)
         wrapper.unmount()
     })
+
+    it('import DTO 的 10:00:00 规范成 HH:mm，declaredCommuteMin 透传到 PUT payload', async () => {
+        api.createTrip.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
+        api.updateTripItems.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
+        gen.importTrip.mockResolvedValue({
+            id: 1, days: 2, status: 'DRAFT', dayPlans: [
+                { orderNo: 1, items: [
+                        { poiName: '陈家祠', requestedStartTime: '10:00:00', fixedBooking: true, declaredCommuteMin: 25 },
+                    ] },
+            ],
+        })
+
+        const wrapper = await mountStep1()
+        const vm = wrapper.vm as unknown as Record<string, unknown>
+        const form = vm.form as { destinationCity: string; startDate: string; days: number }
+        form.destinationCity = '广州'
+        form.startDate = '2026-12-12'
+        form.days = 2
+
+        vm.pasteText = 'Day 1：陈家祠'
+        await (vm.onParsePaste as () => Promise<void>)()
+        await flushPromises()
+        await (vm.onConfirmImport as () => Promise<void>)()
+        await flushPromises()
+
+        expect(api.updateTripItems).toHaveBeenCalledTimes(1)
+        const [, payload] = api.updateTripItems.mock.calls[0]
+        const item = payload.items.find((i: { poiName: string }) => i.poiName === '陈家祠')
+        expect(item.requestedStartTime).toBe('10:00')
+        expect(item.fixedBooking).toBe(true)
+        expect(item.declaredCommuteMin).toBe(25)
+        wrapper.unmount()
+    })
 })
