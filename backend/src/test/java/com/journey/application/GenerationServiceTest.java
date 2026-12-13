@@ -142,8 +142,6 @@ class GenerationServiceTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void standaloneParseDoesNotRequireTrip() {
         FakeLlm llm = FakeLlm.returning("""
                 {"pace":"EASY","budgetMin":150,"budgetMax":250,"tags":["博物馆"]}
@@ -161,7 +159,6 @@ class GenerationServiceTest {
     }
 
     @Test
->>>>>>> origin/main
     void templateCandidatesNeverUseCityNameAsPoi() {
         FakeLlm llm = FakeLlm.notConfigured();
         TripGenerateService service = new TripGenerateService(llm, mockTrips(1, "\u5e7f\u5dde", "STANDARD"), mapper);

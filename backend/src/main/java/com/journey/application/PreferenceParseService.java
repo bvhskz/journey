@@ -69,11 +69,7 @@ public class PreferenceParseService {
     }
 
     /**
-<<<<<<< HEAD
-     * 解析偏好。
-=======
      * 解析偏好（trip 级旧端点）。
->>>>>>> origin/main
      *
      * @param text 自然语言描述
      * @return 解析结果；任何异常路径都返回 degraded
@@ -83,8 +79,6 @@ public class PreferenceParseService {
         if (tripId == null || tripAppService.get(tripId, false) == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "行程不存在");
         }
-<<<<<<< HEAD
-=======
         return parse(text);
     }
 
@@ -95,7 +89,6 @@ public class PreferenceParseService {
      * degraded 逻辑与旧入口完全一致。
      */
     public PreferencesParseResultDto parse(String text) {
->>>>>>> origin/main
         if (text == null || text.isBlank()) {
             return PreferencesParseResultDto.ofEmpty();
         }
