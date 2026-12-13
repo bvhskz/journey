@@ -21,6 +21,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/preferences/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 解析自然语言偏好（无行程）
+         * @description 不依赖行程 ID，供步骤 1 表单在创建/更新行程前解析偏好；请求与响应结构同
+         *     `POST /api/trips/{id}/preferences/parse`。
+         *
+         *     解析结果仅回填表单，用户确认后才参与生成或行程编辑；大模型不可用或超时（30 秒）时
+         *     返回 `degraded=true` 与空结果，不阻塞流程。本端点不做行程存在性校验，因此不返回 40401。
+         */
+        post: operations["parsePreferencesStandalone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips": {
         parameters: {
             query?: never;
@@ -170,8 +194,9 @@ export interface paths {
          * @description 调用大模型把一句偏好描述解析为 `pace` / `budgetMin` / `budgetMax` / `tags`，回填表单供用户
          *     确认或修改；未确认的结果不参与生成。
          *
-         *     大模型不可用或超时（30 秒）时返回 `degraded=true` 与空结果，不阻塞流程；解析失败的原文由
-         *     前端保留，用户可改为手动选择。
+         *     表单阶段可先用 `POST /api/preferences/parse`（无 tripId）解析，确认后再创建/更新行程；
+         *     本端点保留用于已有行程的场景。大模型不可用或超时（30 秒）时返回 `degraded=true` 与空结果，
+         *     不阻塞流程；解析失败的原文由前端保留，用户可改为手动选择。
          */
         post: operations["parsePreferences"];
         delete?: never;
@@ -1036,6 +1061,45 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+        };
+    };
+    parsePreferencesStandalone: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                "X-Invite-Code": components["parameters"]["InviteCode"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "text": "轻松点、别太赶，喜欢园林和博物馆，人均 200 左右"
+                 *     }
+                 */
+                "application/json": components["schemas"]["PreferencesParseReq"];
+            };
+        };
+        responses: {
+            /** @description 解析完成；degraded=true 时字段为空 */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreferencesParseResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
         };
     };
     createTrip: {

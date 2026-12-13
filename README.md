@@ -142,6 +142,8 @@ traceId 透传、非法请求（405）与未知路径（404）的统一错误格
   `GET /api/validation-jobs/{jobId}`、`GET /api/trips/{id}/report`。
 - v3（阶段三）追加：`POST /api/trips/{id}/preferences/parse`、`POST /api/trips/{id}/generate`、
   `POST /api/trips/{id}/import`；Report 版本块六项字段自 v3 起冻结。
+- v3.1 追加无行程的 `POST /api/preferences/parse`（表单阶段先解析偏好）；原 trip 级端点保留兼容，
+  Report 冻结结构不变。
   其余接口（repair/export/admin 等）在后续阶段追加，变更必须先改 `docs/openapi.yaml`。
 
 ## CI
