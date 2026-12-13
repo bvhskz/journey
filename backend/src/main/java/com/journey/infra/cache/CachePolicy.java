@@ -121,10 +121,24 @@ public final class CachePolicy {
         return entry == null ? Duration.ofHours(DEFAULT_L2_HOURS) : entry.l2Ttl();
     }
 
-    /** 取 L1 TTL。 */
+    /**
+     * 取 L1 TTL。
+     *
+     * <p><b>L1 故意统一为 60 分钟</b>（返回 {@code l1_ttl_min}），不复用 route 的 30min：
+     * L1 是进程内热缓存，只用于抵消同一任务内的重复调用；跨任务的新鲜度由 L2 的
+     * per-prefix TTL（24h / 12h / 6h）保证。若把 TRANSIT 的 L1 也压到 30min，
+     * 相邻两个任务就无法复用同一批路线，命中率反而下降。
+     *
+     * <p>因此 {@code cache_policy.json} 里的 {@code route TRANSIT l1_ttl_min=30}
+     * <b>不用于 L1</b>，仅作为该模块的参考值保留。评审 P2 已确认此口径。
+     */
     public Duration l1Ttl(String prefix, String mode) {
         Entry entry = entry(prefix, mode);
-        return entry == null ? Duration.ofMinutes(60) : entry.l1Ttl();
+        if (entry == null) {
+            return Duration.ofMinutes(60);
+        }
+        // L1 统一 60 分钟（见方法注释），不取 entry.l1Ttl()
+        return Duration.ofMinutes(60);
     }
 
     /** 负缓存 TTL（全局统一）。 */

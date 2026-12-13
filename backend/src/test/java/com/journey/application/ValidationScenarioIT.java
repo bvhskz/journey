@@ -53,7 +53,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest
 @ActiveProfiles("mysql-it")
 // B 的 12 个场景的期望值基于【本地数据】构造，这里关闭联网规则开关回到本地口径；
-// 真实联网路径由 ValidationNetworkIT 覆盖。
+// 真实联网路径由 NetworkStageVisibilityTest + NetworkSwitchIndependenceTest + 手工冒烟覆盖。
 @TestPropertySource(properties = {
         "rules.switches.R1.1=false",
         "rules.switches.R1.2=false",

@@ -30,62 +30,64 @@ class RateLimitTest {
 
     // ---------------------------------------------------------------- 出站
 
+    /**
+     * 严格最小间隔：连续调用之间必须等待 1/QPS。
+     *
+     * <p>旧实现（容量=速率的令牌桶）允许启动瞬间放行 3 个，滚动 1 秒可达 6 次，
+     * 被高德判 429（评审 P1-3）。现在 3QPS → 每次间隔约 334ms。
+     */
     @Test
-    void outboundAllowsBurstThenThrottles() {
+    void outboundEnforcesMinimumInterval() {
         RateLimitProperties props = new RateLimitProperties();
         props.setSharedQps(3);
-        props.setAcquireTimeoutMillis(10_000);   // 宽松：只验证会等待而非瞬放
+        props.setAcquireTimeoutMillis(10_000);
         OutboundRateLimiter limiter = new OutboundRateLimiter(props);
 
         long start = System.nanoTime();
-        // 6 次请求超过 3QPS 桶容量，后 3 次必须等待补充
-        for (int i = 0; i < 6; i++) {
+        for (int i = 0; i < 4; i++) {
             limiter.acquirePoi();
         }
         long elapsedMs = (System.nanoTime() - start) / 1_000_000;
 
-        // 保守下限：不对毫秒数做精确断言，避免 CI 负载波动导致偶发失败
+        // 首次立即，之后 3 次各等 ~334ms → 至少 900ms
         assertThat(elapsedMs)
-                .as("超出突发容量后应当等待，而不是瞬时放行")
-                .isGreaterThanOrEqualTo(200);
+                .as("4 次调用在 3QPS 下至少需要约 1 秒")
+                .isGreaterThanOrEqualTo(800);
     }
 
     @Test
     void outboundThrowsWhenTimeoutTooShort() {
         RateLimitProperties props = new RateLimitProperties();
-        props.setPoiQps(3);
-        props.setAcquireTimeoutMillis(10);   // 极短
+        props.setSharedQps(3);
+        props.setAcquireTimeoutMillis(10);   // 远小于 334ms 间隔
         OutboundRateLimiter limiter = new OutboundRateLimiter(props);
 
-        // 先把桶耗尽
-        for (int i = 0; i < 3; i++) {
-            limiter.acquirePoi();
-        }
-        assertThatThrownBy(limiter::acquirePoi)
+        limiter.acquirePoi();                     // 第一次立即放行
+        assertThatThrownBy(limiter::acquirePoi)   // 第二次必须等待 → 超时
                 .isInstanceOf(MapServiceException.class)
                 .extracting(e -> ((MapServiceException) e).reason())
                 .isEqualTo(UnknownReason.RATE_LIMITED);
     }
 
+    /** P1-3：POI 与 route 共用同一个配额（高德服务组配额共享）。 */
     @Test
-    void poiAndRouteShareOneBucket() {
+    void poiAndRouteShareOneQuota() {
         RateLimitProperties props = new RateLimitProperties();
         props.setSharedQps(3);
-        props.setAcquireTimeoutMillis(10);   // 极短，超时即失败
+        props.setAcquireTimeoutMillis(2000);
         OutboundRateLimiter limiter = new OutboundRateLimiter(props);
 
-        // 耗尽共享桶
-        for (int i = 0; i < 3; i++) {
-            limiter.acquirePoi();
-        }
-        // route 从同一个桶取，此时已空 → 必须被限
-        assertThatThrownBy(limiter::acquireRoute)
-                .isInstanceOf(MapServiceException.class)
-                .extracting(e -> ((MapServiceException) e).reason())
-                .isEqualTo(UnknownReason.RATE_LIMITED);
+        long start = System.nanoTime();
+        limiter.acquirePoi();
+        limiter.acquireRoute();       // 必须等待
+        long elapsedMs = (System.nanoTime() - start) / 1_000_000;
+
+        assertThat(elapsedMs)
+                .as("POI 与 route 共用配额")
+                .isGreaterThan(250L);
     }
 
-    /** 混合调用同样受共享桶约束：poi + route 合计不超过 shared QPS。 */
+    /** 混合调用同样受共享配额约束。 */
     @Test
     void mixedCallsShareQuota() {
         RateLimitProperties props = new RateLimitProperties();
@@ -93,11 +95,8 @@ class RateLimitTest {
         props.setAcquireTimeoutMillis(10);
         OutboundRateLimiter limiter = new OutboundRateLimiter(props);
 
-        limiter.acquirePoi();
-        limiter.acquireRoute();
-        limiter.acquirePoi();      // 3 次已用满
-
-        assertThatThrownBy(limiter::acquireRoute)
+        limiter.acquirePoi();                       // 立即
+        assertThatThrownBy(limiter::acquireRoute)   // 立刻就要等 → 超时
                 .isInstanceOf(MapServiceException.class);
     }
 

@@ -194,10 +194,11 @@ class NetworkSwitchIndependenceTest {
         com.journey.infra.ratelimit.OutboundRateLimiter limiter =
                 new com.journey.infra.ratelimit.OutboundRateLimiter(rl);
 
-        for (int i = 0; i < 3; i++) {
-            limiter.acquirePoi();
-        }
+        limiter.acquirePoi();     // 第一次立即放行
+        // 第二次必须等待 1/QPS（约 334ms），而超时只有 5ms → 抛 RATE_LIMITED
         org.assertj.core.api.Assertions.assertThatThrownBy(limiter::acquireRoute)
-                .isInstanceOf(MapServiceException.class);
+                .isInstanceOf(MapServiceException.class)
+                .extracting(e -> ((MapServiceException) e).reason())
+                .isEqualTo(UnknownReason.RATE_LIMITED);
     }
 }
