@@ -33,25 +33,58 @@ public final class DetourIndexAnalyzer {
     public record DetourResult(double actual, double best, double index) {
     }
 
-    private static int[] optimizedOrder(List<GeoPoint> points) {
+    private int[] optimizedOrder(List<GeoPoint> points) {
+        return optimizedOrder(points, java.util.Set.of(0));
+    }
+
+    /**
+     * 固定指定位置的 2-opt 开放路径优化。
+     *
+     * <p>位置 0（首点）始终锁定；{@code lockedPositions} 中位于 {@code [0, n)} 的下标
+     * 也保持原位不动。仅在锁定位之间的连续未锁定区间内翻转，因此固定预约项与首点
+     * 不会移动，但会作为路径连接的锚点参与总长度评估。返回的 {@code order[p]}
+     * 表示新顺序中第 {@code p} 位来自原列表的下标。
+     */
+    public int[] optimizedOrder(List<GeoPoint> points, java.util.Set<Integer> lockedPositions) {
         int n = points.size();
         int[] order = identityOrder(n);
-        double best = openPathLength(points, order);
-        boolean improved = true;
-        while (improved) {
-            improved = false;
-            for (int i = 1; i < n - 1; i++) {
-                for (int j = i + 1; j < n; j++) {
-                    reverse(order, i, j);
-                    double candidate = openPathLength(points, order);
-                    if (candidate + EPS < best) {
-                        best = candidate;
-                        improved = true;
-                    } else {
+        java.util.Set<Integer> locked = new java.util.HashSet<>();
+        locked.add(0);
+        if (lockedPositions != null) {
+            for (Integer position : lockedPositions) {
+                if (position != null && position >= 0 && position < n) {
+                    locked.add(position);
+                }
+            }
+        }
+        int start = 0;
+        while (start < n) {
+            if (locked.contains(start)) {
+                start++;
+                continue;
+            }
+            int end = start;
+            while (end + 1 < n && !locked.contains(end + 1)) {
+                end++;
+            }
+            double best = openPathLength(points, order);
+            boolean improved = true;
+            while (improved) {
+                improved = false;
+                for (int i = start; i < end; i++) {
+                    for (int j = i + 1; j <= end; j++) {
                         reverse(order, i, j);
+                        double candidate = openPathLength(points, order);
+                        if (candidate + EPS < best) {
+                            best = candidate;
+                            improved = true;
+                        } else {
+                            reverse(order, i, j);
+                        }
                     }
                 }
             }
+            start = end + 1;
         }
         return order;
     }
