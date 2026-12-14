@@ -1,0 +1,1027 @@
+{
+  "_meta": {
+    "purpose": "B-4.6 阶段四：修正闭环与护栏回测样本（收敛正例 + 震荡坏样本）",
+    "built_by": "B（陈俊铭）",
+    "built_at": "2026-12-14",
+    "ruleset_version": "1.0.0",
+    "baseline_source": "demo_trip_input_snapshot.json（7 项演示行程）；findings 由 B-2.6 违规样本口径构造",
+    "penaltyTable": {
+      "R1.1": 18,
+      "R1.2": 5,
+      "R2.1": 4,
+      "R2.2": 12,
+      "R2.3": 12,
+      "R2.4": 10,
+      "R3.1": 5,
+      "R3.2": 3,
+      "R4.1": 3,
+      "R4.2": 4,
+      "W1": 4,
+      "UNKNOWN_CATEGORY": 2
+    },
+    "tripRules": [
+      "R4.1",
+      "R4.2"
+    ],
+    "maxIterations": 3,
+    "actionPriority": [
+      "REPLACE_POI",
+      "MOVE_TO_OPEN",
+      "RESCHEDULE_BY_COMMUTE",
+      "REOPTIMIZE_ROUTE",
+      "DELETE_ITEM",
+      "ADD_PREFERENCE",
+      "SWAP_FOR_WEATHER"
+    ],
+    "autoExecutableActions": [
+      "REPLACE_POI",
+      "MOVE_TO_OPEN",
+      "REOPTIMIZE_ROUTE",
+      "DELETE_ITEM"
+    ],
+    "rules": {
+      "cappedPenalty": "同规则同日≤2；trip 级规则≤1；WARN/FAIL 才扣，UNKNOWN/NA/PASS 不扣",
+      "score": "round(clamp(100 - ΣcappedPenalty, 0, 100))",
+      "weightedPenalty": "Σ WARN/FAIL 的 penalty（不封顶），仅供字典序，不参与评分",
+      "accept": "字典序 (failCount, weightedPenalty, -score) 严格变小才接受，否则回滚",
+      "stateHash": "sha256(规范 JSON：items 按 dayNo/orderNo 排序，每项固定键序 dayNo,orderNo,poiId,requestedStartTime,transportMode，无空格/UTF-8)；命中历史即回滚停止",
+      "status": "failCount=0 → CONVERGED；stateHash 重复 → NOT_CONVERGED(REPEATED_STATE)；轮数>3 仍 fail → NOT_CONVERGED(MAX_ITERATIONS)"
+    },
+    "note": "样本只描述『动作后的状态与 findings』，不含引擎实现；由 data/phase4_backtest.py 与 B46Replay.java 以同一参考模型 replay 并断言 expected，CI 真实执行。"
+  },
+  "samples": [
+    {
+      "caseId": "REPAIR-01",
+      "name": "基线→替换→收敛（正例）",
+      "purpose": "T8/T10：基线分经 REPLACE_POI 一轮收敛，score 单调不降",
+      "baseline": {
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "poiId": "UNVERIFIED_PLACEHOLDER",
+            "requestedStartTime": "10:30",
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 2,
+            "poiId": "B0IUPDSJHU",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 3,
+            "poiId": "B0FFHOSSGH",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 4,
+            "poiId": "B00140WBI1",
+            "requestedStartTime": "16:00",
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 1,
+            "poiId": "B00140U6L3",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 2,
+            "poiId": "B00140USZS",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 3,
+            "poiId": "B0014014AD",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          }
+        ],
+        "findings": [
+          {
+            "ruleCode": "R1.1",
+            "level": "FAIL",
+            "dayNo": 1,
+            "orderNo": 1
+          }
+        ]
+      },
+      "iterations": [
+        {
+          "iteration": 1,
+          "actionCode": "REPLACE_POI",
+          "targetItem": {
+            "dayNo": 1,
+            "orderNo": 1
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "poiId": "B00140BDXJ",
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "poiId": "B0IUPDSJHU",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "poiId": "B0FFHOSSGH",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "poiId": "B00140WBI1",
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "poiId": "B00140U6L3",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "poiId": "B00140USZS",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "poiId": "B0014014AD",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            }
+          ],
+          "findingsAfter": [
+            {
+              "ruleCode": "R1.1",
+              "level": "PASS",
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "CONVERGED",
+        "iterations": 1,
+        "finalScore": 100
+      }
+    },
+    {
+      "caseId": "REPAIR-02",
+      "name": "字典序不改善→回滚→再修正收敛",
+      "purpose": "T8：wp 上升的动作被回滚；随后可接受动作继续，3 轮内收敛",
+      "baseline": {
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "poiId": "B00140B59N",
+            "requestedStartTime": "10:30",
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 2,
+            "poiId": "B0IUPDSJHU",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 3,
+            "poiId": "B0FFHOSSGH",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 4,
+            "poiId": "B00140WBI1",
+            "requestedStartTime": "16:00",
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 1,
+            "poiId": "B00140U6L3",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 2,
+            "poiId": "B00140USZS",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 3,
+            "poiId": "B0014014AD",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          }
+        ],
+        "findings": [
+          {
+            "ruleCode": "R1.1",
+            "level": "FAIL",
+            "dayNo": 1,
+            "orderNo": 1
+          },
+          {
+            "ruleCode": "R2.2",
+            "level": "FAIL",
+            "dayNo": 1,
+            "orderNo": 3
+          }
+        ]
+      },
+      "iterations": [
+        {
+          "iteration": 1,
+          "actionCode": "REPLACE_POI",
+          "targetItem": {
+            "dayNo": 1,
+            "orderNo": 1
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "poiId": "B00140BDXJ",
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "poiId": "B0IUPDSJHU",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "poiId": "B0FFHOSSGH",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "poiId": "B00140WBI1",
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "poiId": "B00140U6L3",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "poiId": "B00140USZS",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "poiId": "B0014014AD",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            }
+          ],
+          "findingsAfter": [
+            {
+              "ruleCode": "R1.1",
+              "level": "FAIL",
+              "dayNo": 1,
+              "orderNo": 1
+            },
+            {
+              "ruleCode": "R2.2",
+              "level": "FAIL",
+              "dayNo": 1,
+              "orderNo": 3
+            },
+            {
+              "ruleCode": "R3.1",
+              "level": "WARN",
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          ]
+        },
+        {
+          "iteration": 2,
+          "actionCode": "REPLACE_POI",
+          "targetItem": {
+            "dayNo": 1,
+            "orderNo": 1
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "poiId": "B0FFKIQ1AR",
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "poiId": "B0IUPDSJHU",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "poiId": "B0FFHOSSGH",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "poiId": "B00140WBI1",
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "poiId": "B00140U6L3",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "poiId": "B00140USZS",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "poiId": "B0014014AD",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            }
+          ],
+          "findingsAfter": [
+            {
+              "ruleCode": "R1.1",
+              "level": "PASS",
+              "dayNo": 1,
+              "orderNo": 1
+            },
+            {
+              "ruleCode": "R2.2",
+              "level": "FAIL",
+              "dayNo": 1,
+              "orderNo": 3
+            }
+          ]
+        },
+        {
+          "iteration": 3,
+          "actionCode": "RESCHEDULE_BY_COMMUTE",
+          "targetItem": {
+            "dayNo": 1,
+            "orderNo": 3
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "poiId": "B0FFKIQ1AR",
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "poiId": "B0IUPDSJHU",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "poiId": "B0FFHOSSGH",
+              "requestedStartTime": "05:30",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "poiId": "B00140WBI1",
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "poiId": "B00140U6L3",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "poiId": "B00140USZS",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "poiId": "B0014014AD",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            }
+          ],
+          "findingsAfter": [
+            {
+              "ruleCode": "R1.1",
+              "level": "PASS",
+              "dayNo": 1,
+              "orderNo": 1
+            },
+            {
+              "ruleCode": "R2.2",
+              "level": "PASS",
+              "dayNo": 1,
+              "orderNo": 3
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "CONVERGED",
+        "iterations": 3,
+        "finalScore": 100
+      }
+    },
+    {
+      "caseId": "OSC-01",
+      "name": "stateHash 重复状态→回滚并停止",
+      "purpose": "T8/T10 护栏：动作产生历史出现过的 stateHash，立即回滚并不收敛",
+      "baseline": {
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "poiId": "B00140BDXJ",
+            "requestedStartTime": "10:30",
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 2,
+            "poiId": "B0IUPDSJHU",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 3,
+            "poiId": "B0FFHOSSGH",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 4,
+            "poiId": "B00140WBI1",
+            "requestedStartTime": "16:00",
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 1,
+            "poiId": "B00140U6L3",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 2,
+            "poiId": "B00140USZS",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 3,
+            "poiId": "B0014014AD",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          }
+        ],
+        "findings": [
+          {
+            "ruleCode": "R2.3",
+            "level": "FAIL",
+            "dayNo": 1,
+            "orderNo": 1
+          },
+          {
+            "ruleCode": "R3.1",
+            "level": "WARN",
+            "dayNo": 1,
+            "orderNo": 0
+          }
+        ]
+      },
+      "iterations": [
+        {
+          "iteration": 1,
+          "actionCode": "REPLACE_POI",
+          "targetItem": {
+            "dayNo": 1,
+            "orderNo": 1
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "poiId": "B0FFKIQ1AR",
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "poiId": "B0IUPDSJHU",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "poiId": "B0FFHOSSGH",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "poiId": "B00140WBI1",
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "poiId": "B00140U6L3",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "poiId": "B00140USZS",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "poiId": "B0014014AD",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            }
+          ],
+          "findingsAfter": [
+            {
+              "ruleCode": "R2.3",
+              "level": "FAIL",
+              "dayNo": 1,
+              "orderNo": 1
+            }
+          ]
+        },
+        {
+          "iteration": 2,
+          "actionCode": "REPLACE_POI",
+          "targetItem": {
+            "dayNo": 1,
+            "orderNo": 1
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "poiId": "B00140BDXJ",
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "poiId": "B0IUPDSJHU",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "poiId": "B0FFHOSSGH",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "poiId": "B00140WBI1",
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "poiId": "B00140U6L3",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "poiId": "B00140USZS",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "poiId": "B0014014AD",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            }
+          ],
+          "findingsAfter": [
+            {
+              "ruleCode": "R2.3",
+              "level": "FAIL",
+              "dayNo": 1,
+              "orderNo": 1
+            },
+            {
+              "ruleCode": "R3.1",
+              "level": "WARN",
+              "dayNo": 1,
+              "orderNo": 0
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "NOT_CONVERGED",
+        "reason": "REPEATED_STATE",
+        "iterations": 2
+      }
+    },
+    {
+      "caseId": "OSC-02",
+      "name": "超过 3 轮→not_converged",
+      "purpose": "T8/T10 护栏：每轮字典序可接受但 fail 未清零，第 3 轮后仍有 fail → not_converged",
+      "baseline": {
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "poiId": "B00140B59N",
+            "requestedStartTime": "10:30",
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 2,
+            "poiId": "B0IUPDSJHU",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 3,
+            "poiId": "B0FFHOSSGH",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 4,
+            "poiId": "B00140WBI1",
+            "requestedStartTime": "16:00",
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 1,
+            "poiId": "B00140U6L3",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 2,
+            "poiId": "B00140USZS",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 3,
+            "poiId": "B0014014AD",
+            "requestedStartTime": null,
+            "transportMode": "TRANSIT"
+          }
+        ],
+        "findings": [
+          {
+            "ruleCode": "R1.1",
+            "level": "FAIL",
+            "dayNo": 1,
+            "orderNo": 1
+          },
+          {
+            "ruleCode": "R2.2",
+            "level": "FAIL",
+            "dayNo": 1,
+            "orderNo": 2
+          },
+          {
+            "ruleCode": "R2.2",
+            "level": "FAIL",
+            "dayNo": 1,
+            "orderNo": 3
+          },
+          {
+            "ruleCode": "R2.3",
+            "level": "FAIL",
+            "dayNo": 2,
+            "orderNo": 2
+          }
+        ]
+      },
+      "iterations": [
+        {
+          "iteration": 1,
+          "actionCode": "REPLACE_POI",
+          "targetItem": {
+            "dayNo": 1,
+            "orderNo": 1
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "poiId": "B00140BDXJ",
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "poiId": "B0IUPDSJHU",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "poiId": "B0FFHOSSGH",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "poiId": "B00140WBI1",
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "poiId": "B00140U6L3",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "poiId": "B00140USZS",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "poiId": "B0014014AD",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            }
+          ],
+          "findingsAfter": [
+            {
+              "ruleCode": "R2.2",
+              "level": "FAIL",
+              "dayNo": 1,
+              "orderNo": 2
+            },
+            {
+              "ruleCode": "R2.2",
+              "level": "FAIL",
+              "dayNo": 1,
+              "orderNo": 3
+            },
+            {
+              "ruleCode": "R2.3",
+              "level": "FAIL",
+              "dayNo": 2,
+              "orderNo": 2
+            }
+          ]
+        },
+        {
+          "iteration": 2,
+          "actionCode": "REPLACE_POI",
+          "targetItem": {
+            "dayNo": 1,
+            "orderNo": 2
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "poiId": "B00140BDXJ",
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "poiId": "B00141SCP5",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "poiId": "B0FFHOSSGH",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "poiId": "B00140WBI1",
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "poiId": "B00140U6L3",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "poiId": "B00140USZS",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "poiId": "B0014014AD",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            }
+          ],
+          "findingsAfter": [
+            {
+              "ruleCode": "R2.2",
+              "level": "FAIL",
+              "dayNo": 1,
+              "orderNo": 3
+            },
+            {
+              "ruleCode": "R2.3",
+              "level": "FAIL",
+              "dayNo": 2,
+              "orderNo": 2
+            }
+          ]
+        },
+        {
+          "iteration": 3,
+          "actionCode": "REPLACE_POI",
+          "targetItem": {
+            "dayNo": 1,
+            "orderNo": 3
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "poiId": "B00140BDXJ",
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "poiId": "B00141SCP5",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "poiId": "B0IBSSLU04",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "poiId": "B00140WBI1",
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "poiId": "B00140U6L3",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "poiId": "B00140USZS",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "poiId": "B0014014AD",
+              "requestedStartTime": null,
+              "transportMode": "TRANSIT"
+            }
+          ],
+          "findingsAfter": [
+            {
+              "ruleCode": "R2.3",
+              "level": "FAIL",
+              "dayNo": 2,
+              "orderNo": 2
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "NOT_CONVERGED",
+        "reason": "MAX_ITERATIONS",
+        "iterations": 3
+      }
+    }
+  ]
+}
