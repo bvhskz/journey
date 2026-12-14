@@ -54,3 +54,14 @@ jobs:
         run: pnpm build
       - name: Test frontend
         run: pnpm test
+
+  data-backtest:
+    name: data (B-4.6 samples replay)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Replay B-4.6 repair/candidate samples
+        run: python data/phase4_backtest.py
