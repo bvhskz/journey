@@ -86,6 +86,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{id}/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 写回行程偏好
+         * @description 把已确认的偏好写回行程，供「先导入/建草稿、后解析偏好」的流程使用。
+         *
+         *     仅 DRAFT 状态允许更新：存在 QUEUED/RUNNING 校验任务或行程非 DRAFT 返回 40901；
+         *     行程不存在返回 40401；预算 min>max、tags 超过 5 个等业务约束返回 42201。
+         *     只更新请求中给出的字段，未给出的字段保持原值。
+         */
+        put: operations["updateTripPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{id}/items": {
         parameters: {
             query?: never;
@@ -1179,6 +1203,56 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateTripPreferences: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                "X-Invite-Code": components["parameters"]["InviteCode"];
+            };
+            path: {
+                /** @description 行程 ID */
+                id: components["parameters"]["TripId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "pace": "EASY",
+                 *       "budgetMin": 150,
+                 *       "budgetMax": 250,
+                 *       "tags": [
+                 *         "园林",
+                 *         "博物馆"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["PreferencesOverride"];
+            };
+        };
+        responses: {
+            /** @description 更新成功，返回更新后的行程投影 */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };

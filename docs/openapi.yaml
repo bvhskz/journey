@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: 智能行程助手 API
-  version: 3.1.0
+  version: 3.2.0
   description: |
-    智能行程助手后端接口契约 v3.1（阶段三，2026-12）。
+    智能行程助手后端接口契约 v3.2（阶段三，2026-12）。
 
     统一响应：`{status, message, success, data, traceId}`。成功时 `status=0`、`message=""`；
     失败时 `status` 为错误码、`data=null`。`traceId` 同时通过 `X-Trace-Id` 响应头返回。
@@ -17,6 +17,8 @@ info:
     阶段四起不再增删字段。
     v3.1 新增无行程的 `POST /api/preferences/parse`，供步骤 1 表单在创建/更新行程前解析偏好；
     原 `POST /api/trips/{id}/preferences/parse` 保留兼容。Report 冻结结构不变。
+    v3.2 新增 `PUT /api/trips/{id}/preferences`，把已确认偏好写回 DRAFT 行程；
+    用于「先导入/建草稿、后解析偏好」的流程。Report 冻结结构不变。
     其余接口（repair/export/admin 等）在后续阶段追加，前端与后端不得按聊天内容私改契约。
     写接口（POST/PUT/PATCH/DELETE）必须携带 `X-Invite-Code`；阶段一骨架未配置邀请码时默认放行，
     M10 接入后强制校验。
@@ -187,6 +189,58 @@ paths:
                 $ref: '#/components/schemas/TripResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/trips/{id}/preferences:
+    put:
+      tags: [Trips]
+      summary: 写回行程偏好
+      description: |
+        把已确认的偏好写回行程，供「先导入/建草稿、后解析偏好」的流程使用。
+
+        仅 DRAFT 状态允许更新：存在 QUEUED/RUNNING 校验任务或行程非 DRAFT 返回 40901；
+        行程不存在返回 40401；预算 min>max、tags 超过 5 个等业务约束返回 42201。
+        只更新请求中给出的字段，未给出的字段保持原值。
+      operationId: updateTripPreferences
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/InviteCode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PreferencesOverride'
+            example:
+              pace: EASY
+              budgetMin: 150
+              budgetMax: 250
+              tags: [园林, 博物馆]
+      responses:
+        '200':
+          description: 更新成功，返回更新后的行程投影
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
 
