@@ -17,6 +17,7 @@ import com.journey.domain.validation.util.GeoUtil;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -44,18 +45,28 @@ public final class R4Rule {
 
     public List<Finding> validate(TripInput trip, ScheduleResult schedule, RuleDataProvider data) {
         List<Finding> findings = new ArrayList<>();
-        findings.add(r41(trip, schedule, data));
+        List<PlanItem> allItems = new ArrayList<>();
         for (DaySchedule day : schedule.days()) {
-            findings.add(r42(trip, day, data));
+            for (ItemSchedule item : day.items()) {
+                allItems.add(item.item());
+            }
+        }
+        findings.add(preferenceCoverage(trip, allItems, data));
+        for (DaySchedule day : schedule.days()) {
+            findings.add(dayBudget(trip, day, data));
         }
         return findings;
     }
 
-    private Finding r41(TripInput trip, ScheduleResult schedule, RuleDataProvider data) {
+    /**
+     * R4.1 偏好覆盖（trip 级）：只依赖全行程项目的标签集合，供增量重校验单独调用。
+     */
+    public Finding preferenceCoverage(TripInput trip, Collection<PlanItem> allItems,
+                                      RuleDataProvider data) {
         Set<String> itemTags = new LinkedHashSet<>();
-        for (DaySchedule day : schedule.days()) {
-            for (ItemSchedule item : day.items()) {
-                itemTags.addAll(data.tagsOf(item.item()));
+        if (allItems != null) {
+            for (PlanItem item : allItems) {
+                itemTags.addAll(data.tagsOf(item));
             }
         }
         PreferenceScorer.CoverageResult coverage = PreferenceScorer.score(trip.tags(), itemTags);
@@ -78,7 +89,10 @@ public final class R4Rule {
                 warn ? PENALTY_R4_1_WARN : 0);
     }
 
-    private Finding r42(TripInput trip, DaySchedule day, RuleDataProvider data) {
+    /**
+     * R4.2 预算区间（按天）：供增量重校验只对受影响天调用。
+     */
+    public Finding dayBudget(TripInput trip, DaySchedule day, RuleDataProvider data) {
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("itemCount", day.items().size());
 
