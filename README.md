@@ -145,7 +145,9 @@ traceId 透传、非法请求（405）与未知路径（404）的统一错误格
 - v3.1 追加无行程的 `POST /api/preferences/parse`（表单阶段先解析偏好）；原 trip 级端点保留兼容，
   Report 冻结结构不变。
 - v3.2 追加 `PUT /api/trips/{id}/preferences`（把已确认偏好写回 DRAFT 行程）；Report 冻结结构不变。
-  其余接口（repair/export/admin 等）在后续阶段追加，变更必须先改 `docs/openapi.yaml`。
+- v4.0 追加 `POST /api/trips/{id}/repair`（提交自动修正任务，202+jobId；修正后新建 run、不覆盖旧 run）；
+  Report 增 `repairTrace` 修正轨迹并启用 `score`/`status`/`iterations` 语义；动作码 `ActionCode` 定稿。
+  其余接口（export/admin 等）在后续阶段追加，变更必须先改 `docs/openapi.yaml`。
 
 ## CI
 

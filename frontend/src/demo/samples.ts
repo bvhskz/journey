@@ -84,6 +84,7 @@ export const MOCK_REPORT: Report = {
             capped : false ,
         },
     ],
+    repairTrace : [],
     inputSnapshot : { tripId : 1 , destination : '广州' , startDate : '2026-12-12' , days : [
             { dayNo : 1 , date : '2026-12-12' , dayStartTime : '09:00' , items : [] },
             { dayNo : 2 , date : '2026-12-13' , dayStartTime : '09:00' , items : [] },

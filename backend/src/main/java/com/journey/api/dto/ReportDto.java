@@ -20,6 +20,7 @@ public record ReportDto(
         RunStatus status,
         Integer iterations,
         List<FindingDto> findings,
+        List<RepairTraceDto> repairTrace,
         Map<String, Object> inputSnapshot,
         Map<String, Object> reportSnapshot,
         Map<String, Object> datasourceVersions
