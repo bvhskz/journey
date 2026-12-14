@@ -75,6 +75,7 @@ public class ReportAppService {
                 run.getStatus(),
                 run.getIterations() == null ? 0 : run.getIterations(),
                 findings.stream().map(this::toDto).toList(),
+                List.of(),
                 readMap(run.getInputSnapshot()),
                 readMap(run.getReportSnapshot()),
                 readMap(run.getDatasourceVersions()));

@@ -183,6 +183,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{id}/repair": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 提交自动修正任务
+         * @description 基于指定 run 的 findings 创建异步修正任务，立即返回 202 与 jobId；进度与结果通过
+         *     `GET /api/validation-jobs/{jobId}` 轮询，完成后 `runId` 指向修正后新建的运行。
+         *
+         *     幂等与冲突判定顺序（固定）：先校验请求与行程/运行存在性（400/404）；再按「同行程 + 同 runId」
+         *     做 10 秒幂等，命中直接返回已有 jobId；然后判运行中任务与同一 run 重复受理（409）；
+         *     最后校验运行内容（422）。10 秒内的同 run 幂等必须优先于 409，不能打成冲突。
+         *
+         *     同一 run 只受理一次修正任务：10 秒窗口外再次提交同一 run 返回 40901；修正失败后需重新
+         *     校验生成新 run 再发起修正。每次受理基于该 run 新建修正运行，不覆盖原 run。
+         *
+         *     行程不存在、运行不存在或运行不属于该行程返回 40401；已有 QUEUED/RUNNING 任务或同一 run
+         *     已受理过修正返回 40901；运行已收敛或没有可修正的 fail / 可执行动作返回 42201；触发入站限流返回 42901。
+         *
+         *     修正不覆盖原 run：修正运行的 `inputSnapshot` 写修正后的 items，报告只读该 run 的快照，
+         *     旧 run 与旧报告保留；前端「当前报告」应指向最新一次（修正后的）run。
+         */
+        post: operations["submitRepair"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{id}/report": {
         parameters: {
             query?: never;
@@ -193,7 +227,9 @@ export interface paths {
         /**
          * 获取校验报告
          * @description 只读最近一次（或指定 runId）的校验运行快照，不重算：findings 按天分组由 `itemRef.dayNo` 表达。
-         *     v3 起报告版本块六项字段冻结；`score` / `status` 在阶段四评分与修正接入前为 null。
+         *     v3 起报告版本块六项字段冻结；v4 起 `score` / `status` / `iterations` 启用评分与收敛语义，
+         *     并返回 `repairTrace` 修正轨迹（未修正的运行返回空数组）。修正运行只读新建 run 的快照，
+         *     不覆盖原 run。
          */
         get: operations["getReport"];
         put?: never;
@@ -332,6 +368,14 @@ export interface components {
          * @enum {string}
          */
         RunStatus: "CONVERGED" | "NOT_CONVERGED";
+        /**
+         * @description 修正动作码，按优先级从 1 到 7 排列：1 REPLACE_POI、2 MOVE_TO_OPEN、
+         *     3 RESCHEDULE_BY_COMMUTE、4 REOPTIMIZE_ROUTE、5 DELETE_ITEM、6 ADD_PREFERENCE、
+         *     7 SWAP_FOR_WEATHER。M5 只自动执行优先级 1/2/4/5 四类动作；其余动作仅生成建议，
+         *     不写 accepted=true。
+         * @enum {string}
+         */
+        ActionCode: "REPLACE_POI" | "MOVE_TO_OPEN" | "RESCHEDULE_BY_COMMUTE" | "REOPTIMIZE_ROUTE" | "DELETE_ITEM" | "ADD_PREFERENCE" | "SWAP_FOR_WEATHER";
         /**
          * @description 项目环境
          * @enum {string}
@@ -626,6 +670,14 @@ export interface components {
             /** @description 忽略 10 秒幂等复用，强制新建任务；缺省 false */
             force?: boolean;
         };
+        RepairSubmitReq: {
+            /**
+             * Format: int64
+             * @description 要修正的校验运行 ID；必须属于路径中的行程且存在可修正的 fail
+             * @example 34
+             */
+            runId: number;
+        };
         JobAccepted: {
             /**
              * Format: int64
@@ -649,7 +701,8 @@ export interface components {
             progress: number;
             /**
              * Format: int64
-             * @description 任务完成后的运行 ID，可用于读取报告
+             * @description 任务完成后的运行 ID，可用于读取报告；修正任务的 runId 指向修正后新建的运行，
+             *     原运行与旧报告保留
              * @example 34
              */
             runId?: number | null;
@@ -699,10 +752,61 @@ export interface components {
              */
             durationSource?: string | null;
         };
+        /** @description 单轮修正动作轨迹，对应 repair_trace 的报告投影 */
+        RepairTraceEntry: {
+            /**
+             * @description 迭代轮次，从 1 开始，最多 3 轮
+             * @example 1
+             */
+            iteration: number;
+            actionCode: components["schemas"]["ActionCode"];
+            /** @description 目标行程项（修正前坐标）；trip 级或无具体项的动作可为 null */
+            targetItem: components["schemas"]["ItemRef"] | null;
+            /**
+             * @description 修正前 fail 数
+             * @example 3
+             */
+            failCountBefore: number;
+            /**
+             * @description 修正后 fail 数
+             * @example 2
+             */
+            failCountAfter: number;
+            /**
+             * Format: double
+             * @description 修正前未封顶惩罚和，仅用于字典序接受比较，不参与评分
+             * @example 61
+             */
+            weightedPenaltyBefore: number;
+            /**
+             * Format: double
+             * @description 修正后未封顶惩罚和
+             * @example 43
+             */
+            weightedPenaltyAfter: number;
+            /**
+             * @description 修正前评分（封顶扣分后的可行性评分）
+             * @example 39
+             */
+            scoreBefore: number;
+            /**
+             * @description 修正后评分
+             * @example 57
+             */
+            scoreAfter: number;
+            /** @description 是否被字典序接受；false 表示回滚或降级为建议 */
+            accepted: boolean;
+            /**
+             * @description 动作说明或未接受原因，如「龙井下第一村 → 南越王博物院（相似度 0.92）」
+             * @example 龙井下第一村 → 南越王博物院（相似度 0.92）
+             */
+            reason?: string | null;
+        };
         /**
          * @description 校验报告。版本块六项（rulesetVersion / configHash / datasourceVersions / inputSnapshot /
-         *     reportSnapshot / iterations）自契约 v3（M4）冻结，阶段四起不再增删；报告只读本次运行的
-         *     快照，旧报告不重算。
+         *     reportSnapshot / iterations）自契约 v3（M4）冻结，结构不再增删；冻结范围仅此六项，
+         *     其余字段可按阶段追加（v4 的 repairTrace 即新增字段）。v4 起启用评分与收敛语义，
+         *     并追加修正轨迹 repairTrace。报告只读本次运行的快照，旧报告不重算。
          */
         Report: {
             /**
@@ -720,19 +824,24 @@ export interface components {
             /** @example 8f3ac27d */
             configHash: string;
             /**
-             * @description 可行性评分；阶段四评分接入前为 null
+             * @description 可行性评分，score=round(clamp(100−ΣcappedPenalty,0,100))；评分接入前的历史运行为 null
              * @example 92
              */
             score?: number | null;
-            /** @description 运行收敛状态；阶段四修正接入前可为 null */
+            /**
+             * @description 运行收敛状态：校验运行按是否存在 fail 判定，修正运行取迭代收敛结果；
+             *     评分接入前的历史运行为 null
+             */
             status?: components["schemas"]["RunStatus"] | null;
             /**
-             * @description 修正迭代次数；阶段四前恒为 0
+             * @description 修正迭代次数；普通校验运行为 0，修正运行记录实际轮数（≤3）
              * @default 0
              */
             iterations: number;
             /** @description 按天分组的判定结果由 itemRef.dayNo 表达 */
             findings: components["schemas"]["Finding"][];
+            /** @description 修正迭代轨迹，按 iteration 升序；未执行修正的运行返回空数组，只追加不覆盖 */
+            repairTrace: components["schemas"]["RepairTraceEntry"][];
             /** @description 完整 TripInput（trip/days/items），只读快照 */
             inputSnapshot: {
                 [key: string]: unknown;
@@ -1355,6 +1464,50 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    submitRepair: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                "X-Invite-Code": components["parameters"]["InviteCode"];
+            };
+            path: {
+                /** @description 行程 ID */
+                id: components["parameters"]["TripId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "runId": 34
+                 *     }
+                 */
+                "application/json": components["schemas"]["RepairSubmitReq"];
+            };
+        };
+        responses: {
+            /** @description 任务已受理 */
+            202: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobAcceptedResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
         };
     };

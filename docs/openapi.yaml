@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: 智能行程助手 API
-  version: 3.2.0
+  version: 4.0.0
   description: |
-    智能行程助手后端接口契约 v3.2（阶段三，2026-12）。
+    智能行程助手后端接口契约 v4.0（阶段四，2026-12）。
 
     统一响应：`{status, message, success, data, traceId}`。成功时 `status=0`、`message=""`；
     失败时 `status` 为错误码、`data=null`。`traceId` 同时通过 `X-Trace-Id` 响应头返回。
@@ -19,7 +19,10 @@ info:
     原 `POST /api/trips/{id}/preferences/parse` 保留兼容。Report 冻结结构不变。
     v3.2 新增 `PUT /api/trips/{id}/preferences`，把已确认偏好写回 DRAFT 行程；
     用于「先导入/建草稿、后解析偏好」的流程。Report 冻结结构不变。
-    其余接口（repair/export/admin 等）在后续阶段追加，前端与后端不得按聊天内容私改契约。
+    v4.0 新增 `POST /api/trips/{id}/repair`（202 + jobId；修正后新建 run，不覆盖旧 run），
+    `Report` 增 `repairTrace` 修正轨迹，并启用 `score` / `status` / `iterations` 的评分与收敛语义；
+    版本块六项结构不变。动作码 `ActionCode` 定稿。
+    其余接口（export/admin 等）在后续阶段追加，前端与后端不得按聊天内容私改契约。
     写接口（POST/PUT/PATCH/DELETE）必须携带 `X-Invite-Code`；阶段一骨架未配置邀请码时默认放行，
     M10 接入后强制校验。
 servers:
@@ -363,13 +366,74 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/trips/{id}/repair:
+    post:
+      tags: [Validation]
+      summary: 提交自动修正任务
+      description: |
+        基于指定 run 的 findings 创建异步修正任务，立即返回 202 与 jobId；进度与结果通过
+        `GET /api/validation-jobs/{jobId}` 轮询，完成后 `runId` 指向修正后新建的运行。
+
+        幂等与冲突判定顺序（固定）：先校验请求与行程/运行存在性（400/404）；再按「同行程 + 同 runId」
+        做 10 秒幂等，命中直接返回已有 jobId；然后判运行中任务与同一 run 重复受理（409）；
+        最后校验运行内容（422）。10 秒内的同 run 幂等必须优先于 409，不能打成冲突。
+
+        同一 run 只受理一次修正任务：10 秒窗口外再次提交同一 run 返回 40901；修正失败后需重新
+        校验生成新 run 再发起修正。每次受理基于该 run 新建修正运行，不覆盖原 run。
+
+        行程不存在、运行不存在或运行不属于该行程返回 40401；已有 QUEUED/RUNNING 任务或同一 run
+        已受理过修正返回 40901；运行已收敛或没有可修正的 fail / 可执行动作返回 42201；触发入站限流返回 42901。
+
+        修正不覆盖原 run：修正运行的 `inputSnapshot` 写修正后的 items，报告只读该 run 的快照，
+        旧 run 与旧报告保留；前端「当前报告」应指向最新一次（修正后的）run。
+      operationId: submitRepair
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - $ref: '#/components/parameters/InviteCode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepairSubmitReq'
+            example:
+              runId: 34
+      responses:
+        '202':
+          description: 任务已受理
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAcceptedResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
   /api/trips/{id}/report:
     get:
       tags: [Reports]
       summary: 获取校验报告
       description: |
         只读最近一次（或指定 runId）的校验运行快照，不重算：findings 按天分组由 `itemRef.dayNo` 表达。
-        v3 起报告版本块六项字段冻结；`score` / `status` 在阶段四评分与修正接入前为 null。
+        v3 起报告版本块六项字段冻结；v4 起 `score` / `status` / `iterations` 启用评分与收敛语义，
+        并返回 `repairTrace` 修正轨迹（未修正的运行返回空数组）。修正运行只读新建 run 的快照，
+        不覆盖原 run。
       operationId: getReport
       parameters:
         - $ref: '#/components/parameters/TripId'
@@ -730,6 +794,22 @@ components:
       type: string
       description: 校验运行收敛状态
       enum: [CONVERGED, NOT_CONVERGED]
+
+    ActionCode:
+      type: string
+      description: |
+        修正动作码，按优先级从 1 到 7 排列：1 REPLACE_POI、2 MOVE_TO_OPEN、
+        3 RESCHEDULE_BY_COMMUTE、4 REOPTIMIZE_ROUTE、5 DELETE_ITEM、6 ADD_PREFERENCE、
+        7 SWAP_FOR_WEATHER。M5 只自动执行优先级 1/2/4/5 四类动作；其余动作仅生成建议，
+        不写 accepted=true。
+      enum:
+        - REPLACE_POI
+        - MOVE_TO_OPEN
+        - RESCHEDULE_BY_COMMUTE
+        - REOPTIMIZE_ROUTE
+        - DELETE_ITEM
+        - ADD_PREFERENCE
+        - SWAP_FOR_WEATHER
 
     Environment:
       type: string
@@ -1268,6 +1348,17 @@ components:
           type: boolean
           description: 忽略 10 秒幂等复用，强制新建任务；缺省 false
 
+    RepairSubmitReq:
+      type: object
+      required: [runId]
+      properties:
+        runId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 要修正的校验运行 ID；必须属于路径中的行程且存在可修正的 fail
+          example: 34
+
     JobAccepted:
       type: object
       required: [jobId]
@@ -1301,7 +1392,9 @@ components:
           type: integer
           format: int64
           nullable: true
-          description: 任务完成后的运行 ID，可用于读取报告
+          description: |
+            任务完成后的运行 ID，可用于读取报告；修正任务的 runId 指向修正后新建的运行，
+            原运行与旧报告保留
           example: 34
         resultSummary:
           type: string
@@ -1370,12 +1463,85 @@ components:
           description: 时长来源，如 poi_category_rule@v1 / fallback_rule
           example: poi_category_rule@v1
 
+    RepairTraceEntry:
+      type: object
+      description: 单轮修正动作轨迹，对应 repair_trace 的报告投影
+      required:
+        - iteration
+        - actionCode
+        - targetItem
+        - failCountBefore
+        - failCountAfter
+        - weightedPenaltyBefore
+        - weightedPenaltyAfter
+        - scoreBefore
+        - scoreAfter
+        - accepted
+      properties:
+        iteration:
+          type: integer
+          minimum: 1
+          maximum: 3
+          description: 迭代轮次，从 1 开始，最多 3 轮
+          example: 1
+        actionCode:
+          $ref: '#/components/schemas/ActionCode'
+        targetItem:
+          description: 目标行程项（修正前坐标）；trip 级或无具体项的动作可为 null
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/ItemRef'
+        failCountBefore:
+          type: integer
+          minimum: 0
+          description: 修正前 fail 数
+          example: 3
+        failCountAfter:
+          type: integer
+          minimum: 0
+          description: 修正后 fail 数
+          example: 2
+        weightedPenaltyBefore:
+          type: number
+          format: double
+          minimum: 0
+          description: 修正前未封顶惩罚和，仅用于字典序接受比较，不参与评分
+          example: 61
+        weightedPenaltyAfter:
+          type: number
+          format: double
+          minimum: 0
+          description: 修正后未封顶惩罚和
+          example: 43
+        scoreBefore:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: 修正前评分（封顶扣分后的可行性评分）
+          example: 39
+        scoreAfter:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: 修正后评分
+          example: 57
+        accepted:
+          type: boolean
+          description: 是否被字典序接受；false 表示回滚或降级为建议
+        reason:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: 动作说明或未接受原因，如「龙井下第一村 → 南越王博物院（相似度 0.92）」
+          example: 龙井下第一村 → 南越王博物院（相似度 0.92）
+
     Report:
       type: object
       description: |
         校验报告。版本块六项（rulesetVersion / configHash / datasourceVersions / inputSnapshot /
-        reportSnapshot / iterations）自契约 v3（M4）冻结，阶段四起不再增删；报告只读本次运行的
-        快照，旧报告不重算。
+        reportSnapshot / iterations）自契约 v3（M4）冻结，结构不再增删；冻结范围仅此六项，
+        其余字段可按阶段追加（v4 的 repairTrace 即新增字段）。v4 起启用评分与收敛语义，
+        并追加修正轨迹 repairTrace。报告只读本次运行的快照，旧报告不重算。
       required:
         - runId
         - tripId
@@ -1383,6 +1549,7 @@ components:
         - configHash
         - iterations
         - findings
+        - repairTrace
         - inputSnapshot
         - reportSnapshot
         - datasourceVersions
@@ -1406,10 +1573,12 @@ components:
           minimum: 0
           maximum: 100
           nullable: true
-          description: 可行性评分；阶段四评分接入前为 null
+          description: 可行性评分，score=round(clamp(100−ΣcappedPenalty,0,100))；评分接入前的历史运行为 null
           example: 92
         status:
-          description: 运行收敛状态；阶段四修正接入前可为 null
+          description: |
+            运行收敛状态：校验运行按是否存在 fail 判定，修正运行取迭代收敛结果；
+            评分接入前的历史运行为 null
           nullable: true
           allOf:
             - $ref: '#/components/schemas/RunStatus'
@@ -1417,12 +1586,17 @@ components:
           type: integer
           minimum: 0
           default: 0
-          description: 修正迭代次数；阶段四前恒为 0
+          description: 修正迭代次数；普通校验运行为 0，修正运行记录实际轮数（≤3）
         findings:
           type: array
           description: 按天分组的判定结果由 itemRef.dayNo 表达
           items:
             $ref: '#/components/schemas/Finding'
+        repairTrace:
+          type: array
+          description: 修正迭代轨迹，按 iteration 升序；未执行修正的运行返回空数组，只追加不覆盖
+          items:
+            $ref: '#/components/schemas/RepairTraceEntry'
         inputSnapshot:
           type: object
           additionalProperties: true

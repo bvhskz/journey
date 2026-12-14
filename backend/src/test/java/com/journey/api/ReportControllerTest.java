@@ -72,6 +72,7 @@ class ReportControllerTest {
                                 FindingLevel.PASS, facts("BUDGET_OK"),
                                 null, 0, Boolean.FALSE, null)
                 ),
+                List.of(),
                 Map.of("tripId", TRIP_ID, "rulesetVersion", "1.0.0"),
                 Map.of(),
                 Map.of());
@@ -94,6 +95,7 @@ class ReportControllerTest {
                 .andExpect(jsonPath("$.data.score").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.data.iterations").value(0))
                 .andExpect(jsonPath("$.data.findings.length()").value(3))
+                .andExpect(jsonPath("$.data.repairTrace.length()").value(0))
                 // 日级：itemRef 必须是对象且 orderNo=0，不能是 null
                 .andExpect(jsonPath("$.data.findings[0].itemRef.dayNo").value(1))
                 .andExpect(jsonPath("$.data.findings[0].itemRef.orderNo").value(0))
