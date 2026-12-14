@@ -3,9 +3,11 @@ package com.journey.domain.validation.engine;
 import com.journey.domain.enums.FindingLevel;
 import com.journey.domain.enums.RuleCode;
 import com.journey.domain.enums.UnknownReason;
+import com.journey.domain.map.PoiCandidate;
 import com.journey.domain.validation.data.CategoryRule;
 import com.journey.domain.validation.data.CommuteOutcome;
 import com.journey.domain.validation.data.PoiKnowledge;
+import com.journey.domain.validation.data.PoiLookup;
 import com.journey.domain.validation.data.RuleDataProvider;
 import com.journey.domain.validation.model.DayPlan;
 import com.journey.domain.validation.model.Finding;
@@ -71,38 +73,51 @@ public final class ScheduleEngine {
 
         List<ItemSchedule> schedules = new ArrayList<>(items.size());
         for (PlanItem item : items) {
-            ResolvedCategory category = resolveCategory(item);
+            // 3.9 前修复：导入/生成项可能只有名称，先按 POI 检索补坐标再调度。
+            GeoResolution geo = resolveCoordinates(trip, item);
+            PlanItem resolved = geo.item();
+            ResolvedCategory category = resolveCategory(resolved);
             if (!category.matched()) {
-                auxiliary.add(unknownCategory(day, item, category));
+                auxiliary.add(unknownCategory(day, resolved, category));
             }
-            int buffer = item.bufferMin() == null
+            int buffer = resolved.bufferMin() == null
                     ? config.defaultBufferMin()
-                    : Math.max(0, item.bufferMin());
+                    : Math.max(0, resolved.bufferMin());
 
-            CommuteOutcome commute = pathFailed
-                    ? CommuteOutcome.failed(null)
-                    : data.commuteOutcome(trip, day, previous, item);
+            CommuteOutcome commute;
+            if (pathFailed) {
+                commute = CommuteOutcome.failed(null);
+            } else if (geo.failure() != null) {
+                // POI 检索失败导致坐标不可得：保留原因码，按路径失败处理。
+                commute = CommuteOutcome.failed(geo.failure());
+            } else if (data.supportsNetworkRules() && !hasCoordinates(resolved)) {
+                // 联网 provider 但检索成功仍无坐标：不发起无坐标路径规划，按本地路径失败处理。
+                commute = CommuteOutcome.failed(null);
+            } else {
+                commute = data.commuteOutcome(trip, day, previous, resolved);
+            }
+
             if (commute.failed()) {
                 pathFailed = true;
                 if (pathFailureReason == null) {
                     pathFailureReason = commute.failure();
                 }
-                schedules.add(new ItemSchedule(item, category, null, null, null, null, true, buffer));
+                schedules.add(new ItemSchedule(resolved, category, null, null, null, null, true, buffer));
             } else {
                 int commuteMin = Math.max(0, commute.minutes());
-                Integer requested = item.requestedStartTime() == null
+                Integer requested = resolved.requestedStartTime() == null
                         ? null
-                        : TimeUtil.minutesOf(item.requestedStartTime());
+                        : TimeUtil.minutesOf(resolved.requestedStartTime());
                 TimelineScheduler.TimeSlot slot = timeline.computeTimes(
                         cursor, commuteMin, buffer, requested, category.durationMin());
-                schedules.add(new ItemSchedule(item, category, commuteMin,
+                schedules.add(new ItemSchedule(resolved, category, commuteMin,
                         slot.earliestStartMin(), slot.plannedStartMin(), slot.endMin(), false, buffer));
                 cursor = slot.endMin();
                 commuteTotal += commuteMin;
                 durationTotal += category.durationMin();
                 bufferTotal += buffer;
             }
-            previous = item;
+            previous = resolved;
         }
 
         Integer daySpan = null;
@@ -115,6 +130,66 @@ public final class ScheduleEngine {
         boolean originMissing = !items.isEmpty() && trip.origin() == null;
         return new DaySchedule(day, schedules, commuteTotal, durationTotal, bufferTotal,
                 daySpan, idle, originMissing, pathFailed, pathFailureReason);
+    }
+
+    /**
+     * 坐标补全：item 缺 lng/lat 时，用 {@link RuleDataProvider#poiLookupOf} 的候选坐标补齐。
+     *
+     * <p>只在联网 provider（{@link RuleDataProvider#supportsNetworkRules()}）下执行；
+     * 阶段二本地夹具保持原行为。检索失败时返回原因码，由调度器按路径失败处理；
+     * 成功但无候选/候选无坐标时不补，也不发起无坐标路径规划。
+     */
+    private GeoResolution resolveCoordinates(TripInput trip, PlanItem item) {
+        if (item == null || hasCoordinates(item)) {
+            return new GeoResolution(item, null);
+        }
+        if (data == null || !data.supportsNetworkRules()) {
+            return new GeoResolution(item, null);
+        }
+        PoiLookup lookup = data.poiLookupOf(trip, item);
+        if (lookup == null || !lookup.supported()) {
+            return new GeoResolution(item, null);
+        }
+        if (lookup.failed()) {
+            return new GeoResolution(item, lookup.failure());
+        }
+        for (PoiCandidate candidate : lookup.candidates()) {
+            if (candidate != null && candidate.lng() != null && candidate.lat() != null) {
+                return new GeoResolution(
+                        withCoordinates(item, candidate.lng(), candidate.lat()), null);
+            }
+        }
+        return new GeoResolution(item, null);
+    }
+
+    private static boolean hasCoordinates(PlanItem item) {
+        return item != null && item.lng() != null && item.lat() != null;
+    }
+
+    private static PlanItem withCoordinates(PlanItem item, Double lng, Double lat) {
+        return new PlanItem(
+                item.itemId(),
+                item.orderNo(),
+                item.amapPoiId(),
+                item.poiName(),
+                lng,
+                lat,
+                item.categoryRuleKey(),
+                item.poiType(),
+                item.poiTypecode(),
+                item.durationMin(),
+                item.durationSource(),
+                item.environment(),
+                item.requestedStartTime(),
+                item.declaredCommuteMin(),
+                item.bufferMin(),
+                item.transportMode(),
+                item.fixedBooking(),
+                item.mustVisit(),
+                item.tags());
+    }
+
+    private record GeoResolution(PlanItem item, UnknownReason failure) {
     }
 
     /**
