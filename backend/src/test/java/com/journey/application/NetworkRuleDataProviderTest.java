@@ -1,5 +1,7 @@
 package com.journey.application;
 
+import com.journey.domain.enums.FindingLevel;
+import com.journey.domain.enums.RuleCode;
 import com.journey.domain.enums.UnknownReason;
 import com.journey.domain.map.MapPoint;
 import com.journey.domain.map.MapServiceException;
@@ -12,12 +14,21 @@ import com.journey.domain.map.RouteResult;
 import com.journey.domain.validation.ValidationFixtures;
 import com.journey.domain.validation.data.CommuteOutcome;
 import com.journey.domain.validation.data.PoiLookup;
+import com.journey.domain.validation.engine.DaySchedule;
+import com.journey.domain.validation.engine.EngineConfig;
+import com.journey.domain.validation.engine.ScheduleEngine;
+import com.journey.domain.validation.engine.ScheduleResult;
+import com.journey.domain.validation.engine.ValidationEngine;
 import com.journey.domain.validation.model.DayPlan;
+import com.journey.domain.validation.model.Finding;
+import com.journey.domain.validation.model.Origin;
 import com.journey.domain.validation.model.PlanItem;
 import com.journey.domain.validation.model.TripInput;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -214,6 +225,47 @@ class NetworkRuleDataProviderTest {
                 itemWithCoords(113.324521, 23.106428));
 
         assertThat(map.lastRoute.origin().lng()).isEqualTo(113.245448);
+    }
+
+    // ---------------------------------------------------------------- 坐标补全集成（A 的 ScheduleEngine）
+
+    @Test
+    void scheduleEngineUsesNetworkProviderCandidateCoordinates() {
+        PlanItem item = item(null, "陈家祠", null, null, null);
+        TripInput trip = new TripInput(1L, "广州", "STANDARD", 0, 800, List.of("博物馆"),
+                new Origin("广州南站", 113.269, 22.988), "TRANSIT",
+                List.of(new DayPlan(1, LocalDate.of(2026, 12, 19), LocalTime.of(9, 0),
+                        List.of(item))));
+
+        ScheduleResult result = new ScheduleEngine(EngineConfig.defaults(), provider).schedule(trip);
+        DaySchedule day = result.days().get(0);
+
+        assertThat(day.pathFailed()).isFalse();
+        assertThat(day.items().get(0).item().lng()).isEqualTo(113.245448);
+        assertThat(day.items().get(0).item().lat()).isEqualTo(23.12715);
+        assertThat(day.items().get(0).commuteMin()).isEqualTo(43);
+        assertThat(day.daySpanMin()).isNotNull();
+    }
+
+    @Test
+    void lookupFailurePropagatesUnknownToR24ThroughNetworkProvider() {
+        map.failure = UnknownReason.AMAP_TIMEOUT;
+        PlanItem item = item(null, "陈家祠", null, null, null);
+        TripInput trip = new TripInput(1L, "广州", "STANDARD", 0, 800, List.of("博物馆"),
+                new Origin("广州南站", 113.269, 22.988), "TRANSIT",
+                List.of(new DayPlan(1, LocalDate.of(2026, 12, 19), LocalTime.of(9, 0),
+                        List.of(item))));
+
+        var result = new ValidationEngine(EngineConfig.defaults()).validate(trip, provider);
+        DaySchedule day = result.schedule().days().get(0);
+        assertThat(day.pathFailed()).isTrue();
+        assertThat(day.pathFailureReason()).isEqualTo(UnknownReason.AMAP_TIMEOUT);
+
+        Finding r24 = result.findings().stream()
+                .filter(f -> f.ruleCode() == RuleCode.R2_4)
+                .findFirst().orElseThrow();
+        assertThat(r24.level()).isEqualTo(FindingLevel.UNKNOWN);
+        assertThat(r24.evidence().get("unknownReason")).isEqualTo("AMAP_TIMEOUT");
     }
 
     // ---------------------------------------------------------------- 夹具
