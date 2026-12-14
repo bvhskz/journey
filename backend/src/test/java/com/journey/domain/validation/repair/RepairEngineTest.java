@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -112,6 +114,106 @@ class RepairEngineTest {
         assertThat(outcome.trace()).allMatch(RepairTrace::accepted);
         assertThat(outcome.finalTrip().days().get(0).items())
                 .extracting(PlanItem::amapPoiId).containsExactly("R1", "R2");
+    }
+
+    @Test
+    void acceptsImprovingActionsEachRoundButStopsAtThreeIterations() {
+        ValidationFixtures.FakeData base = ValidationFixtures.data();
+        base.rule(1L, "long", "long", 300, "INDOOR", 1);
+        ValidationFixtures.TripBuilder builder = ValidationFixtures.trip();
+        for (int d = 1; d <= 4; d++) {
+            List<PlanItem> items = new ArrayList<>();
+            for (int o = 1; o <= 2; o++) {
+                String id = "D" + d + "P" + o;
+                base.noOpenData(id);
+                items.add(ValidationFixtures.item(o, id, 113.0, 23.0)
+                        .amapPoiId(id).categoryRuleKey("long").durationMin(300).build());
+            }
+            builder.day(d, ValidationFixtures.DATE.plusDays(d - 1), DAY_START, items);
+        }
+        TripInput trip = builder.build();
+        RepairTestSupport.CountingNetworkProvider provider =
+                new RepairTestSupport.CountingNetworkProvider(base).network(false);
+        List<Finding> baseline = RepairTestSupport.validateFull(trip, provider);
+        assertThat(baseline.stream().filter(f -> f.ruleCode() == RuleCode.R2_4
+                && f.level() == FindingLevel.FAIL)).hasSize(4);
+
+        RepairEngine engine = new RepairEngine(RepairTestSupport.config(), provider,
+                RepairCandidateSource.empty());
+        RepairOutcome outcome = engine.repair(trip, baseline);
+
+        assertThat(outcome.status()).isEqualTo(RunStatus.NOT_CONVERGED);
+        assertThat(outcome.stopReason()).isEqualTo("MAX_ITERATIONS");
+        assertThat(outcome.iterations()).isEqualTo(3);
+        assertThat(outcome.baselineMetrics().failCount()).isEqualTo(4);
+        assertThat(outcome.finalMetrics().failCount()).isEqualTo(1);
+        assertThat(outcome.finalMetrics().score())
+                .isGreaterThan(outcome.baselineMetrics().score());
+        assertThat(outcome.trace()).hasSize(3);
+        assertThat(outcome.trace()).allMatch(row ->
+                row.actionCode() == ActionCode.DELETE_ITEM && row.accepted());
+        // 每轮只处理一个 R2.4 失败日；第 4 天因 3 轮上限未修
+        assertThat(outcome.finalTrip().days().get(0).items()).hasSize(1);
+        assertThat(outcome.finalTrip().days().get(1).items()).hasSize(1);
+        assertThat(outcome.finalTrip().days().get(2).items()).hasSize(1);
+        assertThat(outcome.finalTrip().days().get(3).items()).hasSize(2);
+    }
+
+    @Test
+    void repeatedStateHashRollsBackAndStopsNotConverged() {
+        PlanItem a = item(1, "A", "地点A", 113.0, 23.0);
+        PlanItem b = item(2, "B", "地点B", 113.1, 23.1);
+        TripInput baselineTrip = ValidationFixtures.trip()
+                .day(1, ValidationFixtures.DATE, DAY_START, List.of(a, b)).build();
+        List<Finding> baselineFindings = List.of(
+                new Finding(new ItemRef(1, 1), RuleCode.R2_4, "1.0.0", FindingLevel.FAIL,
+                        Map.of(), null, 10, false, null),
+                new Finding(new ItemRef(1, 2), RuleCode.R2_4, "1.0.0", FindingLevel.FAIL,
+                        Map.of(), null, 10, false, null));
+        TripInput stateB = ValidationFixtures.trip()
+                .day(1, ValidationFixtures.DATE, DAY_START,
+                        List.of(item(1, "X", "地点A", 113.0, 23.0), b)).build();
+        List<Finding> findingsAfterFirst = List.of(
+                new Finding(new ItemRef(1, 2), RuleCode.R2_4, "1.0.0", FindingLevel.FAIL,
+                        Map.of(), null, 10, false, null));
+        List<Finding> findingsBackToBaseline = List.of(
+                new Finding(new ItemRef(1, 1), RuleCode.R2_4, "1.0.0", FindingLevel.PASS,
+                        Map.of(), null, 0, false, null));
+
+        int[] calls = {0};
+        RepairActionPlanner fakePlanner = (code, trip, findings, rejected) -> {
+            if (code != ActionCode.REPLACE_POI) {
+                return Optional.empty();
+            }
+            calls[0]++;
+            if (calls[0] == 1) {
+                return Optional.of(PlannedAttempt.executable(
+                        ActionCode.REPLACE_POI, new ItemRef(1, 1), 1L, "sig-1", "假替换1",
+                        stateB, findingsAfterFirst));
+            }
+            if (calls[0] == 2) {
+                return Optional.of(PlannedAttempt.executable(
+                        ActionCode.REPLACE_POI, new ItemRef(1, 1), 1L, "sig-2", "假替换2",
+                        baselineTrip, findingsBackToBaseline));
+            }
+            return Optional.empty();
+        };
+
+        RepairEngine engine = new RepairEngine(fakePlanner, 3);
+        RepairOutcome outcome = engine.repair(baselineTrip, baselineFindings);
+
+        assertThat(outcome.status()).isEqualTo(RunStatus.NOT_CONVERGED);
+        assertThat(outcome.stopReason()).isEqualTo("REPEATED_STATE");
+        assertThat(outcome.iterations()).isEqualTo(2);
+        assertThat(outcome.trace()).hasSize(2);
+        assertThat(outcome.trace().get(0).accepted()).isTrue();
+        RepairTrace stopped = outcome.trace().get(1);
+        assertThat(stopped.accepted()).isFalse();
+        assertThat(stopped.reason()).contains("重复 stateHash");
+        assertThat(stopped.stateHash()).isEqualTo(ConvergenceGuard.stateHash(baselineTrip));
+        assertThat(outcome.finalTrip().days().get(0).items().get(0).amapPoiId()).isEqualTo("X");
+        assertThat(outcome.finalMetrics().failCount()).isEqualTo(1);
+        assertThat(outcome.finalMetrics().score()).isEqualTo(90);
     }
 
     @Test

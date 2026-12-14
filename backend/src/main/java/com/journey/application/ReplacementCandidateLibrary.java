@@ -77,7 +77,7 @@ public class ReplacementCandidateLibrary implements RepairCandidateSource {
                 }
                 boolean replaceable = eligibility != null
                         && eligibility.path("replaceable").asBoolean(false);
-                List<RepairCandidate> candidates = new ArrayList<>();
+                List<RankedCandidate> ranked = new ArrayList<>();
                 JsonNode candidateNodes = targetNode.get("candidates");
                 if (candidateNodes != null && candidateNodes.isArray()) {
                     for (JsonNode candidate : candidateNodes) {
@@ -91,23 +91,30 @@ public class ReplacementCandidateLibrary implements RepairCandidateSource {
                         boolean preverified = verify != null
                                 && "PASS".equals(text(verify, "r11"))
                                 && "PASS".equals(text(verify, "r12"));
-                        candidates.add(new RepairCandidate(
-                                amapPoiId,
-                                name,
-                                text(candidate, "city"),
-                                text(candidate, "categoryRuleKey"),
-                                null,
-                                null,
-                                doubleOrNull(candidate, "lng"),
-                                doubleOrNull(candidate, "lat"),
-                                intOrNull(candidate, "durationMin"),
-                                text(candidate, "environment"),
-                                List.of(),
-                                replaceable,
-                                preverified));
+                        Integer rank = intOrNull(candidate, "rank");
+                        ranked.add(new RankedCandidate(
+                                rank == null ? Integer.MAX_VALUE : rank,
+                                new RepairCandidate(
+                                        amapPoiId,
+                                        name,
+                                        text(candidate, "city"),
+                                        text(candidate, "categoryRuleKey"),
+                                        null,
+                                        null,
+                                        doubleOrNull(candidate, "lng"),
+                                        doubleOrNull(candidate, "lat"),
+                                        intOrNull(candidate, "durationMin"),
+                                        text(candidate, "environment"),
+                                        List.of(),
+                                        replaceable,
+                                        preverified)));
                         count++;
                     }
                 }
+                ranked.sort(java.util.Comparator.comparingInt(RankedCandidate::rank));
+                List<RepairCandidate> candidates = ranked.stream()
+                        .map(RankedCandidate::candidate)
+                        .toList();
                 if (candidates.isEmpty()) {
                     continue;
                 }
@@ -173,6 +180,9 @@ public class ReplacementCandidateLibrary implements RepairCandidateSource {
     private static Integer intOrNull(JsonNode node, String field) {
         JsonNode value = node.get(field);
         return value == null || value.isNull() ? null : value.asInt();
+    }
+
+    private record RankedCandidate(int rank, RepairCandidate candidate) {
     }
 
     record Loaded(Map<String, List<RepairCandidate>> byPoiId,
