@@ -4,13 +4,14 @@
     "built_by": "B（陈俊铭）",
     "built_at": "2026-12-14",
     "ruleset_version": "1.0.0",
-    "schema": "target{dayNo,orderNo,poiId,poiName,categoryRuleKey,mustVisit,fixedBooking} + eligibility{replaceable,deletable,note} + candidates[2]{amapPoiId,name,city,categoryRuleKey,lng,lat,coordSource,durationMin,environment,priceMin,priceMax,closedWeekdays,source,verify}",
+    "schema": "target{dayNo,orderNo,poiId,poiName,categoryRuleKey,mustVisit,fixedBooking} + eligibility{replaceable,deletable,note} + candidates[2]{rank,poiKey,amapPoiId,name,city,categoryRuleKey,lng,lat,coordSource,durationMin,environment,priceMin,priceMax,closedWeekdays,openCoversWeekend,source,verify}",
     "constraints": [
       "候选均为真实高德 POI，坐标/id 取自仓库已核实数据；同类同城，替换后 R1.1/R1.2 预期 PASS",
       "候选不在演示行程 7 项内；候选池可被多个目标复用（同一真实 POI 可作多处替换）",
       "mustVisit：可替换、不可删除；fixedBooking：自动修正不得替换/删除，候选仅人工降级建议",
-      "closedWeekdays=null 表示本次未核实闭馆日，D 运行时查 poi_open_period_v3.csv，不得当作全天开放",
-      "coordSource 标注为演示估算者（石室圣心）仅用于人工降级建议，不进自动替换计算"
+      "poiKey 与 poi_knowledge_25条.csv / poi_open_period_v3.csv 对齐（PR#39 V7 种子同源）",
+      "closedWeekdays 由本地 CSV 的 weekday 缺失行自动推导；黄埔军校=周一闭馆（CSV 无 weekday=1 行）",
+      "石室圣心 coordSource 标注为演示估算，仅用于人工降级建议，不进自动替换计算"
     ],
     "total": {
       "targets": 7,
@@ -36,6 +37,7 @@
       "candidates": [
         {
           "rank": 1,
+          "poiKey": "gd_art_museum",
           "amapPoiId": "B00140BDXJ",
           "name": "广东美术馆",
           "city": "广州",
@@ -50,15 +52,17 @@
           "closedWeekdays": [
             1
           ],
-          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv，核实 2026-12-11）",
+          "openCoversWeekend": true,
+          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv / poi_open_period_15点.csv，核实 2026-12-11）",
           "verify": {
             "r11": "PASS",
             "r12": "PASS",
-            "note": "同城同类正式名；替换后 item.name 用本 name，R1.1 相似度=1，R1.2 广州同城 PASS"
+            "note": "同城同类正式名；替换后 R1.1 相似度=1，R1.2 广州同城 PASS"
           }
         },
         {
           "rank": 2,
+          "poiKey": "gz_art_museum",
           "amapPoiId": "B0FFKIQ1AR",
           "name": "广州艺术博物院",
           "city": "广州",
@@ -73,11 +77,12 @@
           "closedWeekdays": [
             1
           ],
-          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv，核实 2026-12-11）",
+          "openCoversWeekend": true,
+          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv / poi_open_period_15点.csv，核实 2026-12-11）",
           "verify": {
             "r11": "PASS",
             "r12": "PASS",
-            "note": "同城同类正式名；替换后 item.name 用本 name，R1.1 相似度=1，R1.2 广州同城 PASS"
+            "note": "同城同类正式名；替换后 R1.1 相似度=1，R1.2 广州同城 PASS"
           }
         }
       ]
@@ -100,6 +105,7 @@
       "candidates": [
         {
           "rank": 1,
+          "poiKey": "lizhiwan",
           "amapPoiId": "B00141SCP5",
           "name": "荔枝湾",
           "city": "广州",
@@ -112,15 +118,17 @@
           "priceMin": 0,
           "priceMax": 0,
           "closedWeekdays": [],
-          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv，核实 2026-12-11）",
+          "openCoversWeekend": true,
+          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv / poi_open_period_15点.csv，核实 2026-12-11）",
           "verify": {
             "r11": "PASS",
             "r12": "PASS",
-            "note": "同城同类正式名；替换后 item.name 用本 name，R1.1 相似度=1，R1.2 广州同城 PASS"
+            "note": "同城同类正式名；替换后 R1.1 相似度=1，R1.2 广州同城 PASS"
           }
         },
         {
           "rank": 2,
+          "poiKey": "xinhepuj",
           "amapPoiId": "B0IBSSLU04",
           "name": "新河浦历史街区",
           "city": "广州",
@@ -133,11 +141,12 @@
           "priceMin": 0,
           "priceMax": 0,
           "closedWeekdays": [],
-          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv，核实 2026-12-11）",
+          "openCoversWeekend": true,
+          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv / poi_open_period_15点.csv，核实 2026-12-11）",
           "verify": {
             "r11": "PASS",
             "r12": "PASS",
-            "note": "同城同类正式名；替换后 item.name 用本 name，R1.1 相似度=1，R1.2 广州同城 PASS"
+            "note": "同城同类正式名；替换后 R1.1 相似度=1，R1.2 广州同城 PASS"
           }
         }
       ]
@@ -160,6 +169,7 @@
       "candidates": [
         {
           "rank": 1,
+          "poiKey": "xinhepuj",
           "amapPoiId": "B0IBSSLU04",
           "name": "新河浦历史街区",
           "city": "广州",
@@ -172,15 +182,17 @@
           "priceMin": 0,
           "priceMax": 0,
           "closedWeekdays": [],
-          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv，核实 2026-12-11）",
+          "openCoversWeekend": true,
+          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv / poi_open_period_15点.csv，核实 2026-12-11）",
           "verify": {
             "r11": "PASS",
             "r12": "PASS",
-            "note": "同城同类正式名；替换后 item.name 用本 name，R1.1 相似度=1，R1.2 广州同城 PASS"
+            "note": "同城同类正式名；替换后 R1.1 相似度=1，R1.2 广州同城 PASS"
           }
         },
         {
           "rank": 2,
+          "poiKey": "lizhiwan",
           "amapPoiId": "B00141SCP5",
           "name": "荔枝湾",
           "city": "广州",
@@ -193,11 +205,12 @@
           "priceMin": 0,
           "priceMax": 0,
           "closedWeekdays": [],
-          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv，核实 2026-12-11）",
+          "openCoversWeekend": true,
+          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv / poi_open_period_15点.csv，核实 2026-12-11）",
           "verify": {
             "r11": "PASS",
             "r12": "PASS",
-            "note": "同城同类正式名；替换后 item.name 用本 name，R1.1 相似度=1，R1.2 广州同城 PASS"
+            "note": "同城同类正式名；替换后 R1.1 相似度=1，R1.2 广州同城 PASS"
           }
         }
       ]
@@ -220,6 +233,7 @@
       "candidates": [
         {
           "rank": 1,
+          "poiKey": "liurong_temple",
           "amapPoiId": "B00140U00B",
           "name": "六榕寺",
           "city": "广州",
@@ -232,15 +246,17 @@
           "priceMin": 0,
           "priceMax": 0,
           "closedWeekdays": [],
-          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv，核实 2026-12-11）",
+          "openCoversWeekend": true,
+          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv / poi_open_period_15点.csv，核实 2026-12-11）",
           "verify": {
             "r11": "PASS",
             "r12": "PASS",
-            "note": "同城同类正式名；替换后 item.name 用本 name，R1.1 相似度=1，R1.2 广州同城 PASS"
+            "note": "同城同类正式名；替换后 R1.1 相似度=1，R1.2 广州同城 PASS"
           }
         },
         {
           "rank": 2,
+          "poiKey": "sacred_heart_cathedral",
           "amapPoiId": "B00140UHIZ",
           "name": "石室圣心大教堂",
           "city": "广州",
@@ -252,12 +268,15 @@
           "environment": "INDOOR",
           "priceMin": 0,
           "priceMax": 0,
-          "closedWeekdays": null,
+          "closedWeekdays": [
+            1
+          ],
+          "openCoversWeekend": true,
           "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）",
           "verify": {
             "r11": "PASS",
             "r12": "PASS",
-            "note": "仅人工降级建议；开放时段未核实，D 运行时查表，不得当作全天开放"
+            "note": "仅人工降级建议；坐标与开放时段以运行时 DB/CSV 为准，不得当作自动替换依据"
           }
         }
       ]
@@ -280,6 +299,7 @@
       "candidates": [
         {
           "rank": 1,
+          "poiKey": "huangpu_military",
           "amapPoiId": "B001408FD2",
           "name": "黄埔军校旧址",
           "city": "广州",
@@ -291,16 +311,20 @@
           "environment": "INDOOR",
           "priceMin": null,
           "priceMax": null,
-          "closedWeekdays": null,
-          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）",
+          "closedWeekdays": [
+            1
+          ],
+          "openCoversWeekend": true,
+          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv / poi_open_period_15点.csv，核实 2026-12-11）",
           "verify": {
             "r11": "PASS",
             "r12": "PASS",
-            "note": "高德实测坐标；开放时段未核实，D 运行时查表"
+            "note": "同城同类正式名；替换后 R1.1 相似度=1，R1.2 广州同城 PASS"
           }
         },
         {
           "rank": 2,
+          "poiKey": "gd_art_museum",
           "amapPoiId": "B00140BDXJ",
           "name": "广东美术馆",
           "city": "广州",
@@ -315,11 +339,12 @@
           "closedWeekdays": [
             1
           ],
-          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv，核实 2026-12-11）",
+          "openCoversWeekend": true,
+          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv / poi_open_period_15点.csv，核实 2026-12-11）",
           "verify": {
             "r11": "PASS",
             "r12": "PASS",
-            "note": "同城同类正式名；替换后 item.name 用本 name，R1.1 相似度=1，R1.2 广州同城 PASS"
+            "note": "同城同类正式名；替换后 R1.1 相似度=1，R1.2 广州同城 PASS"
           }
         }
       ]
@@ -342,6 +367,7 @@
       "candidates": [
         {
           "rank": 1,
+          "poiKey": "gz_art_museum",
           "amapPoiId": "B0FFKIQ1AR",
           "name": "广州艺术博物院",
           "city": "广州",
@@ -356,15 +382,17 @@
           "closedWeekdays": [
             1
           ],
-          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv，核实 2026-12-11）",
+          "openCoversWeekend": true,
+          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv / poi_open_period_15点.csv，核实 2026-12-11）",
           "verify": {
             "r11": "PASS",
             "r12": "PASS",
-            "note": "同城同类正式名；替换后 item.name 用本 name，R1.1 相似度=1，R1.2 广州同城 PASS"
+            "note": "同城同类正式名；替换后 R1.1 相似度=1，R1.2 广州同城 PASS"
           }
         },
         {
           "rank": 2,
+          "poiKey": "huangpu_military",
           "amapPoiId": "B001408FD2",
           "name": "黄埔军校旧址",
           "city": "广州",
@@ -376,12 +404,15 @@
           "environment": "INDOOR",
           "priceMin": null,
           "priceMax": null,
-          "closedWeekdays": null,
-          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）",
+          "closedWeekdays": [
+            1
+          ],
+          "openCoversWeekend": true,
+          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv / poi_open_period_15点.csv，核实 2026-12-11）",
           "verify": {
             "r11": "PASS",
             "r12": "PASS",
-            "note": "高德实测坐标；开放时段未核实，D 运行时查表"
+            "note": "同城同类正式名；替换后 R1.1 相似度=1，R1.2 广州同城 PASS"
           }
         }
       ]
@@ -404,6 +435,7 @@
       "candidates": [
         {
           "rank": 1,
+          "poiKey": "liuhua_park",
           "amapPoiId": "B00140UFB8",
           "name": "流花湖公园",
           "city": "广州",
@@ -416,15 +448,17 @@
           "priceMin": 0,
           "priceMax": 0,
           "closedWeekdays": [],
-          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv，核实 2026-12-11）",
+          "openCoversWeekend": true,
+          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv / poi_open_period_15点.csv，核实 2026-12-11）",
           "verify": {
             "r11": "PASS",
             "r12": "PASS",
-            "note": "同城同类正式名；替换后 item.name 用本 name，R1.1 相似度=1，R1.2 广州同城 PASS"
+            "note": "同城同类正式名；替换后 R1.1 相似度=1，R1.2 广州同城 PASS"
           }
         },
         {
           "rank": 2,
+          "poiKey": "haixinsha",
           "amapPoiId": "B00140W60B",
           "name": "海心沙",
           "city": "广州",
@@ -437,11 +471,12 @@
           "priceMin": 0,
           "priceMax": 0,
           "closedWeekdays": [],
-          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv，核实 2026-12-11）",
+          "openCoversWeekend": true,
+          "source": "高德实测（phase3_amap_samples.json / demo_trip_input_snapshot.json，2026-12-08~11）；时段 官网/政府 portal（poi_open_period_v3.csv / poi_open_period_15点.csv，核实 2026-12-11）",
           "verify": {
             "r11": "PASS",
             "r12": "PASS",
-            "note": "同城同类正式名；替换后 item.name 用本 name，R1.1 相似度=1，R1.2 广州同城 PASS"
+            "note": "同城同类正式名；替换后 R1.1 相似度=1，R1.2 广州同城 PASS"
           }
         }
       ]

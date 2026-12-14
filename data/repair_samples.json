@@ -1,10 +1,12 @@
 {
   "_meta": {
-    "purpose": "B-4.6 阶段四：修正闭环与护栏回测样本（收敛正例 + 震荡坏样本）",
+    "purpose": "B-4.6 阶段四：契约结构修正闭环回测样本 + 30-50 条标注样本混淆矩阵输入",
     "built_by": "B（陈俊铭）",
     "built_at": "2026-12-14",
     "ruleset_version": "1.0.0",
-    "baseline_source": "demo_trip_input_snapshot.json（7 项演示行程）；findings 由 B-2.6 违规样本口径构造",
+    "plan_version": "编码实施计划 V1.3 附录 D 4.6",
+    "baseline_source": "demo_trip_input_snapshot.json（完整 7 项契约结构）；findings 由 B-2.6 违规样本口径构造",
+    "schema": "样本 {caseId,name,purpose,trip(days/origin),baseline{items,findings},iterations[],expected}",
     "penaltyTable": {
       "R1.1": 18,
       "R1.2": 5,
@@ -20,8 +22,11 @@
       "UNKNOWN_CATEGORY": 2
     },
     "tripRules": [
-      "R4.1",
-      "R4.2"
+      "R4.1"
+    ],
+    "dayRules": [
+      "R4.2",
+      "R2.4"
     ],
     "maxIterations": 3,
     "actionPriority": [
@@ -40,78 +45,165 @@
       "DELETE_ITEM"
     ],
     "rules": {
-      "cappedPenalty": "同规则同日≤2；trip 级规则≤1；WARN/FAIL 才扣，UNKNOWN/NA/PASS 不扣",
+      "cappedPenalty": "同规则同日≤2；trip 级规则（仅 R4.1）≤1；R4.2 按 (rule,day) 计；WARN/FAIL 才扣",
       "score": "round(clamp(100 - ΣcappedPenalty, 0, 100))",
       "weightedPenalty": "Σ WARN/FAIL 的 penalty（不封顶），仅供字典序，不参与评分",
       "accept": "字典序 (failCount, weightedPenalty, -score) 严格变小才接受，否则回滚",
-      "stateHash": "sha256(规范 JSON：items 按 dayNo/orderNo 排序，每项固定键序 dayNo,orderNo,poiId,requestedStartTime,transportMode，无空格/UTF-8)；命中历史即回滚停止",
+      "nonMvpActions": "非 autoExecutableActions 的动作仅生成建议（accepted=false），不进入迭代/评分",
+      "stateHashKeys": [
+        "dayNo",
+        "orderNo",
+        "amapPoiId",
+        "requestedStartTime",
+        "transportMode"
+      ],
+      "stateHash": "sha256(规范 JSON：items 按 dayNo/orderNo 排序，键序见 stateHashKeys，无空格/UTF-8)；命中历史即回滚停止。规范待 A 的 ConvergenceGuard 合入后核对，如不一致按 A 为准重算。",
       "status": "failCount=0 → CONVERGED；stateHash 重复 → NOT_CONVERGED(REPEATED_STATE)；轮数>3 仍 fail → NOT_CONVERGED(MAX_ITERATIONS)"
     },
-    "note": "样本只描述『动作后的状态与 findings』，不含引擎实现；由 data/phase4_backtest.py 与 B46Replay.java 以同一参考模型 replay 并断言 expected，CI 真实执行。"
+    "labeledSamples": {
+      "file": "data/labeled_samples.json",
+      "count": 36,
+      "role": "B-3.2 已标注 R1.1/R1.2/R2.1/R2.2 样本，由 phase4_backtest.py 显式消费，与 6 条修正样本合计 42 条（30-50 区间），产出混淆矩阵草稿"
+    },
+    "note": "样本可在 A/D 侧转换为 TripItemsUpdateReq/RepairSubmitReq 直接对拍；由 phase4_backtest.py 与 B46ReplayTest 以同一参考模型 replay 并断言 expected（含逐轮 trace）。"
   },
   "samples": [
     {
       "caseId": "REPAIR-01",
       "name": "基线→替换→收敛（正例）",
-      "purpose": "T8/T10：基线分经 REPLACE_POI 一轮收敛，score 单调不降",
+      "purpose": "T8/T10：基线 R1.1 FAIL 经 REPLACE_POI（MVP）一轮收敛，score 单调不降",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          },
+          {
+            "dayNo": 2,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "daySettings": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          },
+          {
+            "dayNo": 2,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
       "baseline": {
         "items": [
           {
             "dayNo": 1,
             "orderNo": 1,
-            "poiId": "UNVERIFIED_PLACEHOLDER",
+            "amapPoiId": "UNVERIFIED_PLACEHOLDER",
+            "poiName": "未核实地标",
+            "lng": null,
+            "lat": null,
             "requestedStartTime": "10:30",
-            "transportMode": "TRANSIT"
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": true
           },
           {
             "dayNo": 1,
             "orderNo": 2,
-            "poiId": "B0IUPDSJHU",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
+            "amapPoiId": "B0IUPDSJHU",
+            "poiName": "永庆坊",
+            "lng": 113.237495,
+            "lat": 23.114821,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
           },
           {
             "dayNo": 1,
             "orderNo": 3,
-            "poiId": "B0FFHOSSGH",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
+            "amapPoiId": "B0FFHOSSGH",
+            "poiName": "沙面",
+            "lng": 113.244611,
+            "lat": 23.108002,
+            "transportMode": "WALKING",
+            "fixedBooking": false,
+            "mustVisit": false
           },
           {
             "dayNo": 1,
             "orderNo": 4,
-            "poiId": "B00140WBI1",
+            "amapPoiId": "B00140WBI1",
+            "poiName": "广州塔",
+            "lng": 113.324521,
+            "lat": 23.106428,
             "requestedStartTime": "16:00",
-            "transportMode": "TRANSIT"
+            "transportMode": "TRANSIT",
+            "fixedBooking": true,
+            "mustVisit": true
           },
           {
             "dayNo": 2,
             "orderNo": 1,
-            "poiId": "B00140U6L3",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
+            "amapPoiId": "B00140U6L3",
+            "poiName": "广东省博物馆",
+            "lng": 113.326369,
+            "lat": 23.114763,
+            "requestedStartTime": "09:30",
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": true
           },
           {
             "dayNo": 2,
             "orderNo": 2,
-            "poiId": "B00140USZS",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
+            "amapPoiId": "B00140USZS",
+            "poiName": "南越王博物院",
+            "lng": 113.269853,
+            "lat": 23.126878,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
           },
           {
             "dayNo": 2,
             "orderNo": 3,
-            "poiId": "B0014014AD",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
+            "amapPoiId": "B0014014AD",
+            "poiName": "白云山",
+            "lng": 113.297041,
+            "lat": 23.180245,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
           }
         ],
         "findings": [
           {
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            },
             "ruleCode": "R1.1",
+            "ruleVersion": "1.0.0",
             "level": "FAIL",
-            "dayNo": 1,
-            "orderNo": 1
+            "evidence": {
+              "inputName": "未核实地标",
+              "candidateName": "陈家祠",
+              "similarity": 0.0,
+              "threshold": 0.6
+            },
+            "suggestion": null,
+            "penalty": 18,
+            "capped": false,
+            "durationSource": null
           }
         ]
       },
@@ -127,59 +219,103 @@
             {
               "dayNo": 1,
               "orderNo": 1,
-              "poiId": "B00140BDXJ",
+              "amapPoiId": "B00140BDXJ",
+              "poiName": "广东美术馆",
+              "lng": 113.307228,
+              "lat": 23.10795,
               "requestedStartTime": "10:30",
-              "transportMode": "TRANSIT"
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
             },
             {
               "dayNo": 1,
               "orderNo": 2,
-              "poiId": "B0IUPDSJHU",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B0IUPDSJHU",
+              "poiName": "永庆坊",
+              "lng": 113.237495,
+              "lat": 23.114821,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
             },
             {
               "dayNo": 1,
               "orderNo": 3,
-              "poiId": "B0FFHOSSGH",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B0FFHOSSGH",
+              "poiName": "沙面",
+              "lng": 113.244611,
+              "lat": 23.108002,
+              "transportMode": "WALKING",
+              "fixedBooking": false,
+              "mustVisit": false
             },
             {
               "dayNo": 1,
               "orderNo": 4,
-              "poiId": "B00140WBI1",
+              "amapPoiId": "B00140WBI1",
+              "poiName": "广州塔",
+              "lng": 113.324521,
+              "lat": 23.106428,
               "requestedStartTime": "16:00",
-              "transportMode": "TRANSIT"
+              "transportMode": "TRANSIT",
+              "fixedBooking": true,
+              "mustVisit": true
             },
             {
               "dayNo": 2,
               "orderNo": 1,
-              "poiId": "B00140U6L3",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B00140U6L3",
+              "poiName": "广东省博物馆",
+              "lng": 113.326369,
+              "lat": 23.114763,
+              "requestedStartTime": "09:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
             },
             {
               "dayNo": 2,
               "orderNo": 2,
-              "poiId": "B00140USZS",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B00140USZS",
+              "poiName": "南越王博物院",
+              "lng": 113.269853,
+              "lat": 23.126878,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
             },
             {
               "dayNo": 2,
               "orderNo": 3,
-              "poiId": "B0014014AD",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B0014014AD",
+              "poiName": "白云山",
+              "lng": 113.297041,
+              "lat": 23.180245,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
             }
           ],
           "findingsAfter": [
             {
+              "itemRef": {
+                "dayNo": 1,
+                "orderNo": 1
+              },
               "ruleCode": "R1.1",
+              "ruleVersion": "1.0.0",
               "level": "PASS",
-              "dayNo": 1,
-              "orderNo": 1
+              "evidence": {
+                "inputName": "未核实地标",
+                "candidateName": "陈家祠",
+                "similarity": 1.0,
+                "threshold": 0.6
+              },
+              "suggestion": null,
+              "penalty": 0,
+              "capped": false,
+              "durationSource": null
             }
           ]
         }
@@ -187,77 +323,187 @@
       "expected": {
         "status": "CONVERGED",
         "iterations": 1,
-        "finalScore": 100
+        "finalScore": 100,
+        "baseline": {
+          "failCount": 1,
+          "weightedPenalty": 18,
+          "cappedPenalty": 18,
+          "score": 82
+        },
+        "trace": [
+          {
+            "iteration": 1,
+            "actionCode": "REPLACE_POI",
+            "targetItem": {
+              "dayNo": 1,
+              "orderNo": 1
+            },
+            "failCountBefore": 1,
+            "failCountAfter": 0,
+            "weightedPenaltyBefore": 18,
+            "weightedPenaltyAfter": 0,
+            "scoreBefore": 82,
+            "scoreAfter": 100,
+            "accepted": true,
+            "reason": "REPLACE_POI"
+          }
+        ]
       }
     },
     {
       "caseId": "REPAIR-02",
-      "name": "字典序不改善→回滚→再修正收敛",
-      "purpose": "T8：wp 上升的动作被回滚；随后可接受动作继续，3 轮内收敛",
+      "name": "字典序拒绝一轮→再修正→收敛（全 MVP）",
+      "purpose": "P0-2：第 1 轮 REPLACE_POI 增加 wp 被字典序拒绝；第 2/3 轮 MVP 动作修正并收敛；无 RESCHEDULE_BY_COMMUTE",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          },
+          {
+            "dayNo": 2,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "daySettings": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          },
+          {
+            "dayNo": 2,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
       "baseline": {
         "items": [
           {
             "dayNo": 1,
             "orderNo": 1,
-            "poiId": "B00140B59N",
+            "amapPoiId": "UNVERIFIED_PLACEHOLDER",
+            "poiName": "未核实地标",
+            "lng": null,
+            "lat": null,
             "requestedStartTime": "10:30",
-            "transportMode": "TRANSIT"
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": true
           },
           {
             "dayNo": 1,
             "orderNo": 2,
-            "poiId": "B0IUPDSJHU",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
+            "amapPoiId": "B0IUPDSJHU",
+            "poiName": "永庆坊",
+            "lng": 113.237495,
+            "lat": 23.114821,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
           },
           {
             "dayNo": 1,
             "orderNo": 3,
-            "poiId": "B0FFHOSSGH",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
+            "amapPoiId": "B0FFHOSSGH",
+            "poiName": "沙面",
+            "lng": 113.244611,
+            "lat": 23.108002,
+            "transportMode": "WALKING",
+            "fixedBooking": false,
+            "mustVisit": false,
+            "requestedStartTime": "10:00"
           },
           {
             "dayNo": 1,
             "orderNo": 4,
-            "poiId": "B00140WBI1",
+            "amapPoiId": "B00140WBI1",
+            "poiName": "广州塔",
+            "lng": 113.324521,
+            "lat": 23.106428,
             "requestedStartTime": "16:00",
-            "transportMode": "TRANSIT"
+            "transportMode": "TRANSIT",
+            "fixedBooking": true,
+            "mustVisit": true
           },
           {
             "dayNo": 2,
             "orderNo": 1,
-            "poiId": "B00140U6L3",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
+            "amapPoiId": "B00140U6L3",
+            "poiName": "广东省博物馆",
+            "lng": 113.326369,
+            "lat": 23.114763,
+            "requestedStartTime": "09:30",
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": true
           },
           {
             "dayNo": 2,
             "orderNo": 2,
-            "poiId": "B00140USZS",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
+            "amapPoiId": "B00140USZS",
+            "poiName": "南越王博物院",
+            "lng": 113.269853,
+            "lat": 23.126878,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
           },
           {
             "dayNo": 2,
             "orderNo": 3,
-            "poiId": "B0014014AD",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
+            "amapPoiId": "B0014014AD",
+            "poiName": "白云山",
+            "lng": 113.297041,
+            "lat": 23.180245,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
           }
         ],
         "findings": [
           {
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            },
             "ruleCode": "R1.1",
+            "ruleVersion": "1.0.0",
             "level": "FAIL",
-            "dayNo": 1,
-            "orderNo": 1
+            "evidence": {
+              "inputName": "未核实地标",
+              "candidateName": "陈家祠",
+              "similarity": 0.0,
+              "threshold": 0.6
+            },
+            "suggestion": null,
+            "penalty": 18,
+            "capped": false,
+            "durationSource": null
           },
           {
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 3
+            },
             "ruleCode": "R2.2",
+            "ruleVersion": "1.0.0",
             "level": "FAIL",
-            "dayNo": 1,
-            "orderNo": 3
+            "evidence": {
+              "requestedStartTime": "10:00",
+              "earliestStartTime": "11:11"
+            },
+            "suggestion": null,
+            "penalty": 12,
+            "capped": false,
+            "durationSource": null
           }
         ]
       },
@@ -267,77 +513,143 @@
           "actionCode": "REPLACE_POI",
           "targetItem": {
             "dayNo": 1,
-            "orderNo": 1
+            "orderNo": 2
           },
           "itemsAfter": [
             {
               "dayNo": 1,
               "orderNo": 1,
-              "poiId": "B00140BDXJ",
+              "amapPoiId": "UNVERIFIED_PLACEHOLDER",
+              "poiName": "未核实地标",
+              "lng": null,
+              "lat": null,
               "requestedStartTime": "10:30",
-              "transportMode": "TRANSIT"
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
             },
             {
               "dayNo": 1,
               "orderNo": 2,
-              "poiId": "B0IUPDSJHU",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B00141SCP5",
+              "poiName": "荔枝湾",
+              "lng": 113.235137,
+              "lat": 23.119583,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
             },
             {
               "dayNo": 1,
               "orderNo": 3,
-              "poiId": "B0FFHOSSGH",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B0FFHOSSGH",
+              "poiName": "沙面",
+              "lng": 113.244611,
+              "lat": 23.108002,
+              "transportMode": "WALKING",
+              "fixedBooking": false,
+              "mustVisit": false,
+              "requestedStartTime": "10:00"
             },
             {
               "dayNo": 1,
               "orderNo": 4,
-              "poiId": "B00140WBI1",
+              "amapPoiId": "B00140WBI1",
+              "poiName": "广州塔",
+              "lng": 113.324521,
+              "lat": 23.106428,
               "requestedStartTime": "16:00",
-              "transportMode": "TRANSIT"
+              "transportMode": "TRANSIT",
+              "fixedBooking": true,
+              "mustVisit": true
             },
             {
               "dayNo": 2,
               "orderNo": 1,
-              "poiId": "B00140U6L3",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B00140U6L3",
+              "poiName": "广东省博物馆",
+              "lng": 113.326369,
+              "lat": 23.114763,
+              "requestedStartTime": "09:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
             },
             {
               "dayNo": 2,
               "orderNo": 2,
-              "poiId": "B00140USZS",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B00140USZS",
+              "poiName": "南越王博物院",
+              "lng": 113.269853,
+              "lat": 23.126878,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
             },
             {
               "dayNo": 2,
               "orderNo": 3,
-              "poiId": "B0014014AD",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B0014014AD",
+              "poiName": "白云山",
+              "lng": 113.297041,
+              "lat": 23.180245,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
             }
           ],
           "findingsAfter": [
             {
+              "itemRef": {
+                "dayNo": 1,
+                "orderNo": 1
+              },
               "ruleCode": "R1.1",
+              "ruleVersion": "1.0.0",
               "level": "FAIL",
-              "dayNo": 1,
-              "orderNo": 1
+              "evidence": {
+                "inputName": "未核实地标",
+                "candidateName": "陈家祠",
+                "similarity": 0.0,
+                "threshold": 0.6
+              },
+              "suggestion": null,
+              "penalty": 18,
+              "capped": false,
+              "durationSource": null
             },
             {
+              "itemRef": {
+                "dayNo": 1,
+                "orderNo": 3
+              },
               "ruleCode": "R2.2",
+              "ruleVersion": "1.0.0",
               "level": "FAIL",
-              "dayNo": 1,
-              "orderNo": 3
+              "evidence": {
+                "requestedStartTime": "10:00",
+                "earliestStartTime": "11:11"
+              },
+              "suggestion": null,
+              "penalty": 12,
+              "capped": false,
+              "durationSource": null
             },
             {
+              "itemRef": {
+                "dayNo": 1,
+                "orderNo": 2
+              },
               "ruleCode": "R3.1",
+              "ruleVersion": "1.0.0",
               "level": "WARN",
-              "dayNo": 1,
-              "orderNo": 0
+              "evidence": {
+                "reason": "候选环境不匹配"
+              },
+              "suggestion": null,
+              "penalty": 5,
+              "capped": false,
+              "durationSource": null
             }
           ]
         },
@@ -352,70 +664,476 @@
             {
               "dayNo": 1,
               "orderNo": 1,
-              "poiId": "B0FFKIQ1AR",
+              "amapPoiId": "B00140BDXJ",
+              "poiName": "广东美术馆",
+              "lng": 113.307228,
+              "lat": 23.10795,
               "requestedStartTime": "10:30",
-              "transportMode": "TRANSIT"
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
             },
             {
               "dayNo": 1,
               "orderNo": 2,
-              "poiId": "B0IUPDSJHU",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B0IUPDSJHU",
+              "poiName": "永庆坊",
+              "lng": 113.237495,
+              "lat": 23.114821,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
             },
             {
               "dayNo": 1,
               "orderNo": 3,
-              "poiId": "B0FFHOSSGH",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B0FFHOSSGH",
+              "poiName": "沙面",
+              "lng": 113.244611,
+              "lat": 23.108002,
+              "transportMode": "WALKING",
+              "fixedBooking": false,
+              "mustVisit": false,
+              "requestedStartTime": "10:00"
             },
             {
               "dayNo": 1,
               "orderNo": 4,
-              "poiId": "B00140WBI1",
+              "amapPoiId": "B00140WBI1",
+              "poiName": "广州塔",
+              "lng": 113.324521,
+              "lat": 23.106428,
               "requestedStartTime": "16:00",
-              "transportMode": "TRANSIT"
+              "transportMode": "TRANSIT",
+              "fixedBooking": true,
+              "mustVisit": true
             },
             {
               "dayNo": 2,
               "orderNo": 1,
-              "poiId": "B00140U6L3",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B00140U6L3",
+              "poiName": "广东省博物馆",
+              "lng": 113.326369,
+              "lat": 23.114763,
+              "requestedStartTime": "09:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
             },
             {
               "dayNo": 2,
               "orderNo": 2,
-              "poiId": "B00140USZS",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B00140USZS",
+              "poiName": "南越王博物院",
+              "lng": 113.269853,
+              "lat": 23.126878,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
             },
             {
               "dayNo": 2,
               "orderNo": 3,
-              "poiId": "B0014014AD",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B0014014AD",
+              "poiName": "白云山",
+              "lng": 113.297041,
+              "lat": 23.180245,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
             }
           ],
           "findingsAfter": [
             {
+              "itemRef": {
+                "dayNo": 1,
+                "orderNo": 1
+              },
               "ruleCode": "R1.1",
+              "ruleVersion": "1.0.0",
               "level": "PASS",
-              "dayNo": 1,
-              "orderNo": 1
+              "evidence": {
+                "inputName": "未核实地标",
+                "candidateName": "陈家祠",
+                "similarity": 1.0,
+                "threshold": 0.6
+              },
+              "suggestion": null,
+              "penalty": 0,
+              "capped": false,
+              "durationSource": null
             },
             {
+              "itemRef": {
+                "dayNo": 1,
+                "orderNo": 3
+              },
               "ruleCode": "R2.2",
+              "ruleVersion": "1.0.0",
               "level": "FAIL",
-              "dayNo": 1,
-              "orderNo": 3
+              "evidence": {
+                "requestedStartTime": "10:00",
+                "earliestStartTime": "11:11"
+              },
+              "suggestion": null,
+              "penalty": 12,
+              "capped": false,
+              "durationSource": null
             }
           ]
         },
         {
           "iteration": 3,
+          "actionCode": "MOVE_TO_OPEN",
+          "targetItem": {
+            "dayNo": 1,
+            "orderNo": 3
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "amapPoiId": "B00140BDXJ",
+              "poiName": "广东美术馆",
+              "lng": 113.307228,
+              "lat": 23.10795,
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "amapPoiId": "B0IUPDSJHU",
+              "poiName": "永庆坊",
+              "lng": 113.237495,
+              "lat": 23.114821,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "amapPoiId": "B0FFHOSSGH",
+              "poiName": "沙面",
+              "lng": 113.244611,
+              "lat": 23.108002,
+              "transportMode": "WALKING",
+              "fixedBooking": false,
+              "mustVisit": false,
+              "requestedStartTime": "11:30"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "amapPoiId": "B00140WBI1",
+              "poiName": "广州塔",
+              "lng": 113.324521,
+              "lat": 23.106428,
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT",
+              "fixedBooking": true,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "amapPoiId": "B00140U6L3",
+              "poiName": "广东省博物馆",
+              "lng": 113.326369,
+              "lat": 23.114763,
+              "requestedStartTime": "09:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "amapPoiId": "B00140USZS",
+              "poiName": "南越王博物院",
+              "lng": 113.269853,
+              "lat": 23.126878,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "amapPoiId": "B0014014AD",
+              "poiName": "白云山",
+              "lng": 113.297041,
+              "lat": 23.180245,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            }
+          ],
+          "findingsAfter": [
+            {
+              "itemRef": {
+                "dayNo": 1,
+                "orderNo": 1
+              },
+              "ruleCode": "R1.1",
+              "ruleVersion": "1.0.0",
+              "level": "PASS",
+              "evidence": {
+                "inputName": "未核实地标",
+                "candidateName": "陈家祠",
+                "similarity": 1.0,
+                "threshold": 0.6
+              },
+              "suggestion": null,
+              "penalty": 0,
+              "capped": false,
+              "durationSource": null
+            },
+            {
+              "itemRef": {
+                "dayNo": 1,
+                "orderNo": 3
+              },
+              "ruleCode": "R2.2",
+              "ruleVersion": "1.0.0",
+              "level": "PASS",
+              "evidence": {
+                "requestedStartTime": "11:30",
+                "earliestStartTime": "11:11"
+              },
+              "suggestion": null,
+              "penalty": 0,
+              "capped": false,
+              "durationSource": null
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "CONVERGED",
+        "iterations": 3,
+        "finalScore": 100,
+        "baseline": {
+          "failCount": 2,
+          "weightedPenalty": 30,
+          "cappedPenalty": 30,
+          "score": 70
+        },
+        "trace": [
+          {
+            "iteration": 1,
+            "actionCode": "REPLACE_POI",
+            "targetItem": {
+              "dayNo": 1,
+              "orderNo": 2
+            },
+            "failCountBefore": 2,
+            "failCountAfter": 2,
+            "weightedPenaltyBefore": 30,
+            "weightedPenaltyAfter": 35,
+            "scoreBefore": 70,
+            "scoreAfter": 65,
+            "accepted": false,
+            "reason": "字典序未严格改善，回滚"
+          },
+          {
+            "iteration": 2,
+            "actionCode": "REPLACE_POI",
+            "targetItem": {
+              "dayNo": 1,
+              "orderNo": 1
+            },
+            "failCountBefore": 2,
+            "failCountAfter": 1,
+            "weightedPenaltyBefore": 30,
+            "weightedPenaltyAfter": 12,
+            "scoreBefore": 70,
+            "scoreAfter": 88,
+            "accepted": true,
+            "reason": "REPLACE_POI"
+          },
+          {
+            "iteration": 3,
+            "actionCode": "MOVE_TO_OPEN",
+            "targetItem": {
+              "dayNo": 1,
+              "orderNo": 3
+            },
+            "failCountBefore": 1,
+            "failCountAfter": 0,
+            "weightedPenaltyBefore": 12,
+            "weightedPenaltyAfter": 0,
+            "scoreBefore": 88,
+            "scoreAfter": 100,
+            "accepted": true,
+            "reason": "MOVE_TO_OPEN"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "REPAIR-03",
+      "name": "非 MVP 动作仅建议、不得收敛（P0-2 白名单反例）",
+      "purpose": "P0-2：RESCHEDULE_BY_COMMUTE 即使能让 findings 全 PASS，也只作建议（accepted=false），不得驱动收敛",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          },
+          {
+            "dayNo": 2,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "daySettings": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          },
+          {
+            "dayNo": 2,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "baseline": {
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "UNVERIFIED_PLACEHOLDER",
+            "poiName": "未核实地标",
+            "lng": null,
+            "lat": null,
+            "requestedStartTime": "10:30",
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": true
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 2,
+            "amapPoiId": "B0IUPDSJHU",
+            "poiName": "永庆坊",
+            "lng": 113.237495,
+            "lat": 23.114821,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 3,
+            "amapPoiId": "B0FFHOSSGH",
+            "poiName": "沙面",
+            "lng": 113.244611,
+            "lat": 23.108002,
+            "transportMode": "WALKING",
+            "fixedBooking": false,
+            "mustVisit": false,
+            "requestedStartTime": "10:00"
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 4,
+            "amapPoiId": "B00140WBI1",
+            "poiName": "广州塔",
+            "lng": 113.324521,
+            "lat": 23.106428,
+            "requestedStartTime": "16:00",
+            "transportMode": "TRANSIT",
+            "fixedBooking": true,
+            "mustVisit": true
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 1,
+            "amapPoiId": "B00140U6L3",
+            "poiName": "广东省博物馆",
+            "lng": 113.326369,
+            "lat": 23.114763,
+            "requestedStartTime": "09:30",
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": true
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 2,
+            "amapPoiId": "B00140USZS",
+            "poiName": "南越王博物院",
+            "lng": 113.269853,
+            "lat": 23.126878,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 3,
+            "amapPoiId": "B0014014AD",
+            "poiName": "白云山",
+            "lng": 113.297041,
+            "lat": 23.180245,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          }
+        ],
+        "findings": [
+          {
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            },
+            "ruleCode": "R1.1",
+            "ruleVersion": "1.0.0",
+            "level": "FAIL",
+            "evidence": {
+              "inputName": "未核实地标",
+              "candidateName": "陈家祠",
+              "similarity": 0.0,
+              "threshold": 0.6
+            },
+            "suggestion": null,
+            "penalty": 18,
+            "capped": false,
+            "durationSource": null
+          },
+          {
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 3
+            },
+            "ruleCode": "R2.2",
+            "ruleVersion": "1.0.0",
+            "level": "FAIL",
+            "evidence": {
+              "requestedStartTime": "10:00",
+              "earliestStartTime": "11:11"
+            },
+            "suggestion": null,
+            "penalty": 12,
+            "capped": false,
+            "durationSource": null
+          }
+        ]
+      },
+      "iterations": [
+        {
+          "iteration": 1,
           "actionCode": "RESCHEDULE_BY_COMMUTE",
           "targetItem": {
             "dayNo": 1,
@@ -425,594 +1143,121 @@
             {
               "dayNo": 1,
               "orderNo": 1,
-              "poiId": "B0FFKIQ1AR",
+              "amapPoiId": "B00140BDXJ",
+              "poiName": "广东美术馆",
+              "lng": 113.307228,
+              "lat": 23.10795,
               "requestedStartTime": "10:30",
-              "transportMode": "TRANSIT"
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
             },
             {
               "dayNo": 1,
               "orderNo": 2,
-              "poiId": "B0IUPDSJHU",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B0IUPDSJHU",
+              "poiName": "永庆坊",
+              "lng": 113.237495,
+              "lat": 23.114821,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
             },
             {
               "dayNo": 1,
               "orderNo": 3,
-              "poiId": "B0FFHOSSGH",
-              "requestedStartTime": "05:30",
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B0FFHOSSGH",
+              "poiName": "沙面",
+              "lng": 113.244611,
+              "lat": 23.108002,
+              "transportMode": "WALKING",
+              "fixedBooking": false,
+              "mustVisit": false,
+              "requestedStartTime": "11:30"
             },
             {
               "dayNo": 1,
               "orderNo": 4,
-              "poiId": "B00140WBI1",
+              "amapPoiId": "B00140WBI1",
+              "poiName": "广州塔",
+              "lng": 113.324521,
+              "lat": 23.106428,
               "requestedStartTime": "16:00",
-              "transportMode": "TRANSIT"
+              "transportMode": "TRANSIT",
+              "fixedBooking": true,
+              "mustVisit": true
             },
             {
               "dayNo": 2,
               "orderNo": 1,
-              "poiId": "B00140U6L3",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B00140U6L3",
+              "poiName": "广东省博物馆",
+              "lng": 113.326369,
+              "lat": 23.114763,
+              "requestedStartTime": "09:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
             },
             {
               "dayNo": 2,
               "orderNo": 2,
-              "poiId": "B00140USZS",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B00140USZS",
+              "poiName": "南越王博物院",
+              "lng": 113.269853,
+              "lat": 23.126878,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
             },
             {
               "dayNo": 2,
               "orderNo": 3,
-              "poiId": "B0014014AD",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
+              "amapPoiId": "B0014014AD",
+              "poiName": "白云山",
+              "lng": 113.297041,
+              "lat": 23.180245,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
             }
           ],
           "findingsAfter": [
             {
+              "itemRef": {
+                "dayNo": 1,
+                "orderNo": 1
+              },
               "ruleCode": "R1.1",
+              "ruleVersion": "1.0.0",
               "level": "PASS",
-              "dayNo": 1,
-              "orderNo": 1
+              "evidence": {
+                "inputName": "未核实地标",
+                "candidateName": "陈家祠",
+                "similarity": 1.0,
+                "threshold": 0.6
+              },
+              "suggestion": null,
+              "penalty": 0,
+              "capped": false,
+              "durationSource": null
             },
             {
+              "itemRef": {
+                "dayNo": 1,
+                "orderNo": 3
+              },
               "ruleCode": "R2.2",
+              "ruleVersion": "1.0.0",
               "level": "PASS",
-              "dayNo": 1,
-              "orderNo": 3
-            }
-          ]
-        }
-      ],
-      "expected": {
-        "status": "CONVERGED",
-        "iterations": 3,
-        "finalScore": 100
-      }
-    },
-    {
-      "caseId": "OSC-01",
-      "name": "stateHash 重复状态→回滚并停止",
-      "purpose": "T8/T10 护栏：动作产生历史出现过的 stateHash，立即回滚并不收敛",
-      "baseline": {
-        "items": [
-          {
-            "dayNo": 1,
-            "orderNo": 1,
-            "poiId": "B00140BDXJ",
-            "requestedStartTime": "10:30",
-            "transportMode": "TRANSIT"
-          },
-          {
-            "dayNo": 1,
-            "orderNo": 2,
-            "poiId": "B0IUPDSJHU",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
-          },
-          {
-            "dayNo": 1,
-            "orderNo": 3,
-            "poiId": "B0FFHOSSGH",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
-          },
-          {
-            "dayNo": 1,
-            "orderNo": 4,
-            "poiId": "B00140WBI1",
-            "requestedStartTime": "16:00",
-            "transportMode": "TRANSIT"
-          },
-          {
-            "dayNo": 2,
-            "orderNo": 1,
-            "poiId": "B00140U6L3",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
-          },
-          {
-            "dayNo": 2,
-            "orderNo": 2,
-            "poiId": "B00140USZS",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
-          },
-          {
-            "dayNo": 2,
-            "orderNo": 3,
-            "poiId": "B0014014AD",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
-          }
-        ],
-        "findings": [
-          {
-            "ruleCode": "R2.3",
-            "level": "FAIL",
-            "dayNo": 1,
-            "orderNo": 1
-          },
-          {
-            "ruleCode": "R3.1",
-            "level": "WARN",
-            "dayNo": 1,
-            "orderNo": 0
-          }
-        ]
-      },
-      "iterations": [
-        {
-          "iteration": 1,
-          "actionCode": "REPLACE_POI",
-          "targetItem": {
-            "dayNo": 1,
-            "orderNo": 1
-          },
-          "itemsAfter": [
-            {
-              "dayNo": 1,
-              "orderNo": 1,
-              "poiId": "B0FFKIQ1AR",
-              "requestedStartTime": "10:30",
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 1,
-              "orderNo": 2,
-              "poiId": "B0IUPDSJHU",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 1,
-              "orderNo": 3,
-              "poiId": "B0FFHOSSGH",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 1,
-              "orderNo": 4,
-              "poiId": "B00140WBI1",
-              "requestedStartTime": "16:00",
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 2,
-              "orderNo": 1,
-              "poiId": "B00140U6L3",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 2,
-              "orderNo": 2,
-              "poiId": "B00140USZS",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 2,
-              "orderNo": 3,
-              "poiId": "B0014014AD",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            }
-          ],
-          "findingsAfter": [
-            {
-              "ruleCode": "R2.3",
-              "level": "FAIL",
-              "dayNo": 1,
-              "orderNo": 1
-            }
-          ]
-        },
-        {
-          "iteration": 2,
-          "actionCode": "REPLACE_POI",
-          "targetItem": {
-            "dayNo": 1,
-            "orderNo": 1
-          },
-          "itemsAfter": [
-            {
-              "dayNo": 1,
-              "orderNo": 1,
-              "poiId": "B00140BDXJ",
-              "requestedStartTime": "10:30",
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 1,
-              "orderNo": 2,
-              "poiId": "B0IUPDSJHU",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 1,
-              "orderNo": 3,
-              "poiId": "B0FFHOSSGH",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 1,
-              "orderNo": 4,
-              "poiId": "B00140WBI1",
-              "requestedStartTime": "16:00",
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 2,
-              "orderNo": 1,
-              "poiId": "B00140U6L3",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 2,
-              "orderNo": 2,
-              "poiId": "B00140USZS",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 2,
-              "orderNo": 3,
-              "poiId": "B0014014AD",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            }
-          ],
-          "findingsAfter": [
-            {
-              "ruleCode": "R2.3",
-              "level": "FAIL",
-              "dayNo": 1,
-              "orderNo": 1
-            },
-            {
-              "ruleCode": "R3.1",
-              "level": "WARN",
-              "dayNo": 1,
-              "orderNo": 0
-            }
-          ]
-        }
-      ],
-      "expected": {
-        "status": "NOT_CONVERGED",
-        "reason": "REPEATED_STATE",
-        "iterations": 2
-      }
-    },
-    {
-      "caseId": "OSC-02",
-      "name": "超过 3 轮→not_converged",
-      "purpose": "T8/T10 护栏：每轮字典序可接受但 fail 未清零，第 3 轮后仍有 fail → not_converged",
-      "baseline": {
-        "items": [
-          {
-            "dayNo": 1,
-            "orderNo": 1,
-            "poiId": "B00140B59N",
-            "requestedStartTime": "10:30",
-            "transportMode": "TRANSIT"
-          },
-          {
-            "dayNo": 1,
-            "orderNo": 2,
-            "poiId": "B0IUPDSJHU",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
-          },
-          {
-            "dayNo": 1,
-            "orderNo": 3,
-            "poiId": "B0FFHOSSGH",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
-          },
-          {
-            "dayNo": 1,
-            "orderNo": 4,
-            "poiId": "B00140WBI1",
-            "requestedStartTime": "16:00",
-            "transportMode": "TRANSIT"
-          },
-          {
-            "dayNo": 2,
-            "orderNo": 1,
-            "poiId": "B00140U6L3",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
-          },
-          {
-            "dayNo": 2,
-            "orderNo": 2,
-            "poiId": "B00140USZS",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
-          },
-          {
-            "dayNo": 2,
-            "orderNo": 3,
-            "poiId": "B0014014AD",
-            "requestedStartTime": null,
-            "transportMode": "TRANSIT"
-          }
-        ],
-        "findings": [
-          {
-            "ruleCode": "R1.1",
-            "level": "FAIL",
-            "dayNo": 1,
-            "orderNo": 1
-          },
-          {
-            "ruleCode": "R2.2",
-            "level": "FAIL",
-            "dayNo": 1,
-            "orderNo": 2
-          },
-          {
-            "ruleCode": "R2.2",
-            "level": "FAIL",
-            "dayNo": 1,
-            "orderNo": 3
-          },
-          {
-            "ruleCode": "R2.3",
-            "level": "FAIL",
-            "dayNo": 2,
-            "orderNo": 2
-          }
-        ]
-      },
-      "iterations": [
-        {
-          "iteration": 1,
-          "actionCode": "REPLACE_POI",
-          "targetItem": {
-            "dayNo": 1,
-            "orderNo": 1
-          },
-          "itemsAfter": [
-            {
-              "dayNo": 1,
-              "orderNo": 1,
-              "poiId": "B00140BDXJ",
-              "requestedStartTime": "10:30",
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 1,
-              "orderNo": 2,
-              "poiId": "B0IUPDSJHU",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 1,
-              "orderNo": 3,
-              "poiId": "B0FFHOSSGH",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 1,
-              "orderNo": 4,
-              "poiId": "B00140WBI1",
-              "requestedStartTime": "16:00",
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 2,
-              "orderNo": 1,
-              "poiId": "B00140U6L3",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 2,
-              "orderNo": 2,
-              "poiId": "B00140USZS",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 2,
-              "orderNo": 3,
-              "poiId": "B0014014AD",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            }
-          ],
-          "findingsAfter": [
-            {
-              "ruleCode": "R2.2",
-              "level": "FAIL",
-              "dayNo": 1,
-              "orderNo": 2
-            },
-            {
-              "ruleCode": "R2.2",
-              "level": "FAIL",
-              "dayNo": 1,
-              "orderNo": 3
-            },
-            {
-              "ruleCode": "R2.3",
-              "level": "FAIL",
-              "dayNo": 2,
-              "orderNo": 2
-            }
-          ]
-        },
-        {
-          "iteration": 2,
-          "actionCode": "REPLACE_POI",
-          "targetItem": {
-            "dayNo": 1,
-            "orderNo": 2
-          },
-          "itemsAfter": [
-            {
-              "dayNo": 1,
-              "orderNo": 1,
-              "poiId": "B00140BDXJ",
-              "requestedStartTime": "10:30",
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 1,
-              "orderNo": 2,
-              "poiId": "B00141SCP5",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 1,
-              "orderNo": 3,
-              "poiId": "B0FFHOSSGH",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 1,
-              "orderNo": 4,
-              "poiId": "B00140WBI1",
-              "requestedStartTime": "16:00",
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 2,
-              "orderNo": 1,
-              "poiId": "B00140U6L3",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 2,
-              "orderNo": 2,
-              "poiId": "B00140USZS",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 2,
-              "orderNo": 3,
-              "poiId": "B0014014AD",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            }
-          ],
-          "findingsAfter": [
-            {
-              "ruleCode": "R2.2",
-              "level": "FAIL",
-              "dayNo": 1,
-              "orderNo": 3
-            },
-            {
-              "ruleCode": "R2.3",
-              "level": "FAIL",
-              "dayNo": 2,
-              "orderNo": 2
-            }
-          ]
-        },
-        {
-          "iteration": 3,
-          "actionCode": "REPLACE_POI",
-          "targetItem": {
-            "dayNo": 1,
-            "orderNo": 3
-          },
-          "itemsAfter": [
-            {
-              "dayNo": 1,
-              "orderNo": 1,
-              "poiId": "B00140BDXJ",
-              "requestedStartTime": "10:30",
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 1,
-              "orderNo": 2,
-              "poiId": "B00141SCP5",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 1,
-              "orderNo": 3,
-              "poiId": "B0IBSSLU04",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 1,
-              "orderNo": 4,
-              "poiId": "B00140WBI1",
-              "requestedStartTime": "16:00",
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 2,
-              "orderNo": 1,
-              "poiId": "B00140U6L3",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 2,
-              "orderNo": 2,
-              "poiId": "B00140USZS",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            },
-            {
-              "dayNo": 2,
-              "orderNo": 3,
-              "poiId": "B0014014AD",
-              "requestedStartTime": null,
-              "transportMode": "TRANSIT"
-            }
-          ],
-          "findingsAfter": [
-            {
-              "ruleCode": "R2.3",
-              "level": "FAIL",
-              "dayNo": 2,
-              "orderNo": 2
+              "evidence": {
+                "requestedStartTime": "11:30",
+                "earliestStartTime": "11:11"
+              },
+              "suggestion": null,
+              "penalty": 0,
+              "capped": false,
+              "durationSource": null
             }
           ]
         }
@@ -1020,7 +1265,1483 @@
       "expected": {
         "status": "NOT_CONVERGED",
         "reason": "MAX_ITERATIONS",
-        "iterations": 3
+        "iterations": 1,
+        "finalScore": 70,
+        "baseline": {
+          "failCount": 2,
+          "weightedPenalty": 30,
+          "cappedPenalty": 30,
+          "score": 70
+        },
+        "trace": [
+          {
+            "iteration": 1,
+            "actionCode": "RESCHEDULE_BY_COMMUTE",
+            "targetItem": {
+              "dayNo": 1,
+              "orderNo": 3
+            },
+            "failCountBefore": 2,
+            "failCountAfter": 0,
+            "weightedPenaltyBefore": 30,
+            "weightedPenaltyAfter": 0,
+            "scoreBefore": 70,
+            "scoreAfter": 100,
+            "accepted": false,
+            "reason": "非 MVP 动作仅生成建议，不进入自动迭代"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "R42-01",
+      "name": "R4.2 跨天按天封顶 + R4.1 trip 级只计 1 次",
+      "purpose": "P0-3：R4.2 按 (rule,day) 独立计数（每天 cap=2），R4.1 trip 级 cap=1；若误把 R4.2 当 trip 级会算成 capped=11",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          },
+          {
+            "dayNo": 2,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "daySettings": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          },
+          {
+            "dayNo": 2,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "baseline": {
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B00140B59N",
+            "poiName": "陈家祠",
+            "lng": 113.245448,
+            "lat": 23.12715,
+            "requestedStartTime": "10:30",
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": true
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 2,
+            "amapPoiId": "B0IUPDSJHU",
+            "poiName": "永庆坊",
+            "lng": 113.237495,
+            "lat": 23.114821,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 3,
+            "amapPoiId": "B0FFHOSSGH",
+            "poiName": "沙面",
+            "lng": 113.244611,
+            "lat": 23.108002,
+            "transportMode": "WALKING",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 4,
+            "amapPoiId": "B00140WBI1",
+            "poiName": "广州塔",
+            "lng": 113.324521,
+            "lat": 23.106428,
+            "requestedStartTime": "16:00",
+            "transportMode": "TRANSIT",
+            "fixedBooking": true,
+            "mustVisit": true
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 1,
+            "amapPoiId": "B00140U6L3",
+            "poiName": "广东省博物馆",
+            "lng": 113.326369,
+            "lat": 23.114763,
+            "requestedStartTime": "09:30",
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": true
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 2,
+            "amapPoiId": "B00140USZS",
+            "poiName": "南越王博物院",
+            "lng": 113.269853,
+            "lat": 23.126878,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 3,
+            "amapPoiId": "B0014014AD",
+            "poiName": "白云山",
+            "lng": 113.297041,
+            "lat": 23.180245,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          }
+        ],
+        "findings": [
+          {
+            "itemRef": null,
+            "ruleCode": "R4.1",
+            "ruleVersion": "1.0.0",
+            "level": "FAIL",
+            "evidence": {
+              "reason": "偏好未覆盖"
+            },
+            "suggestion": null,
+            "penalty": 3,
+            "capped": false,
+            "durationSource": null
+          },
+          {
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            },
+            "ruleCode": "R4.2",
+            "ruleVersion": "1.0.0",
+            "level": "WARN",
+            "evidence": {
+              "dayNo": 1,
+              "budgetMin": 0,
+              "budgetMax": 100
+            },
+            "suggestion": null,
+            "penalty": 4,
+            "capped": false,
+            "durationSource": null
+          },
+          {
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            },
+            "ruleCode": "R4.2",
+            "ruleVersion": "1.0.0",
+            "level": "WARN",
+            "evidence": {
+              "dayNo": 1,
+              "budgetMin": 0,
+              "budgetMax": 100
+            },
+            "suggestion": null,
+            "penalty": 4,
+            "capped": false,
+            "durationSource": null
+          },
+          {
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            },
+            "ruleCode": "R4.2",
+            "ruleVersion": "1.0.0",
+            "level": "WARN",
+            "evidence": {
+              "dayNo": 1,
+              "budgetMin": 0,
+              "budgetMax": 100
+            },
+            "suggestion": null,
+            "penalty": 4,
+            "capped": true,
+            "durationSource": null
+          },
+          {
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            },
+            "ruleCode": "R4.2",
+            "ruleVersion": "1.0.0",
+            "level": "WARN",
+            "evidence": {
+              "dayNo": 2,
+              "budgetMin": 0,
+              "budgetMax": 100
+            },
+            "suggestion": null,
+            "penalty": 4,
+            "capped": false,
+            "durationSource": null
+          },
+          {
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            },
+            "ruleCode": "R4.2",
+            "ruleVersion": "1.0.0",
+            "level": "WARN",
+            "evidence": {
+              "dayNo": 2,
+              "budgetMin": 0,
+              "budgetMax": 100
+            },
+            "suggestion": null,
+            "penalty": 4,
+            "capped": false,
+            "durationSource": null
+          }
+        ]
+      },
+      "iterations": [
+        {
+          "iteration": 1,
+          "actionCode": "REPLACE_POI",
+          "targetItem": {
+            "dayNo": 1,
+            "orderNo": 1
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "amapPoiId": "B00140BDXJ",
+              "poiName": "广东美术馆",
+              "lng": 113.307228,
+              "lat": 23.10795,
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "amapPoiId": "B0IUPDSJHU",
+              "poiName": "永庆坊",
+              "lng": 113.237495,
+              "lat": 23.114821,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "amapPoiId": "B0FFHOSSGH",
+              "poiName": "沙面",
+              "lng": 113.244611,
+              "lat": 23.108002,
+              "transportMode": "WALKING",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "amapPoiId": "B00140WBI1",
+              "poiName": "广州塔",
+              "lng": 113.324521,
+              "lat": 23.106428,
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT",
+              "fixedBooking": true,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "amapPoiId": "B00140U6L3",
+              "poiName": "广东省博物馆",
+              "lng": 113.326369,
+              "lat": 23.114763,
+              "requestedStartTime": "09:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "amapPoiId": "B00140USZS",
+              "poiName": "南越王博物院",
+              "lng": 113.269853,
+              "lat": 23.126878,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "amapPoiId": "B0014014AD",
+              "poiName": "白云山",
+              "lng": 113.297041,
+              "lat": 23.180245,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            }
+          ],
+          "findingsAfter": [
+            {
+              "itemRef": null,
+              "ruleCode": "R4.1",
+              "ruleVersion": "1.0.0",
+              "level": "PASS",
+              "evidence": {
+                "reason": "偏好已覆盖"
+              },
+              "suggestion": null,
+              "penalty": 0,
+              "capped": false,
+              "durationSource": null
+            },
+            {
+              "itemRef": {
+                "dayNo": 1,
+                "orderNo": 0
+              },
+              "ruleCode": "R4.2",
+              "ruleVersion": "1.0.0",
+              "level": "PASS",
+              "evidence": {
+                "dayNo": 1
+              },
+              "suggestion": null,
+              "penalty": 0,
+              "capped": false,
+              "durationSource": null
+            },
+            {
+              "itemRef": {
+                "dayNo": 2,
+                "orderNo": 0
+              },
+              "ruleCode": "R4.2",
+              "ruleVersion": "1.0.0",
+              "level": "PASS",
+              "evidence": {
+                "dayNo": 2
+              },
+              "suggestion": null,
+              "penalty": 0,
+              "capped": false,
+              "durationSource": null
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "CONVERGED",
+        "iterations": 1,
+        "finalScore": 100,
+        "baseline": {
+          "failCount": 1,
+          "weightedPenalty": 23,
+          "cappedPenalty": 19,
+          "score": 81
+        },
+        "trace": [
+          {
+            "iteration": 1,
+            "actionCode": "REPLACE_POI",
+            "targetItem": {
+              "dayNo": 1,
+              "orderNo": 1
+            },
+            "failCountBefore": 1,
+            "failCountAfter": 0,
+            "weightedPenaltyBefore": 23,
+            "weightedPenaltyAfter": 0,
+            "scoreBefore": 81,
+            "scoreAfter": 100,
+            "accepted": true,
+            "reason": "REPLACE_POI"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "OSC-01",
+      "name": "stateHash 重复状态→回滚并停止",
+      "purpose": "护栏：动作产生历史出现过的 stateHash，立即回滚并 NOT_CONVERGED(REPEATED_STATE)",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          },
+          {
+            "dayNo": 2,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "daySettings": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          },
+          {
+            "dayNo": 2,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "baseline": {
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B00140BDXJ",
+            "poiName": "广东美术馆",
+            "lng": 113.307228,
+            "lat": 23.10795,
+            "requestedStartTime": "10:30",
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": true
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 2,
+            "amapPoiId": "B0IUPDSJHU",
+            "poiName": "永庆坊",
+            "lng": 113.237495,
+            "lat": 23.114821,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 3,
+            "amapPoiId": "B0FFHOSSGH",
+            "poiName": "沙面",
+            "lng": 113.244611,
+            "lat": 23.108002,
+            "transportMode": "WALKING",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 4,
+            "amapPoiId": "B00140WBI1",
+            "poiName": "广州塔",
+            "lng": 113.324521,
+            "lat": 23.106428,
+            "requestedStartTime": "16:00",
+            "transportMode": "TRANSIT",
+            "fixedBooking": true,
+            "mustVisit": true
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 1,
+            "amapPoiId": "B00140U6L3",
+            "poiName": "广东省博物馆",
+            "lng": 113.326369,
+            "lat": 23.114763,
+            "requestedStartTime": "09:30",
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": true
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 2,
+            "amapPoiId": "B00140USZS",
+            "poiName": "南越王博物院",
+            "lng": 113.269853,
+            "lat": 23.126878,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 3,
+            "amapPoiId": "B0014014AD",
+            "poiName": "白云山",
+            "lng": 113.297041,
+            "lat": 23.180245,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          }
+        ],
+        "findings": [
+          {
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            },
+            "ruleCode": "R2.3",
+            "ruleVersion": "1.0.0",
+            "level": "FAIL",
+            "evidence": {
+              "reason": "停留时长不足"
+            },
+            "suggestion": null,
+            "penalty": 12,
+            "capped": false,
+            "durationSource": null
+          },
+          {
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 0
+            },
+            "ruleCode": "R3.1",
+            "ruleVersion": "1.0.0",
+            "level": "WARN",
+            "evidence": {
+              "reason": "环境不匹配"
+            },
+            "suggestion": null,
+            "penalty": 5,
+            "capped": false,
+            "durationSource": null
+          }
+        ]
+      },
+      "iterations": [
+        {
+          "iteration": 1,
+          "actionCode": "REPLACE_POI",
+          "targetItem": {
+            "dayNo": 1,
+            "orderNo": 1
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "amapPoiId": "B0FFKIQ1AR",
+              "poiName": "广州艺术博物院",
+              "lng": 113.326168,
+              "lat": 23.101076,
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "amapPoiId": "B0IUPDSJHU",
+              "poiName": "永庆坊",
+              "lng": 113.237495,
+              "lat": 23.114821,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "amapPoiId": "B0FFHOSSGH",
+              "poiName": "沙面",
+              "lng": 113.244611,
+              "lat": 23.108002,
+              "transportMode": "WALKING",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "amapPoiId": "B00140WBI1",
+              "poiName": "广州塔",
+              "lng": 113.324521,
+              "lat": 23.106428,
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT",
+              "fixedBooking": true,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "amapPoiId": "B00140U6L3",
+              "poiName": "广东省博物馆",
+              "lng": 113.326369,
+              "lat": 23.114763,
+              "requestedStartTime": "09:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "amapPoiId": "B00140USZS",
+              "poiName": "南越王博物院",
+              "lng": 113.269853,
+              "lat": 23.126878,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "amapPoiId": "B0014014AD",
+              "poiName": "白云山",
+              "lng": 113.297041,
+              "lat": 23.180245,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            }
+          ],
+          "findingsAfter": [
+            {
+              "itemRef": {
+                "dayNo": 1,
+                "orderNo": 1
+              },
+              "ruleCode": "R2.3",
+              "ruleVersion": "1.0.0",
+              "level": "FAIL",
+              "evidence": {
+                "reason": "停留时长不足"
+              },
+              "suggestion": null,
+              "penalty": 12,
+              "capped": false,
+              "durationSource": null
+            }
+          ]
+        },
+        {
+          "iteration": 2,
+          "actionCode": "REPLACE_POI",
+          "targetItem": {
+            "dayNo": 1,
+            "orderNo": 1
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "amapPoiId": "B00140BDXJ",
+              "poiName": "广东美术馆",
+              "lng": 113.307228,
+              "lat": 23.10795,
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "amapPoiId": "B0IUPDSJHU",
+              "poiName": "永庆坊",
+              "lng": 113.237495,
+              "lat": 23.114821,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "amapPoiId": "B0FFHOSSGH",
+              "poiName": "沙面",
+              "lng": 113.244611,
+              "lat": 23.108002,
+              "transportMode": "WALKING",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "amapPoiId": "B00140WBI1",
+              "poiName": "广州塔",
+              "lng": 113.324521,
+              "lat": 23.106428,
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT",
+              "fixedBooking": true,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "amapPoiId": "B00140U6L3",
+              "poiName": "广东省博物馆",
+              "lng": 113.326369,
+              "lat": 23.114763,
+              "requestedStartTime": "09:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "amapPoiId": "B00140USZS",
+              "poiName": "南越王博物院",
+              "lng": 113.269853,
+              "lat": 23.126878,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "amapPoiId": "B0014014AD",
+              "poiName": "白云山",
+              "lng": 113.297041,
+              "lat": 23.180245,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            }
+          ],
+          "findingsAfter": [
+            {
+              "itemRef": {
+                "dayNo": 1,
+                "orderNo": 1
+              },
+              "ruleCode": "R2.3",
+              "ruleVersion": "1.0.0",
+              "level": "FAIL",
+              "evidence": {
+                "reason": "停留时长不足"
+              },
+              "suggestion": null,
+              "penalty": 12,
+              "capped": false,
+              "durationSource": null
+            },
+            {
+              "itemRef": {
+                "dayNo": 1,
+                "orderNo": 0
+              },
+              "ruleCode": "R3.1",
+              "ruleVersion": "1.0.0",
+              "level": "WARN",
+              "evidence": {
+                "reason": "环境不匹配"
+              },
+              "suggestion": null,
+              "penalty": 5,
+              "capped": false,
+              "durationSource": null
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "NOT_CONVERGED",
+        "reason": "REPEATED_STATE",
+        "iterations": 2,
+        "baseline": {
+          "failCount": 1,
+          "weightedPenalty": 17,
+          "cappedPenalty": 17,
+          "score": 83
+        },
+        "trace": [
+          {
+            "iteration": 1,
+            "actionCode": "REPLACE_POI",
+            "targetItem": {
+              "dayNo": 1,
+              "orderNo": 1
+            },
+            "failCountBefore": 1,
+            "failCountAfter": 1,
+            "weightedPenaltyBefore": 17,
+            "weightedPenaltyAfter": 12,
+            "scoreBefore": 83,
+            "scoreAfter": 88,
+            "accepted": true,
+            "reason": "REPLACE_POI"
+          },
+          {
+            "iteration": 2,
+            "actionCode": "REPLACE_POI",
+            "targetItem": {
+              "dayNo": 1,
+              "orderNo": 1
+            },
+            "failCountBefore": 1,
+            "failCountAfter": 1,
+            "weightedPenaltyBefore": 12,
+            "weightedPenaltyAfter": 17,
+            "scoreBefore": 88,
+            "scoreAfter": 83,
+            "accepted": false,
+            "reason": "重复 stateHash，回滚并停止"
+          }
+        ]
+      }
+    },
+    {
+      "caseId": "OSC-02",
+      "name": "超过 3 轮→not_converged",
+      "purpose": "护栏：每轮字典序可接受但 fail 未清零，第 3 轮后仍有 fail → NOT_CONVERGED(MAX_ITERATIONS)",
+      "trip": {
+        "destinationCity": "广州",
+        "startDate": "2026-12-12",
+        "days": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          },
+          {
+            "dayNo": 2,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "daySettings": [
+          {
+            "dayNo": 1,
+            "dayStartTime": "09:00"
+          },
+          {
+            "dayNo": 2,
+            "dayStartTime": "09:00"
+          }
+        ],
+        "origin": {
+          "name": "广州南站",
+          "lng": 113.269,
+          "lat": 22.988
+        },
+        "transportMode": "TRANSIT"
+      },
+      "baseline": {
+        "items": [
+          {
+            "dayNo": 1,
+            "orderNo": 1,
+            "amapPoiId": "B00140B59N",
+            "poiName": "陈家祠",
+            "lng": 113.245448,
+            "lat": 23.12715,
+            "requestedStartTime": "10:30",
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": true
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 2,
+            "amapPoiId": "B0IUPDSJHU",
+            "poiName": "永庆坊",
+            "lng": 113.237495,
+            "lat": 23.114821,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 3,
+            "amapPoiId": "B0FFHOSSGH",
+            "poiName": "沙面",
+            "lng": 113.244611,
+            "lat": 23.108002,
+            "transportMode": "WALKING",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 1,
+            "orderNo": 4,
+            "amapPoiId": "B00140WBI1",
+            "poiName": "广州塔",
+            "lng": 113.324521,
+            "lat": 23.106428,
+            "requestedStartTime": "16:00",
+            "transportMode": "TRANSIT",
+            "fixedBooking": true,
+            "mustVisit": true
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 1,
+            "amapPoiId": "B00140U6L3",
+            "poiName": "广东省博物馆",
+            "lng": 113.326369,
+            "lat": 23.114763,
+            "requestedStartTime": "09:30",
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": true
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 2,
+            "amapPoiId": "B00140USZS",
+            "poiName": "南越王博物院",
+            "lng": 113.269853,
+            "lat": 23.126878,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          },
+          {
+            "dayNo": 2,
+            "orderNo": 3,
+            "amapPoiId": "B0014014AD",
+            "poiName": "白云山",
+            "lng": 113.297041,
+            "lat": 23.180245,
+            "transportMode": "TRANSIT",
+            "fixedBooking": false,
+            "mustVisit": false
+          }
+        ],
+        "findings": [
+          {
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 1
+            },
+            "ruleCode": "R1.1",
+            "ruleVersion": "1.0.0",
+            "level": "FAIL",
+            "evidence": {
+              "inputName": "未核实地标",
+              "candidateName": "陈家祠",
+              "similarity": 0.0,
+              "threshold": 0.6
+            },
+            "suggestion": null,
+            "penalty": 18,
+            "capped": false,
+            "durationSource": null
+          },
+          {
+            "itemRef": {
+              "dayNo": 1,
+              "orderNo": 3
+            },
+            "ruleCode": "R2.2",
+            "ruleVersion": "1.0.0",
+            "level": "FAIL",
+            "evidence": {
+              "requestedStartTime": "10:00",
+              "earliestStartTime": "11:11"
+            },
+            "suggestion": null,
+            "penalty": 12,
+            "capped": false,
+            "durationSource": null
+          },
+          {
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 1
+            },
+            "ruleCode": "R2.3",
+            "ruleVersion": "1.0.0",
+            "level": "FAIL",
+            "evidence": {
+              "reason": "停留时长不足"
+            },
+            "suggestion": null,
+            "penalty": 12,
+            "capped": false,
+            "durationSource": null
+          },
+          {
+            "itemRef": {
+              "dayNo": 2,
+              "orderNo": 0
+            },
+            "ruleCode": "R2.4",
+            "ruleVersion": "1.0.0",
+            "level": "FAIL",
+            "evidence": {
+              "reason": "必去项被删"
+            },
+            "suggestion": null,
+            "penalty": 10,
+            "capped": false,
+            "durationSource": null
+          }
+        ]
+      },
+      "iterations": [
+        {
+          "iteration": 1,
+          "actionCode": "REPLACE_POI",
+          "targetItem": {
+            "dayNo": 1,
+            "orderNo": 1
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "amapPoiId": "B00140BDXJ",
+              "poiName": "广东美术馆",
+              "lng": 113.307228,
+              "lat": 23.10795,
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "amapPoiId": "B0IUPDSJHU",
+              "poiName": "永庆坊",
+              "lng": 113.237495,
+              "lat": 23.114821,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "amapPoiId": "B0FFHOSSGH",
+              "poiName": "沙面",
+              "lng": 113.244611,
+              "lat": 23.108002,
+              "transportMode": "WALKING",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "amapPoiId": "B00140WBI1",
+              "poiName": "广州塔",
+              "lng": 113.324521,
+              "lat": 23.106428,
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT",
+              "fixedBooking": true,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "amapPoiId": "B00140U6L3",
+              "poiName": "广东省博物馆",
+              "lng": 113.326369,
+              "lat": 23.114763,
+              "requestedStartTime": "09:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "amapPoiId": "B00140USZS",
+              "poiName": "南越王博物院",
+              "lng": 113.269853,
+              "lat": 23.126878,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "amapPoiId": "B0014014AD",
+              "poiName": "白云山",
+              "lng": 113.297041,
+              "lat": 23.180245,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            }
+          ],
+          "findingsAfter": [
+            {
+              "itemRef": {
+                "dayNo": 1,
+                "orderNo": 3
+              },
+              "ruleCode": "R2.2",
+              "ruleVersion": "1.0.0",
+              "level": "FAIL",
+              "evidence": {
+                "requestedStartTime": "10:00",
+                "earliestStartTime": "11:11"
+              },
+              "suggestion": null,
+              "penalty": 12,
+              "capped": false,
+              "durationSource": null
+            },
+            {
+              "itemRef": {
+                "dayNo": 2,
+                "orderNo": 1
+              },
+              "ruleCode": "R2.3",
+              "ruleVersion": "1.0.0",
+              "level": "FAIL",
+              "evidence": {
+                "reason": "停留时长不足"
+              },
+              "suggestion": null,
+              "penalty": 12,
+              "capped": false,
+              "durationSource": null
+            },
+            {
+              "itemRef": {
+                "dayNo": 2,
+                "orderNo": 0
+              },
+              "ruleCode": "R2.4",
+              "ruleVersion": "1.0.0",
+              "level": "FAIL",
+              "evidence": {
+                "reason": "必去项被删"
+              },
+              "suggestion": null,
+              "penalty": 10,
+              "capped": false,
+              "durationSource": null
+            }
+          ]
+        },
+        {
+          "iteration": 2,
+          "actionCode": "MOVE_TO_OPEN",
+          "targetItem": {
+            "dayNo": 1,
+            "orderNo": 3
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "amapPoiId": "B00140BDXJ",
+              "poiName": "广东美术馆",
+              "lng": 113.307228,
+              "lat": 23.10795,
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "amapPoiId": "B0IUPDSJHU",
+              "poiName": "永庆坊",
+              "lng": 113.237495,
+              "lat": 23.114821,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "amapPoiId": "B0FFHOSSGH",
+              "poiName": "沙面",
+              "lng": 113.244611,
+              "lat": 23.108002,
+              "transportMode": "WALKING",
+              "fixedBooking": false,
+              "mustVisit": false,
+              "requestedStartTime": "11:30"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "amapPoiId": "B00140WBI1",
+              "poiName": "广州塔",
+              "lng": 113.324521,
+              "lat": 23.106428,
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT",
+              "fixedBooking": true,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "amapPoiId": "B00140U6L3",
+              "poiName": "广东省博物馆",
+              "lng": 113.326369,
+              "lat": 23.114763,
+              "requestedStartTime": "09:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "amapPoiId": "B00140USZS",
+              "poiName": "南越王博物院",
+              "lng": 113.269853,
+              "lat": 23.126878,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "amapPoiId": "B0014014AD",
+              "poiName": "白云山",
+              "lng": 113.297041,
+              "lat": 23.180245,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            }
+          ],
+          "findingsAfter": [
+            {
+              "itemRef": {
+                "dayNo": 2,
+                "orderNo": 1
+              },
+              "ruleCode": "R2.3",
+              "ruleVersion": "1.0.0",
+              "level": "FAIL",
+              "evidence": {
+                "reason": "停留时长不足"
+              },
+              "suggestion": null,
+              "penalty": 12,
+              "capped": false,
+              "durationSource": null
+            },
+            {
+              "itemRef": {
+                "dayNo": 2,
+                "orderNo": 0
+              },
+              "ruleCode": "R2.4",
+              "ruleVersion": "1.0.0",
+              "level": "FAIL",
+              "evidence": {
+                "reason": "必去项被删"
+              },
+              "suggestion": null,
+              "penalty": 10,
+              "capped": false,
+              "durationSource": null
+            }
+          ]
+        },
+        {
+          "iteration": 3,
+          "actionCode": "REPLACE_POI",
+          "targetItem": {
+            "dayNo": 2,
+            "orderNo": 1
+          },
+          "itemsAfter": [
+            {
+              "dayNo": 1,
+              "orderNo": 1,
+              "amapPoiId": "B00140BDXJ",
+              "poiName": "广东美术馆",
+              "lng": 113.307228,
+              "lat": 23.10795,
+              "requestedStartTime": "10:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 2,
+              "amapPoiId": "B0IUPDSJHU",
+              "poiName": "永庆坊",
+              "lng": 113.237495,
+              "lat": 23.114821,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 3,
+              "amapPoiId": "B0FFHOSSGH",
+              "poiName": "沙面",
+              "lng": 113.244611,
+              "lat": 23.108002,
+              "transportMode": "WALKING",
+              "fixedBooking": false,
+              "mustVisit": false,
+              "requestedStartTime": "11:30"
+            },
+            {
+              "dayNo": 1,
+              "orderNo": 4,
+              "amapPoiId": "B00140WBI1",
+              "poiName": "广州塔",
+              "lng": 113.324521,
+              "lat": 23.106428,
+              "requestedStartTime": "16:00",
+              "transportMode": "TRANSIT",
+              "fixedBooking": true,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 1,
+              "amapPoiId": "B00140BDXJ",
+              "poiName": "广东美术馆",
+              "lng": 113.307228,
+              "lat": 23.10795,
+              "requestedStartTime": "09:30",
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": true
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 2,
+              "amapPoiId": "B00140USZS",
+              "poiName": "南越王博物院",
+              "lng": 113.269853,
+              "lat": 23.126878,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            },
+            {
+              "dayNo": 2,
+              "orderNo": 3,
+              "amapPoiId": "B0014014AD",
+              "poiName": "白云山",
+              "lng": 113.297041,
+              "lat": 23.180245,
+              "transportMode": "TRANSIT",
+              "fixedBooking": false,
+              "mustVisit": false
+            }
+          ],
+          "findingsAfter": [
+            {
+              "itemRef": {
+                "dayNo": 2,
+                "orderNo": 0
+              },
+              "ruleCode": "R2.4",
+              "ruleVersion": "1.0.0",
+              "level": "FAIL",
+              "evidence": {
+                "reason": "必去项被删"
+              },
+              "suggestion": null,
+              "penalty": 10,
+              "capped": false,
+              "durationSource": null
+            }
+          ]
+        }
+      ],
+      "expected": {
+        "status": "NOT_CONVERGED",
+        "reason": "MAX_ITERATIONS",
+        "iterations": 3,
+        "baseline": {
+          "failCount": 4,
+          "weightedPenalty": 52,
+          "cappedPenalty": 52,
+          "score": 48
+        },
+        "trace": [
+          {
+            "iteration": 1,
+            "actionCode": "REPLACE_POI",
+            "targetItem": {
+              "dayNo": 1,
+              "orderNo": 1
+            },
+            "failCountBefore": 4,
+            "failCountAfter": 3,
+            "weightedPenaltyBefore": 52,
+            "weightedPenaltyAfter": 34,
+            "scoreBefore": 48,
+            "scoreAfter": 66,
+            "accepted": true,
+            "reason": "REPLACE_POI"
+          },
+          {
+            "iteration": 2,
+            "actionCode": "MOVE_TO_OPEN",
+            "targetItem": {
+              "dayNo": 1,
+              "orderNo": 3
+            },
+            "failCountBefore": 3,
+            "failCountAfter": 2,
+            "weightedPenaltyBefore": 34,
+            "weightedPenaltyAfter": 22,
+            "scoreBefore": 66,
+            "scoreAfter": 78,
+            "accepted": true,
+            "reason": "MOVE_TO_OPEN"
+          },
+          {
+            "iteration": 3,
+            "actionCode": "REPLACE_POI",
+            "targetItem": {
+              "dayNo": 2,
+              "orderNo": 1
+            },
+            "failCountBefore": 2,
+            "failCountAfter": 1,
+            "weightedPenaltyBefore": 22,
+            "weightedPenaltyAfter": 10,
+            "scoreBefore": 78,
+            "scoreAfter": 90,
+            "accepted": true,
+            "reason": "REPLACE_POI"
+          }
+        ]
       }
     }
   ]

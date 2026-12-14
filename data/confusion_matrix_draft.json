@@ -1,0 +1,106 @@
+{
+  "_meta": {
+    "purpose": "B-4.6 回测混淆矩阵草稿（阶段六替换为 Wilson 95% 区间）",
+    "built_by": "B（陈俊铭）",
+    "built_at": "2026-12-14",
+    "sources": [
+      "data/labeled_samples.json（36 条阶段三标注样本）",
+      "data/repair_samples.json（6 条修正轨迹样本，另做 replay 断言）"
+    ],
+    "total_samples": 42,
+    "classified_samples": 36,
+    "excluded_from_matrix": 6,
+    "binary": "positive=FAIL/WARN（需修正）；negative=PASS；UNKNOWN/NA 不计入矩阵",
+    "wilson_placeholder": "阶段六：对 precision/recall/f1 用 Wilson 95% 区间替换点估计；本轮仅草稿，字段名 precision/recall/f1 保持不变，追加 *_wilson95 字段即可"
+  },
+  "groups": {
+    "ALL": {
+      "TP": 12,
+      "FP": 0,
+      "TN": 18,
+      "FN": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "n": 30
+    },
+    "rule:R1.1": {
+      "TP": 3,
+      "FP": 0,
+      "TN": 9,
+      "FN": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "n": 12
+    },
+    "scenario:正常": {
+      "TP": 0,
+      "FP": 0,
+      "TN": 18,
+      "FN": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "accuracy": 1.0,
+      "n": 18
+    },
+    "scenario:违规": {
+      "TP": 12,
+      "FP": 0,
+      "TN": 0,
+      "FN": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "n": 12
+    },
+    "scenario:不可判定": {
+      "TP": 0,
+      "FP": 0,
+      "TN": 0,
+      "FN": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "accuracy": 0.0,
+      "n": 0
+    },
+    "rule:R1.2": {
+      "TP": 3,
+      "FP": 0,
+      "TN": 3,
+      "FN": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "n": 6
+    },
+    "rule:R2.1": {
+      "TP": 3,
+      "FP": 0,
+      "TN": 3,
+      "FN": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "n": 6
+    },
+    "rule:R2.2": {
+      "TP": 3,
+      "FP": 0,
+      "TN": 3,
+      "FN": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "accuracy": 1.0,
+      "n": 6
+    }
+  }
+}

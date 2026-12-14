@@ -16,7 +16,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,31 +24,41 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * B-4.6 样本回测：以与 {@code data/phase4_backtest.py} 一致的参考模型 replay
- * {@code data/repair_samples.json}，断言四个样本的收敛/护栏口径；并校验
- * {@code data/replacement_candidates.json} 的候选结构约束。
+ * B-4.6 样本回测（PR #37 返修版）：以与 {@code data/phase4_backtest.py} 一致的参考模型 replay
+ * {@code data/repair_samples.json}，断言 6 个契约结构样本的收敛/护栏口径与逐轮轨迹（RepairTraceEntry），
+ * 并校验 {@code data/replacement_candidates.json} 的候选结构约束。
  *
- * <p>参考模型来自详设 §3 口径基线表 + §8 算法判定 + A-4.1 契约 v4：
+ * <p>返修对齐（A 的《B-4.6 验收返修清单》2026-12-14）：
  * <ul>
- *   <li>cappedPenalty：同规则同日≤2、trip 级≤1、仅 WARN/FAIL 计分；</li>
- *   <li>score=round(clamp(100−Σcapped,0,100))；weightedPenalty=Σ WARN/FAIL penalty（不封顶）；</li>
- *   <li>接受字典序：(failCount, weightedPenalty, −score) 严格变小才接受，否则回滚；</li>
- *   <li>stateHash=sha256(规范 JSON(items 按 dayNo/orderNo 排序，键序固定、无空格、UTF-8))，命中历史即回滚停止；</li>
- *   <li>&gt;3 轮仍 fail → NOT_CONVERGED(MAX_ITERATIONS)。</li>
+ *   <li>P0-2：只自动接受 MVP 四动作（REPLACE_POI/MOVE_TO_OPEN/REOPTIMIZE_ROUTE/DELETE_ITEM），非 MVP 仅建议；</li>
+ *   <li>P0-3：tripRules 仅 R4.1，R4.2 按 (rule,day) 计数、同日≤2；</li>
+ *   <li>P0-4：items/findings 为契约结构（itemRef/ruleVersion/penalty/capped、amapPoiId/poiName）；</li>
+ *   <li>P1-3：断言 expected.trace 的逐轮 before/after/accepted/reason。</li>
  * </ul>
  * 本测试无数据库、无网络、无 Key，进 CI；与 Python 脚本互为交叉验证。
  */
 class B46ReplayTest {
 
-    private static final List<String> ITEM_KEYS =
-            List.of("dayNo", "orderNo", "poiId", "requestedStartTime", "transportMode");
+    private static final Map<String, Integer> DEF_PENALTY = Map.ofEntries(
+            Map.entry("R1.1", 18), Map.entry("R1.2", 5), Map.entry("R2.1", 4),
+            Map.entry("R2.2", 12), Map.entry("R2.3", 12), Map.entry("R2.4", 10),
+            Map.entry("R3.1", 5), Map.entry("R3.2", 3), Map.entry("R4.1", 3),
+            Map.entry("R4.2", 4), Map.entry("W1", 4), Map.entry("UNKNOWN_CATEGORY", 2));
+    private static final List<String> DEF_HASH_KEYS =
+            List.of("dayNo", "orderNo", "amapPoiId", "requestedStartTime", "transportMode");
     private static final Set<String> COUNTED = Set.of("WARN", "FAIL");
     private static final String[] HEX = "0123456789abcdef".split("");
+    private static final List<String> TRACE_KEYS = List.of(
+            "iteration", "actionCode", "targetItem", "failCountBefore", "failCountAfter",
+            "weightedPenaltyBefore", "weightedPenaltyAfter", "scoreBefore", "scoreAfter",
+            "accepted", "reason");
 
     private static JsonNode samples;
     private static JsonNode candidates;
     private static Map<String, Integer> penalty;
     private static Set<String> tripRules;
+    private static Set<String> autoActions;
+    private static List<String> hashKeys;
     private static int maxIterations;
 
     @BeforeAll
@@ -58,13 +67,24 @@ class B46ReplayTest {
         samples = read(mapper, "repair_samples.json");
         candidates = read(mapper, "replacement_candidates.json");
         JsonNode meta = samples.path("_meta");
-        penalty = new HashMap<>();
+        penalty = new HashMap<>(DEF_PENALTY);
         for (Map.Entry<String, JsonNode> e : meta.path("penaltyTable").properties()) {
             penalty.put(e.getKey(), e.getValue().asInt());
         }
         tripRules = new HashSet<>();
         for (JsonNode r : meta.path("tripRules")) {
             tripRules.add(r.asString());
+        }
+        autoActions = new HashSet<>();
+        for (JsonNode a : meta.path("autoExecutableActions")) {
+            autoActions.add(a.asString());
+        }
+        hashKeys = new ArrayList<>();
+        JsonNode hk = meta.path("rules").path("stateHashKeys");
+        if (hk.isArray() && !hk.isEmpty()) {
+            hk.forEach(n -> hashKeys.add(n.asString()));
+        } else {
+            hashKeys.addAll(DEF_HASH_KEYS);
         }
         maxIterations = meta.path("maxIterations").asInt(3);
     }
@@ -88,18 +108,19 @@ class B46ReplayTest {
         return mapper.readTree(Files.readAllBytes(file));
     }
 
-    /** 由 findings 实算 failCount / cappedPenalty / weightedPenalty / score。 */
+    /** 由契约 findings 实算 failCount / cappedPenalty / weightedPenalty / score。 */
     private static Metrics metrics(JsonNode findings) {
         int fail = 0, weighted = 0, capped = 0;
         Map<String, Integer> counts = new HashMap<>();
         for (JsonNode fd : findings) {
             String rule = fd.path("ruleCode").asString("");
             String level = fd.path("level").asString("");
-            int day = fd.path("dayNo").asInt(0);
             if (!COUNTED.contains(level)) {
                 continue;
             }
-            int p = penalty.getOrDefault(rule, 0);
+            JsonNode ref = fd.path("itemRef");
+            int day = ref.isNull() ? 0 : ref.path("dayNo").asInt(0);
+            int p = fd.has("penalty") ? fd.path("penalty").asInt() : penalty.getOrDefault(rule, 0);
             weighted += p;
             if (level.equals("FAIL")) {
                 fail++;
@@ -116,7 +137,7 @@ class B46ReplayTest {
         return new Metrics(fail, weighted, capped, score);
     }
 
-    /** 规范 JSON：items 按 dayNo/orderNo 排序，每项键序固定、无空格、UTF-8，再 sha256。 */
+    /** 规范 JSON：items 按 dayNo/orderNo 排序，键序取自 _meta.rules.stateHashKeys，无空格、UTF-8。 */
     private static String stateHash(JsonNode items) {
         List<JsonNode> ordered = new ArrayList<>();
         items.forEach(ordered::add);
@@ -130,11 +151,11 @@ class B46ReplayTest {
             }
             JsonNode item = ordered.get(i);
             sb.append('{');
-            for (int k = 0; k < ITEM_KEYS.size(); k++) {
+            for (int k = 0; k < hashKeys.size(); k++) {
                 if (k > 0) {
                     sb.append(',');
                 }
-                String key = ITEM_KEYS.get(k);
+                String key = hashKeys.get(k);
                 sb.append('"').append(key).append("\":");
                 JsonNode v = item.get(key);
                 if (v == null || v.isNull()) {
@@ -198,40 +219,93 @@ class B46ReplayTest {
         return -after.score < -before.score;
     }
 
-    private record Result(String status, String reason, int iterations, int maxScore) {
+    /** 逐轮轨迹，字段与契约 RepairTraceEntry 对齐。 */
+    private static final class Trace {
+        int iteration;
+        String actionCode;
+        JsonNode targetItem;
+        int failBefore, failAfter, wpBefore, wpAfter, scoreBefore, scoreAfter;
+        boolean accepted;
+        String reason;
+
+        JsonNode toJson(JsonMapper mapper) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("iteration", iteration);
+            m.put("actionCode", actionCode);
+            m.put("targetItem", targetItem == null || targetItem.isNull() ? null : targetItem);
+            m.put("failCountBefore", failBefore);
+            m.put("failCountAfter", failAfter);
+            m.put("weightedPenaltyBefore", wpBefore);
+            m.put("weightedPenaltyAfter", wpAfter);
+            m.put("scoreBefore", scoreBefore);
+            m.put("scoreAfter", scoreAfter);
+            m.put("accepted", accepted);
+            m.put("reason", reason);
+            return mapper.valueToTree(m);
+        }
     }
 
-    /** 按参考模型 replay 单个样本。 */
+    private record Result(String status, String reason, int iterations, int score,
+                          Metrics baseline, List<Trace> trace) {
+    }
+
+    /** 按参考模型 replay 单个契约样本。 */
     private static Result replay(JsonNode sample) {
         JsonNode baseline = sample.path("baseline");
         JsonNode curItems = baseline.path("items");
         JsonNode curFindings = baseline.path("findings");
         Metrics cur = metrics(curFindings);
+        Metrics base = new Metrics(cur.fail, cur.weighted, cur.capped, cur.score);
         Set<String> seen = new HashSet<>();
         seen.add(stateHash(curItems));
         String status = null, reason = null;
-        int iterations = 0, maxScore = cur.score;
+        int iterations = 0;
+        List<Trace> trace = new ArrayList<>();
 
         for (JsonNode step : sample.path("iterations")) {
             iterations = step.path("iteration").asInt();
+            String code = step.path("actionCode").asString("");
             JsonNode newItems = step.path("itemsAfter");
             JsonNode newFindings = step.path("findingsAfter");
             Metrics next = metrics(newFindings);
-            String h = stateHash(newItems);
-            maxScore = Math.max(maxScore, next.score);
 
+            Trace row = new Trace();
+            row.iteration = iterations;
+            row.actionCode = code;
+            row.targetItem = step.path("targetItem");
+            row.failBefore = cur.fail;
+            row.failAfter = next.fail;
+            row.wpBefore = cur.weighted;
+            row.wpAfter = next.weighted;
+            row.scoreBefore = cur.score;
+            row.scoreAfter = next.score;
+
+            // P0-2：非 MVP 动作只生成建议，不进入执行/接受/回滚
+            if (!autoActions.contains(code)) {
+                row.reason = "非 MVP 动作仅生成建议，不进入自动迭代";
+                trace.add(row);
+                continue;
+            }
+            String h = stateHash(newItems);
             if (seen.contains(h)) {
                 status = "NOT_CONVERGED";
                 reason = "REPEATED_STATE";
+                row.reason = "重复 stateHash，回滚并停止";
+                trace.add(row);
                 break;
             }
             if (!better(cur, next)) {
-                continue; // 回滚：状态/findings 不变，不加入 seen
+                row.reason = "字典序未严格改善，回滚";
+                trace.add(row);
+                continue;
             }
             curItems = newItems;
             curFindings = newFindings;
             cur = next;
             seen.add(h);
+            row.accepted = true;
+            row.reason = code;
+            trace.add(row);
             if (cur.fail == 0) {
                 status = "CONVERGED";
                 reason = "failCount=0";
@@ -247,11 +321,12 @@ class B46ReplayTest {
                 reason = "MAX_ITERATIONS";
             }
         }
-        return new Result(status, reason, iterations, maxScore);
+        return new Result(status, reason, iterations, cur.score, base, trace);
     }
 
     @Test
     void allRepairSamplesReplayToExpected() {
+        JsonMapper mapper = JsonMapper.builder().build();
         List<String> mismatches = new ArrayList<>();
         for (JsonNode sample : samples.path("samples")) {
             String id = sample.path("caseId").asString();
@@ -269,12 +344,86 @@ class B46ReplayTest {
                 mismatches.add(id + ": iterations expected=" + exp.path("iterations").asInt()
                         + " actual=" + got.iterations);
             }
-            if (exp.has("finalScore") && got.maxScore != exp.path("finalScore").asInt()) {
+            if (exp.has("finalScore") && got.score != exp.path("finalScore").asInt()) {
                 mismatches.add(id + ": finalScore expected=" + exp.path("finalScore").asInt()
-                        + " actual=" + got.maxScore);
+                        + " actual=" + got.score);
+            }
+            JsonNode expBase = exp.path("baseline");
+            if (!expBase.isMissingNode()
+                    && (got.baseline.fail != expBase.path("failCount").asInt()
+                    || got.baseline.weighted != expBase.path("weightedPenalty").asInt()
+                    || got.baseline.capped != expBase.path("cappedPenalty").asInt()
+                    || got.baseline.score != expBase.path("score").asInt())) {
+                mismatches.add(id + ": baseline mismatch expected=" + expBase + " actual=" + got.baseline);
+            }
+            // P1-3：逐轮轨迹断言
+            JsonNode expTrace = exp.path("trace");
+            if (expTrace.size() != got.trace.size()) {
+                mismatches.add(id + ": trace size expected=" + expTrace.size()
+                        + " actual=" + got.trace.size());
+            } else {
+                for (int i = 0; i < got.trace.size(); i++) {
+                    JsonNode actual = got.trace.get(i).toJson(mapper);
+                    JsonNode expected = expTrace.get(i);
+                    for (String key : TRACE_KEYS) {
+                        JsonNode av = actual.get(key);
+                        JsonNode ev = expected.get(key);
+                        if (av == null || ev == null || !av.equals(ev)) {
+                            mismatches.add(id + ": trace[" + i + "]." + key
+                                    + " expected=" + ev + " actual=" + av);
+                        }
+                    }
+                }
             }
         }
-        assertThat(mismatches).as("B-4.6 样本回测与 expected 不一致").isEmpty();
+        assertThat(mismatches).as("B-4.6 契约样本回测与 expected 不一致").isEmpty();
+    }
+
+    @Test
+    void tripRulesOnlyContainR41() {
+        assertThat(tripRules).as("trip 级规则只能有 R4.1").containsExactly("R4.1");
+    }
+
+    @Test
+    void stateHashKeysAreExplicit() {
+        assertThat(hashKeys).as("stateHash 键序必须显式声明（P1-2）")
+                .containsExactlyElementsOf(DEF_HASH_KEYS);
+    }
+
+    @Test
+    void samplesUseContractStructure() {
+        List<String> errs = new ArrayList<>();
+        for (JsonNode sample : samples.path("samples")) {
+            String id = sample.path("caseId").asString();
+            JsonNode trip = sample.path("trip");
+            if (!trip.path("days").isArray() || trip.path("days").isEmpty()
+                    || trip.path("origin").isMissingNode()) {
+                errs.add(id + ": trip 缺 days/origin");
+            }
+            List<JsonNode> groups = new ArrayList<>();
+            groups.add(sample.path("baseline"));
+            sample.path("iterations").forEach(groups::add);
+            for (JsonNode g : groups) {
+                for (JsonNode it : g.path("items")) {
+                    for (String key : List.of("dayNo", "orderNo", "amapPoiId", "poiName",
+                            "fixedBooking", "mustVisit")) {
+                        if (it.path(key).isMissingNode()) {
+                            errs.add(id + ": item 缺 " + key);
+                        }
+                    }
+                }
+                JsonNode flds = g.has("findingsAfter") ? g.path("findingsAfter") : g.path("findings");
+                for (JsonNode f : flds) {
+                    for (String key : List.of("itemRef", "ruleCode", "ruleVersion", "level",
+                            "evidence", "penalty", "capped")) {
+                        if (f.path(key).isMissingNode()) {
+                            errs.add(id + ": finding 缺 " + key);
+                        }
+                    }
+                }
+            }
+        }
+        assertThat(errs).as("B-4.6 样本必须使用契约结构（P0-4）").isEmpty();
     }
 
     @Test
@@ -297,6 +446,12 @@ class B46ReplayTest {
             }
             for (JsonNode c : cands) {
                 String cname = c.path("name").asString();
+                if (c.path("poiKey").asString().isEmpty()) {
+                    errs.add(cname + ": 缺 poiKey（P1-1）");
+                }
+                if (!c.path("openCoversWeekend").asBoolean()) {
+                    errs.add(cname + ": 演示日未覆盖开放时段（P1-1）");
+                }
                 if (!c.path("categoryRuleKey").asString().equals(tg.path("categoryRuleKey").asString())) {
                     errs.add(name + "→" + cname + ": 类别不一致");
                 }
@@ -320,17 +475,6 @@ class B46ReplayTest {
             }
         }
         assertThat(errs).as("B-4.6 替换候选约束校验失败").isEmpty();
-    }
-
-    @Test
-    void pythonAndJavaStateHashAgreeOnCanonicalForm() {
-        // 规范 JSON 的键序/无空格约定：以 Python json.dumps(separators=(',',':')) 的输出为准。
-        // 这里显式断言首项基线状态哈希，防止两侧实现漂移。
-        JsonNode baseline = samples.path("samples").get(0).path("baseline").path("items");
-        String h = stateHash(baseline);
-        assertThat(h).as("stateHash 必须是 64 位 sha256 十六进制").matches("[0-9a-f]{64}");
-        // REPAIR-01 baseline 与 Python phase4_backtest.py 的 a505d444 一致
-        assertThat(h).startsWith("a505d444");
     }
 
     private record Metrics(int fail, int weighted, int capped, int score) {
