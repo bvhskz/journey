@@ -6,7 +6,7 @@ import type { components } from '@/api/types.gen'
 import { createTrip, getTrip } from '@/api/trips'
 import { useTripStore } from '@/store/trip'
 import { PASTE_MAX_LEN, PASTE_SAMPLE } from '@/demo/samples'
-import { importTrip, parsePreferencesText, extractPasteLineError } from "@/api/generation"
+import { importTrip, parsePreferencesText, extractPasteLineError, updateTripPreferences } from "@/api/generation"
 import { isBizError} from "@/api/http"
 
 import { updateTripItems } from '@/api/validation'
@@ -102,6 +102,21 @@ const genPreferences = computed<PreferencesOverride>(() => ({
   tags: form.tags ?? [],
 }))
 
+// 只写回解析出的字段；未解析字段保持草稿原值
+function overrideFromParse(r: {
+  pace?: Pace | null
+  budgetMin?: number | null
+  budgetMax?: number | null
+  tags: string[]
+}): PreferencesOverride {
+  const prefs: PreferencesOverride = {}
+  if (r.pace) prefs.pace = form.pace
+  if (r.budgetMin != null) prefs.budgetMin = form.budgetMin
+  if (r.budgetMax != null) prefs.budgetMax = form.budgetMax
+  if (r.tags.length) prefs.tags = form.tags.slice(0, 5)
+  return prefs
+}
+
 const presetTags = ['历史街区', '博物馆', '亲子', '自然风光', '美食']
 
 function formatDate(d: Date) {
@@ -182,6 +197,16 @@ async function onParsePreferences() {
     }
     if (r.tags.length) form.tags = r.tags.slice(0, 5)
 
+    // 已有 import 草稿：把解析结果写回 DRAFT，保证校验/报告使用新偏好
+    if (currentTrip.value) {
+      const prefs = overrideFromParse(r)
+      if (Object.keys(prefs).length) {
+        const updated = await updateTripPreferences(currentTrip.value.id, prefs)
+        setTrip(updated)
+        currentTrip.value = updated
+      }
+    }
+
     prefHint.value = '已回填，请确认或修改后开始校验'
     ElMessage.success(prefHint.value)
   } catch {
@@ -209,6 +234,7 @@ async function onSubmit() {
   submitting.value = true
   try {
     // 解析/导入可能已建过草稿：直接复用，避免出现两个行程
+    const hadDraft = !!currentTrip.value
     let trip = currentTrip.value
     if (!trip) {
       trip = await createTrip(buildCreatePayload())
@@ -217,6 +243,17 @@ async function onSubmit() {
       ElMessage.success('行程创建成功')
     } else {
       ElMessage.success(`已复用草稿行程（ID ${trip.id}）`)
+    }
+    // 已有草稿时，把表单里的 pace/budget/tags 写回，确保校验使用最新偏好
+    if (hadDraft && trip) {
+      const updated = await updateTripPreferences(trip.id, {
+        pace: form.pace,
+        budgetMin: form.budgetMin,
+        budgetMax: form.budgetMax,
+        tags: form.tags.slice(0, 5),
+      })
+      setTrip(updated)
+      currentTrip.value = updated
     }
     committed.value = true
   } catch {
@@ -456,7 +493,7 @@ function nextStep() {
             :closable="false"
             show-icon
             :title="`草稿已生成（ID ${currentTrip.id}）`"
-            description="目的地/日期/天数/出发地/交通已固定；节奏、预算、标签的修改会在「生成候选」时生效，校验与报告按草稿创建时的偏好记录。"
+            description="目的地/日期/天数/出发地/交通已固定；节奏、预算、标签的修改会写回草稿并用于校验与报告。"
             style="margin-bottom:12px"
         />
         <el-form

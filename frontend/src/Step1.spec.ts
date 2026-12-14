@@ -21,10 +21,12 @@ vi.mock('@/api/validation', () => ({
 const gen = vi.hoisted(() => ({
     parsePreferencesText: vi.fn(),
     importTrip: vi.fn(),
+    updateTripPreferences: vi.fn(),
 }))
 vi.mock('@/api/generation', () => ({
     parsePreferencesText: gen.parsePreferencesText,
     importTrip: gen.importTrip,
+    updateTripPreferences: gen.updateTripPreferences,
     extractPasteLineError: (message: string) => {
         const m = /^第\s*(\d+)\s*行[：:]\s*(.+)$/.exec(message ?? '')
         if (!m) return null
@@ -203,6 +205,63 @@ describe('Step1 解析偏好', () => {
         expect(item.requestedStartTime).toBe('10:00')
         expect(item.fixedBooking).toBe(true)
         expect(item.declaredCommuteMin).toBe(25)
+        wrapper.unmount()
+    })
+
+    it('已有 import 草稿时，解析偏好会写回 DRAFT', async () => {
+        api.createTrip.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
+        gen.importTrip.mockResolvedValue({ id: 1, days: 2, status: 'DRAFT', dayPlans: [] })
+        gen.parsePreferencesText.mockResolvedValue({
+            pace: 'EASY', budgetMin: 160, budgetMax: 240, tags: ['博物馆', '美食'], degraded: false,
+        })
+        gen.updateTripPreferences.mockResolvedValue({
+            id: 1, days: 2, status: 'DRAFT', dayPlans: [],
+            pace: 'EASY', budgetMin: 160, budgetMax: 240, tags: ['博物馆', '美食'],
+        })
+
+        const wrapper = await mountStep1()
+        const vm = wrapper.vm as unknown as Record<string, unknown>
+        vm.pasteText = 'Day 1：陈家祠'
+        await (vm.onParsePaste as () => Promise<void>)()
+        await flushPromises()
+        ;(vm.form as { extraPref: string }).extraPref = '轻松点，喜欢博物馆和美食'
+        await (vm.onParsePreferences as () => Promise<void>)()
+        await flushPromises()
+
+        expect(gen.updateTripPreferences).toHaveBeenCalledTimes(1)
+        expect(gen.updateTripPreferences).toHaveBeenCalledWith(1, {
+            pace: 'EASY', budgetMin: 160, budgetMax: 240, tags: ['博物馆', '美食'],
+        })
+        wrapper.unmount()
+    })
+
+    it('已有草稿时开始校验会把表单偏好写回 DRAFT，且不重复建行程', async () => {
+        api.createTrip.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
+        gen.importTrip.mockResolvedValue({ id: 1, days: 2, status: 'DRAFT', dayPlans: [] })
+        gen.updateTripPreferences.mockResolvedValue({
+            id: 1, days: 2, status: 'DRAFT', dayPlans: [],
+            pace: 'EASY', budgetMin: 150, budgetMax: 250, tags: ['博物馆'],
+        })
+
+        const wrapper = await mountStep1()
+        const vm = wrapper.vm as unknown as Record<string, unknown>
+        vm.pasteText = 'Day 1：陈家祠'
+        await (vm.onParsePaste as () => Promise<void>)()
+        await flushPromises()
+
+        const form = vm.form as { pace: string; budgetMin: number; budgetMax: number; tags: string[] }
+        form.pace = 'EASY'
+        form.budgetMin = 150
+        form.budgetMax = 250
+        form.tags = ['博物馆']
+        await (vm.onSubmit as () => Promise<void>)()
+        await flushPromises()
+
+        expect(api.createTrip).toHaveBeenCalledTimes(1)
+        expect(gen.updateTripPreferences).toHaveBeenCalledTimes(1)
+        expect(gen.updateTripPreferences).toHaveBeenCalledWith(1, {
+            pace: 'EASY', budgetMin: 150, budgetMax: 250, tags: ['博物馆'],
+        })
         wrapper.unmount()
     })
 })

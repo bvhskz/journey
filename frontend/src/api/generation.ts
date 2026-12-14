@@ -35,6 +35,20 @@ export function parsePreferencesText(text: string): Promise<PreferencesParseResu
 }
 
 /**
+ * 更新 DRAFT 行程的偏好（pace/budget/tags）。
+ * 用于已有 import 草稿时，把解析/表单偏好写回后再校验。
+ */
+export function updateTripPreferences(
+    tripId: number,
+    preferences: PreferencesOverride,
+): Promise<TripDto> {
+    return request<TripDto>(`/api/trips/${tripId}/preferences`, {
+        method: 'PUT',
+        body: JSON.stringify(preferences),
+    })
+}
+
+/**
  * 生成候选行程。
  * preferences 可省略（传 null/undefined），缺省沿用行程默认偏好；
  * 候选仅含 dayNo/orderNo/name/cityHint，越权字段后端已丢弃。
