@@ -50,7 +50,7 @@ import java.util.Set;
  *       删除后当天至少保留 1 项。</li>
  * </ul>
  */
-public final class RepairPlanner {
+public final class RepairPlanner implements RepairActionPlanner {
 
     public static final List<ActionCode> MVP_PRIORITY = List.of(
             ActionCode.REPLACE_POI,
@@ -80,6 +80,7 @@ public final class RepairPlanner {
     /**
      * 为指定动作类型规划一次尝试；无目标或候选均已处理时返回 {@link Optional#empty()}。
      */
+    @Override
     public Optional<PlannedAttempt> plan(ActionCode actionCode,
                                          TripInput trip,
                                          List<Finding> findings,

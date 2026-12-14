@@ -83,6 +83,29 @@ class ConvergenceGuardTest {
                 .isNotEqualTo(hash);
         assertThat(ConvergenceGuard.stateHash(tripOf(item(1, "P1", null, "WALKING"))))
                 .isNotEqualTo(hash);
+        TripInput movedDay = new TripInput(1L, "广州", "STANDARD", 100, 300,
+                List.of(), null, "TRANSIT",
+                List.of(day(2, LocalDate.of(2026, 12, 13), List.of(base))));
+        assertThat(ConvergenceGuard.stateHash(movedDay)).isNotEqualTo(hash);
+    }
+
+    @Test
+    void repeatedStateHashSimulatesOscillationRollback() {
+        TripInput baseline = tripOf(item(1, "P1", null, "TRANSIT"));
+        String baseHash = ConvergenceGuard.stateHash(baseline);
+        Set<String> seen = new java.util.HashSet<>();
+        seen.add(baseHash);
+
+        // 第一次动作改变状态：未重复、可接受
+        TripInput changed = tripOf(item(1, "P2", null, "TRANSIT"));
+        String changedHash = ConvergenceGuard.stateHash(changed);
+        assertThat(guard.isRepeated(seen, changedHash)).isFalse();
+        seen.add(changedHash);
+
+        // 第二次动作回到基线状态：命中已见集合 → 回滚并停止
+        assertThat(guard.isRepeated(seen, baseHash)).isTrue();
+        // 再次到达已接受状态同样视为重复
+        assertThat(guard.isRepeated(seen, changedHash)).isTrue();
     }
 
     @Test

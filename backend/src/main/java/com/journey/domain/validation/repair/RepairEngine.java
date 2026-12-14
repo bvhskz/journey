@@ -26,7 +26,7 @@ public final class RepairEngine {
 
     public static final int DEFAULT_MAX_ITERATIONS = 3;
 
-    private final RepairPlanner planner;
+    private final RepairActionPlanner planner;
     private final ScoringPolicy scoring = new ScoringPolicy();
     private final ConvergenceGuard guard = new ConvergenceGuard();
     private final int maxIterations;
@@ -37,10 +37,19 @@ public final class RepairEngine {
 
     public RepairEngine(EngineConfig config, RuleDataProvider data, RepairCandidateSource candidates,
                         int maxIterations) {
+        this(createPlanner(config, data, candidates), maxIterations);
+    }
+
+    RepairEngine(RepairActionPlanner planner, int maxIterations) {
+        this.planner = Objects.requireNonNull(planner, "planner");
+        this.maxIterations = Math.max(1, maxIterations);
+    }
+
+    private static RepairPlanner createPlanner(EngineConfig config, RuleDataProvider data,
+                                               RepairCandidateSource candidates) {
         EngineConfig effectiveConfig = config == null ? EngineConfig.defaults() : config;
         Objects.requireNonNull(data, "data");
-        this.maxIterations = Math.max(1, maxIterations);
-        this.planner = new RepairPlanner(effectiveConfig, data, candidates,
+        return new RepairPlanner(effectiveConfig, data, candidates,
                 new IncrementalRevalidator(effectiveConfig, data));
     }
 
