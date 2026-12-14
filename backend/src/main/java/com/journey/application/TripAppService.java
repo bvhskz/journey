@@ -2,18 +2,21 @@ package com.journey.application;
 
 import com.journey.api.dto.OpenPeriodSnapshotDto;
 import com.journey.api.dto.OriginDto;
+import com.journey.api.dto.PreferencesOverrideDto;
 import com.journey.api.dto.TripCreateReq;
 import com.journey.api.dto.TripDayDto;
 import com.journey.api.dto.TripDto;
 import com.journey.api.dto.TripItemDto;
 import com.journey.api.error.BizException;
 import com.journey.api.error.ErrorCode;
+import com.journey.domain.enums.JobStatus;
 import com.journey.infra.entity.TripDayEntity;
 import com.journey.infra.entity.TripEntity;
 import com.journey.infra.entity.TripItemEntity;
 import com.journey.infra.repository.TripDayRepository;
 import com.journey.infra.repository.TripItemRepository;
 import com.journey.infra.repository.TripRepository;
+import com.journey.infra.repository.ValidationJobRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -29,10 +32,13 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * 行程应用服务：创建与查询。
@@ -65,6 +71,13 @@ public class TripAppService {
     /** 每天默认起始时刻。 */
     private static final LocalTime DEFAULT_DAY_START_TIME = LocalTime.of(9, 0);
 
+    /** 允许的节奏值（契约 Pace）。 */
+    private static final Set<String> PACES = Set.of("EASY", "STANDARD", "COMPACT");
+
+    /** 视为「运行中」的任务状态，用于写回偏好的 40901 判定。 */
+    private static final Set<JobStatus> ACTIVE_JOB_STATUSES =
+            EnumSet.of(JobStatus.QUEUED, JobStatus.RUNNING);
+
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     /** 时钟：生产用系统时钟；测试可注入固定时钟以消除「今天」随时间漂移。 */
@@ -77,15 +90,18 @@ public class TripAppService {
     private final TripDayRepository tripDayRepository;
     private final TripItemRepository tripItemRepository;
     private final ObjectMapper objectMapper;
+    private final ValidationJobRepository validationJobRepository;
 
     @org.springframework.beans.factory.annotation.Autowired
     public TripAppService(TripRepository tripRepository,
                           TripDayRepository tripDayRepository,
                           TripItemRepository tripItemRepository,
                           ObjectMapper objectMapper,
-                          org.springframework.beans.factory.ObjectProvider<java.time.Clock> clockProvider) {
+                          org.springframework.beans.factory.ObjectProvider<java.time.Clock> clockProvider,
+                          ValidationJobRepository validationJobRepository) {
         this(tripRepository, tripDayRepository, tripItemRepository, objectMapper,
-                clockProvider.getIfAvailable(() -> java.time.Clock.system(BUSINESS_ZONE)));
+                clockProvider.getIfAvailable(() -> java.time.Clock.system(BUSINESS_ZONE)),
+                validationJobRepository);
     }
 
     /** 供测试注入固定时钟（例如把「今天」固定到样本数据所在的日期）。 */
@@ -94,11 +110,22 @@ public class TripAppService {
                           TripItemRepository tripItemRepository,
                           ObjectMapper objectMapper,
                           java.time.Clock clock) {
+        this(tripRepository, tripDayRepository, tripItemRepository, objectMapper, clock, null);
+    }
+
+    /** 供写回偏好测试注入 job 仓储。 */
+    public TripAppService(TripRepository tripRepository,
+                          TripDayRepository tripDayRepository,
+                          TripItemRepository tripItemRepository,
+                          ObjectMapper objectMapper,
+                          java.time.Clock clock,
+                          ValidationJobRepository validationJobRepository) {
         this.tripRepository = tripRepository;
         this.tripDayRepository = tripDayRepository;
         this.tripItemRepository = tripItemRepository;
         this.objectMapper = objectMapper;
         this.clock = clock;
+        this.validationJobRepository = validationJobRepository;
     }
 
     /**
@@ -162,6 +189,77 @@ public class TripAppService {
         }
 
         return toDto(trip, days, itemsByDay, includeItems);
+    }
+
+    /**
+     * 写回已确认偏好（契约 v3.2 {@code PUT /api/trips/{id}/preferences}）。
+     *
+     * <p>仅 DRAFT 可更新；运行中的校验/修正任务或非 DRAFT 返回 40901。
+     * 只更新请求中给出的字段；预算区间与标签约束违反返回 42201。
+     */
+    @Transactional
+    public TripDto updatePreferences(Long id, PreferencesOverrideDto req) {
+        TripEntity trip = tripRepository.findById(id)
+                .orElseThrow(() -> new BizException(ErrorCode.NOT_FOUND, "行程不存在: " + id));
+
+        if (validationJobRepository != null
+                && validationJobRepository.existsByTripIdAndStatusIn(id, ACTIVE_JOB_STATUSES)) {
+            throw new BizException(ErrorCode.CONFLICT, "行程存在运行中的校验任务，暂不可修改偏好");
+        }
+        if (!STATUS_DRAFT.equals(trip.getStatus())) {
+            throw new BizException(ErrorCode.CONFLICT, "仅草稿状态可修改偏好");
+        }
+
+        String pace = trip.getPace();
+        if (req.pace() != null) {
+            String candidate = req.pace().trim().toUpperCase(Locale.ROOT);
+            if (!PACES.contains(candidate)) {
+                throw new BizException(ErrorCode.UNPROCESSABLE,
+                        "节奏只能是 EASY / STANDARD / COMPACT");
+            }
+            pace = candidate;
+        }
+
+        Integer budgetMin = req.budgetMin() == null ? trip.getBudgetMin() : req.budgetMin();
+        Integer budgetMax = req.budgetMax() == null ? trip.getBudgetMax() : req.budgetMax();
+        if (budgetMin == null || budgetMax == null
+                || budgetMin < 0 || budgetMax > 5000 || budgetMin > budgetMax) {
+            throw new BizException(ErrorCode.UNPROCESSABLE, "预算区间不合法");
+        }
+
+        List<String> tags = readStringList(trip.getTags());
+        if (req.tags() != null) {
+            tags = normalizeTags(req.tags());
+        }
+
+        trip.setPace(pace);
+        trip.setBudgetMin(budgetMin);
+        trip.setBudgetMax(budgetMax);
+        trip.setTags(writeJson(tags));
+        tripRepository.save(trip);
+
+        log.info("Trip preferences updated id={}, pace={}, budget={}-{}, tags={}",
+                id, pace, budgetMin, budgetMax, tags.size());
+        return get(id, true);
+    }
+
+    /** 标签回写校验：最多 5 个、非空且单个 ≤32 字；空数组表示清空。 */
+    private static List<String> normalizeTags(List<String> raw) {
+        if (raw.size() > 5) {
+            throw new BizException(ErrorCode.UNPROCESSABLE, "偏好标签最多 5 个");
+        }
+        List<String> result = new ArrayList<>(raw.size());
+        for (String tag : raw) {
+            if (tag == null || tag.isBlank()) {
+                throw new BizException(ErrorCode.UNPROCESSABLE, "偏好标签不能为空");
+            }
+            String trimmed = tag.trim();
+            if (trimmed.length() > 32) {
+                throw new BizException(ErrorCode.UNPROCESSABLE, "单个偏好标签不得超过 32 字");
+            }
+            result.add(trimmed);
+        }
+        return List.copyOf(result);
     }
 
     /**
