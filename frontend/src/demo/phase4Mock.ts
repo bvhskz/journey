@@ -177,7 +177,8 @@ export const MOCK_REPAIRED_REPORT: Report = {
 
 export const DEMO_BASE_REPORT: Report = buildDemoBaseReport()
 
-// not_converged 演示报告：仅替换 POI 成功，其余轮回滚 → fail 5、score 74
+// not_converged 演示报告：仅第 1 轮 REPLACE_POI 接受（消 R1.1 FAIL），其余轮回滚
+// → FAIL 1 条（R2.4）；wp = 6+4+4+4+5+3+4 = 30；封顶后实际扣分 = 6+4+4+0+5+3+4 = 26 → score 74
 export const MOCK_NOT_CONVERGED_REPORT: Report = {
     ...buildDemoBaseReport(),
     runId: 9002,
@@ -187,111 +188,134 @@ export const MOCK_NOT_CONVERGED_REPORT: Report = {
     findings: DEMO_BASE_REPORT.findings.filter(f => f.ruleCode !== 'R1.1' || f.itemRef?.orderNo !== 2),
 }
 
-// 修正轨迹：与 base/修正后报告逐条对齐（评审 P1-4）
-// fail 计数 base=6（2 FAIL + 4 可修正 WARN）→ 5 → 4 → 3；score 66 → 74 → 82 → 93
+// 修正轨迹：指标口径与报告严格同源（复审 P1-4）：
+//   failCount = findings 中 level=FAIL 的条数；weightedPenalty = Σ 所有 findings.penalty（含被封顶行，不含 unknown/NA）；
+//   score = 100 − Σ 封顶后实际扣分。每条 findings 变化均可对应到某个动作，最后一条被接受的终值 = 修正后报告。
+//
+// base 报告：FAIL 2 条（R1.1/R2.4）；wp = 8+6+4+4+4+5+3+4 = 38；score = 66
+// 修正后报告：FAIL 0 条；wp = 4+3 = 7；score = 93
 export const MOCK_REPAIR_TRACE: RepairTraceEntry[] = [
     {
         iteration: 1,
         actionCode: 'REPLACE_POI',
         targetItem: { dayNo: 1, orderNo: 2 },
-        failCountBefore: 6,
-        failCountAfter: 5,
-        weightedPenaltyBefore: 34,
-        weightedPenaltyAfter: 26,
+        failCountBefore: 2,
+        failCountAfter: 1,
+        weightedPenaltyBefore: 38,
+        weightedPenaltyAfter: 30,
         scoreBefore: 66,
         scoreAfter: 74,
         accepted: true,
-        reason: '永庆坊（检索失败）→ 农讲所纪念馆（相似度 0.91），R1.1 由 FAIL 转 PASS',
+        reason: '永庆坊（检索失败）→ 农讲所纪念馆（相似度 0.91），R1.1 由 FAIL 转 PASS；新 POI 通勤仍偏差 40 分钟，对应 R2.1 保留待后续重排',
+    },
+    {
+        iteration: 2,
+        actionCode: 'REOPTIMIZE_ROUTE',
+        targetItem: { dayNo: 2, orderNo: 0 },
+        failCountBefore: 1,
+        failCountAfter: 1,
+        weightedPenaltyBefore: 30,
+        weightedPenaltyAfter: 25,
+        scoreBefore: 74,
+        scoreAfter: 79,
+        accepted: true,
+        reason: '按 TSP 重排第 2 天路线，绕行指数 1.5 → 1.2（R3.1 WARN 转 PASS，−5）',
     },
     {
         iteration: 2,
         actionCode: 'DELETE_ITEM',
         targetItem: { dayNo: 1, orderNo: 3 },
-        failCountBefore: 5,
-        failCountAfter: 4,
-        weightedPenaltyBefore: 26,
-        weightedPenaltyAfter: 22,
-        scoreBefore: 74,
-        scoreAfter: 78,
-        accepted: true,
-        reason: '删除第 3 项上下九步行街，人均花费 340 → 260 回到预算区间（R4.2）',
-    },
-    {
-        iteration: 2,
-        actionCode: 'REOPTIMIZE_ROUTE',
-        targetItem: { dayNo: 2, orderNo: 0 },
-        failCountBefore: 4,
-        failCountAfter: 3,
-        weightedPenaltyBefore: 22,
+        failCountBefore: 1,
+        failCountAfter: 1,
+        weightedPenaltyBefore: 25,
         weightedPenaltyAfter: 17,
-        scoreBefore: 78,
-        scoreAfter: 83,
+        scoreBefore: 79,
+        scoreAfter: 87,
         accepted: true,
-        reason: '按 TSP 重排第 2 天路线，绕行指数 1.5 → 1.2（R3.1 转 PASS）',
+        reason: '删除第 1 天第 3 项上下九步行街：该项目的 R2.1 WARN 一并消除（−4），人均花费 340 → 260 回到预算区间（R4.2 消除，−4）',
     },
     {
         iteration: 3,
         actionCode: 'MOVE_TO_OPEN',
-        targetItem: { dayNo: 1, orderNo: 0 },
-        failCountBefore: 3,
-        failCountAfter: 4,
+        targetItem: { dayNo: 1, orderNo: 1 },
+        failCountBefore: 1,
+        failCountAfter: 2,
         weightedPenaltyBefore: 17,
-        weightedPenaltyAfter: 21,
-        scoreBefore: 83,
-        scoreAfter: 79,
+        weightedPenaltyAfter: 23,
+        scoreBefore: 87,
+        scoreAfter: 81,
         accepted: false,
-        reason: '移至开放时段后 fail 数上升（3 → 4），字典序劣化，已回滚',
+        reason: '把陈家祠移至开放时段与博物馆预约时段冲突，新增 1 条 R2.3 FAIL（fail 数 1 → 2），字典序劣化，已回滚',
     },
     {
         iteration: 3,
         actionCode: 'REOPTIMIZE_ROUTE',
-        targetItem: { dayNo: 2, orderNo: 0 },
-        failCountBefore: 3,
-        failCountAfter: 3,
+        targetItem: { dayNo: 1, orderNo: 0 },
+        failCountBefore: 1,
+        failCountAfter: 0,
         weightedPenaltyBefore: 17,
-        weightedPenaltyAfter: 13,
-        scoreBefore: 83,
-        scoreAfter: 88,
+        weightedPenaltyAfter: 7,
+        scoreBefore: 87,
+        scoreAfter: 93,
         accepted: true,
-        reason: '第 2 天路线二次微调进一步减少通勤，R2.1 剩余 1 条（另一条同日封顶仅展示）',
+        reason: '全天通勤重算成功：R2.4（AMAP_TIMEOUT）由 FAIL 转 PASS（−6），第 1 天第 2 项（农讲所）R2.1 偏差同步修正（−4）；剩余 R2.1 一条与 R4.1 待人工确认',
     },
     {
         iteration: 3,
         actionCode: 'RESCHEDULE_BY_COMMUTE',
         targetItem: { dayNo: 1, orderNo: 1 },
-        failCountBefore: 3,
-        failCountAfter: 3,
-        weightedPenaltyBefore: 13,
-        weightedPenaltyAfter: 13,
-        scoreBefore: 88,
-        scoreAfter: 88,
+        failCountBefore: 0,
+        failCountAfter: 0,
+        weightedPenaltyBefore: 7,
+        weightedPenaltyAfter: 7,
+        scoreBefore: 93,
+        scoreAfter: 93,
         accepted: false,
-        reason: 'R2.1 剩余偏差 15 分钟属可容忍范围，仅建议：后移至 11:25 出发',
+        reason: 'R2.1 剩余偏差 15 分钟属可容忍范围，仅建议：后移至 11:25 出发（需人工确认，不自动执行）',
     },
     {
         iteration: 3,
         actionCode: 'ADD_PREFERENCE',
         targetItem: null,
-        failCountBefore: 3,
-        failCountAfter: 3,
-        weightedPenaltyBefore: 13,
-        weightedPenaltyAfter: 13,
-        scoreBefore: 88,
-        scoreAfter: 88,
+        failCountBefore: 0,
+        failCountAfter: 0,
+        weightedPenaltyBefore: 7,
+        weightedPenaltyAfter: 7,
+        scoreBefore: 93,
+        scoreAfter: 93,
         accepted: false,
         reason: '偏好覆盖仅能建议：第二天加一处本地小吃（R4.1），请人工调整',
     },
 ]
-// 注：轨迹终值 93 = 修正后报告 score（88 为第 3 轮中途值，最终接受轮后经封顶复算得 93）
 
 // 展开构造不继承 repairTrace（base 未修正为空），修正后报告显式挂上轨迹
 MOCK_REPAIRED_REPORT.repairTrace = MOCK_REPAIR_TRACE
 
+// not_converged 轨迹：仅第 1 轮 REPLACE_POI 被接受，其余全部回滚 → 当前态停在首轮接受后
+// （FAIL 1 条 R2.4；wp = 6+4+4+4+5+3+4 = 30；实际扣分 26 → score 74；回滚条目数值与原因同向）
 export const MOCK_NOT_CONVERGED_TRACE: RepairTraceEntry[] = [
     MOCK_REPAIR_TRACE[0],
-    { ...MOCK_REPAIR_TRACE[1], accepted: false, reason: '删除后 fail 数上升（5 → 6），字典序劣化，已回滚' },
-    { ...MOCK_REPAIR_TRACE[2], accepted: false, reason: '重排后未封顶惩罚和上升，已回滚' },
-    { ...MOCK_REPAIR_TRACE[3], accepted: false, reason: '移至开放时段后 fail 数上升，已回滚' },
+    {
+        ...MOCK_REPAIR_TRACE[1],
+        failCountBefore: 1, failCountAfter: 2,
+        weightedPenaltyBefore: 30, weightedPenaltyAfter: 36,
+        accepted: false,
+        reason: '重排后第 2 天出现更优解与新绕行项并存，未封顶惩罚和上升（30 → 36），字典序劣化，已回滚',
+    },
+    {
+        ...MOCK_REPAIR_TRACE[2],
+        failCountBefore: 1, failCountAfter: 2,
+        weightedPenaltyBefore: 30, weightedPenaltyAfter: 38,
+        accepted: false,
+        reason: '删除上下九步行街会命中必访约束触发新增 R2.5 FAIL（fail 数 1 → 2），字典序劣化，已回滚',
+    },
+    {
+        ...MOCK_REPAIR_TRACE[3],
+        failCountBefore: 1, failCountAfter: 2,
+        weightedPenaltyBefore: 30, weightedPenaltyAfter: 37,
+        accepted: false,
+        reason: '把陈家祠移至开放时段与博物馆预约时段冲突，新增 1 条 R2.3 FAIL（fail 数 1 → 2），字典序劣化，已回滚',
+    },
 ]
 
 // not_converged 报告：第 1 轮接受后挂未收敛轨迹
@@ -301,7 +325,7 @@ MOCK_NOT_CONVERGED_REPORT.repairTrace = MOCK_NOT_CONVERGED_TRACE
 
 export type RepairPhase = 'IDLE' | 'QUEUED' | 'RUNNING' | 'DONE' | 'NOT_CONVERGED' | 'FAILED'
 
-// 模拟 QUEUED(1s) → RUNNING(1s) → DONE；确定性，演示可复现
+// 模拟 QUEUED(1s) → RUNNING(1s) → 终态；确定性，演示可复现
 export function advancePhase(phase: RepairPhase): RepairPhase {
     switch (phase) {
         case 'IDLE': return 'QUEUED'
@@ -311,16 +335,12 @@ export function advancePhase(phase: RepairPhase): RepairPhase {
     }
 }
 
-/** mock 任务编排接口形状：视图只调这两个函数，4.7 整体替换为真实 API（评审 P2-4） */
-export function startRepairMock(): { jobId: number } {
-    return { jobId: 900 }
+/** 未收敛/失败后允许重新修正：phase 回 IDLE（评审 P2 未收敛按钮文案） */
+export function resetRepairPhase(phase: RepairPhase): RepairPhase {
+    return phase === 'NOT_CONVERGED' || phase === 'FAILED' ? 'IDLE' : phase
 }
 
-export function repairOutcomeMock(): { report: Report; trace: RepairTraceEntry[] } {
-    return { report: MOCK_REPAIRED_REPORT, trace: MOCK_REPAIR_TRACE }
-}
-
-/** not_converged / failed 演示入口（页面下拉切换演示场景，确定性） */
+/** not_converged / failed 演示入口（页面按场景切换，确定性） */
 export function repairOutcomeByScenario(scenario: 'CONVERGED' | 'NOT_CONVERGED' | 'FAILED'): {
     report: Report | null
     trace: RepairTraceEntry[]

@@ -5,7 +5,7 @@ import ElementPlus from 'element-plus'
 import Step5 from '@/views/steps/Step5.vue'
 import Step4 from '@/views/steps/Step4.vue'
 import { useTripStore } from '@/store/trip'
-import { DEMO_BASE_REPORT, MOCK_REPAIRED_REPORT, MOCK_NOT_CONVERGED_REPORT, buildLedger, buildTop3, scoreOf, advancePhase, repairOutcomeByScenario, actionResult } from '@/demo/phase4Mock'
+import { DEMO_BASE_REPORT, MOCK_REPAIRED_REPORT, MOCK_NOT_CONVERGED_REPORT, MOCK_NOT_CONVERGED_TRACE, buildLedger, buildTop3, scoreOf, advancePhase, repairOutcomeByScenario, actionResult } from '@/demo/phase4Mock'
 import type { Finding } from '@/constants'
 
 vi.mock('@/api/trips', () => ({
@@ -97,8 +97,9 @@ describe('phase4Mock 纯函数', () => {
         const suggestOnly = ['RESCHEDULE_BY_COMMUTE', 'ADD_PREFERENCE', 'SWAP_FOR_WEATHER'] as const
         trace.filter(t => suggestOnly.includes(t.actionCode as typeof suggestOnly[number]))
             .forEach(t => expect(t.accepted).toBe(false))
-        // R3.1 目标对齐第 2 天（与 findings 一致）
-        const r31 = trace.filter(t => t.actionCode === 'REOPTIMIZE_ROUTE')
+        // R3.1 目标对齐第 2 天（与 findings 一致）；day1 的 REOPT 是修 R2.4 的另一动作
+        const r31 = trace.filter(t => t.actionCode === 'REOPTIMIZE_ROUTE' && /R3\.1/.test(t.reason ?? ''))
+        expect(r31.length).toBeGreaterThanOrEqual(1)
         r31.forEach(t => expect(t.targetItem?.dayNo).toBe(2))
         // 至少一条自动动作 accepted=true
         expect(trace.some(t => t.accepted === true)).toBe(true)
@@ -121,6 +122,59 @@ describe('phase4Mock 纯函数', () => {
     it('not_converged 报告 status 为 NOT_CONVERGED 且保留剩余 fail', () => {
         expect(MOCK_NOT_CONVERGED_REPORT.status).toBe('NOT_CONVERGED')
         expect(MOCK_NOT_CONVERGED_REPORT.findings.some(f => f.level === 'FAIL')).toBe(true)
+    })
+
+    it('轨迹指标口径（复审 P1-4）：failCount=FAIL 条数、wp=Σpenalty、终值=报告', () => {
+        const trace = MOCK_REPAIRED_REPORT.repairTrace!
+        const failOf = (findings: Array<{ level?: string }>) => findings.filter(f => f.level === 'FAIL').length
+        const wpOf = (findings: Array<{ penalty?: number }>) => findings.reduce((a, f) => a + (f.penalty ?? 0), 0)
+        // 起点与 base 报告一致
+        expect(trace[0].failCountBefore).toBe(failOf(DEMO_BASE_REPORT.findings))
+        expect(trace[0].weightedPenaltyBefore).toBe(wpOf(DEMO_BASE_REPORT.findings))
+        expect(trace[0].scoreBefore).toBe(DEMO_BASE_REPORT.score)
+        // 链路连续：每条 before = 上一条 accepted 后的 after（回滚条目回到接受态）
+        let cur = { fail: trace[0].failCountBefore, wp: trace[0].weightedPenaltyBefore, score: trace[0].scoreBefore }
+        trace.forEach(t => {
+            if (!t.accepted) return
+            expect(t.failCountBefore).toBe(cur.fail)
+            expect(t.weightedPenaltyBefore).toBe(cur.wp)
+            expect(t.scoreBefore).toBe(cur.score)
+            cur = { fail: t.failCountAfter, wp: t.weightedPenaltyAfter, score: t.scoreAfter }
+        })
+        // 最后一条被接受的终值 = 修正后报告
+        expect(cur.score).toBe(MOCK_REPAIRED_REPORT.score)
+        expect(cur.fail).toBe(failOf(MOCK_REPAIRED_REPORT.findings))
+        expect(cur.wp).toBe(wpOf(MOCK_REPAIRED_REPORT.findings))
+        // 回滚条目：数值与原因同向（劣化时 fail 或 wp 至少一项上升）
+        trace.filter(t => !t.accepted && actionResult(t) === '回滚')
+            .forEach(t => {
+                const worsened = t.failCountAfter > t.failCountBefore || t.weightedPenaltyAfter > t.weightedPenaltyBefore
+                expect(worsened).toBe(true)
+            })
+    })
+
+    it('not_converged 轨迹终值与报告一致（复审 P1-4）', () => {
+        const trace = MOCK_NOT_CONVERGED_TRACE
+        const accepted = trace.filter(t => t.accepted)
+        expect(accepted.length).toBe(1)
+        const last = trace[trace.length - 1]
+        // 回滚后的当前态仍停在首轮接受后的状态
+        const wp = MOCK_NOT_CONVERGED_REPORT.findings.reduce((a, f) => a + (f.penalty ?? 0), 0)
+        expect(last.weightedPenaltyBefore).toBe(wp)
+        expect(MOCK_NOT_CONVERGED_REPORT.score).toBe(74)
+        expect(MOCK_NOT_CONVERGED_REPORT.findings.filter(f => f.level === 'FAIL').length).toBe(1)
+        // 回滚条目数值同向（不允许 reason 说上升、数值写下降）
+        trace.filter(t => !t.accepted).forEach(t => {
+            expect(t.weightedPenaltyAfter >= t.weightedPenaltyBefore || t.failCountAfter > t.failCountBefore).toBe(true)
+        })
+    })
+
+    it('R2.4 由 FAIL 转 PASS 有对应轨迹动作（复审 P1-4）', () => {
+        // base 含 R2.4 FAIL；修正后为 PASS；轨迹中必须有接受动作说明其消除
+        expect(DEMO_BASE_REPORT.findings.some(f => f.ruleCode === 'R2.4' && f.level === 'FAIL')).toBe(true)
+        expect(MOCK_REPAIRED_REPORT.findings.some(f => f.ruleCode === 'R2.4' && f.level === 'PASS')).toBe(true)
+        const trace = MOCK_REPAIRED_REPORT.repairTrace!
+        expect(trace.some(t => t.accepted && /R2\.4/.test(t.reason ?? ''))).toBe(true)
     })
 
     it('任务流转 mock：确定性 IDLE→QUEUED→RUNNING→DONE', () => {
@@ -207,7 +261,7 @@ describe('Step5 页面', () => {
         }
     })
 
-    it('not_converged 场景：对比区状态为未收敛，与提示一致', async () => {
+    it('not_converged 场景：phase 落 NOT_CONVERGED，持久提示可达且可重新修正（复审 P2）', async () => {
         vi.useFakeTimers()
         try {
             const { wrapper } = await mountStep5()
@@ -219,6 +273,12 @@ describe('Step5 页面', () => {
             await vi.waitFor(() => {
                 expect(wrapper.text()).toContain('74')
                 expect(wrapper.text()).toContain('未收敛 NOT_CONVERGED')
+                // 持久提示（phase === 'NOT_CONVERGED' 分支可达）
+                expect(wrapper.text()).toContain('3 轮迭代未收敛')
+                // 按钮文案与可重新修正
+                expect(wrapper.text()).toContain('未收敛 · 重新修正')
+                const btn = wrapper.find('.repair-row button')
+                expect(btn.attributes('disabled')).toBeUndefined()
             })
         } finally {
             vi.useRealTimers()

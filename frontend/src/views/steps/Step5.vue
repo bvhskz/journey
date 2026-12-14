@@ -93,36 +93,50 @@ let timer: ReturnType<typeof setTimeout> | null = null
 
 // 有效状态：修正完成看修复后报告；未修正看 base
 const effectiveStatus = computed(() => {
-  if (repairPhase.value === 'DONE' && repairedReport.value) return repairedReport.value.status
+  if (repairedReport.value) return repairedReport.value.status
   return baseReport.value?.status ?? null
 })
 
+// NOT_CONVERGED 后允许重新修正（换场景重试），CONVERGED 才禁用
 const canRepair = computed(() =>
-  baseReport.value != null && repairPhase.value === 'IDLE' && effectiveStatus.value !== 'CONVERGED')
+  baseReport.value != null
+  && (repairPhase.value === 'IDLE' || repairPhase.value === 'NOT_CONVERGED')
+  && effectiveStatus.value !== 'CONVERGED')
 
 const repairButtonText = computed(() => {
   if (repairPhase.value === 'QUEUED') return '排队中…'
   if (repairPhase.value === 'RUNNING') return '修正中…'
   if (effectiveStatus.value === 'CONVERGED') return '已收敛 · 无剩余 fail'
+  if (repairPhase.value === 'NOT_CONVERGED') return '未收敛 · 重新修正'
   return '一键修正'
 })
 
 function startRepair() {
   if (!baseReport.value) return
+  // 未收敛后重新修正：回到 QUEUED 继续流转
+  if (repairPhase.value === 'NOT_CONVERGED') {
+    repairedReport.value = null
+    compareVersion.value = 'base'
+    repairPhase.value = 'IDLE'
+  }
   repairPhase.value = advancePhase(repairPhase.value)
   tick()
 }
 function tick() {
   timer = setTimeout(() => {
     repairPhase.value = advancePhase(repairPhase.value)
-    if (repairPhase.value === 'DONE') {
+    if (repairPhase.value === 'RUNNING') {
       const outcome = repairOutcomeByScenario(scenario.value)
       if (outcome.report) {
         repairedReport.value = outcome.report
         compareVersion.value = 'fixed'
-        ElMessage.success(scenario.value === 'CONVERGED'
-          ? `修正完成：${baseReport.value?.score} → ${outcome.report.score} 分`
-          : '3 轮迭代未收敛，请人工调整剩余 fail 项')
+        // 未收敛场景 phase 落 NOT_CONVERGED（持久提示可达），收敛/其余落 DONE
+        repairPhase.value = outcome.report.status === 'NOT_CONVERGED' ? 'NOT_CONVERGED' : 'DONE'
+        if (outcome.report.status === 'NOT_CONVERGED') {
+          ElMessage.warning('3 轮迭代未收敛，请人工调整剩余 fail 项')
+        } else {
+          ElMessage.success(`修正完成：${baseReport.value?.score} → ${outcome.report.score} 分`)
+        }
       } else {
         repairPhase.value = 'FAILED'
         ElMessage.error(`修正任务失败（错误码 ${outcome.error}），可点击重试`)
@@ -264,7 +278,7 @@ defineExpose({ setScenario, switchVersion })
             @click="startRepair"
           >{{ repairButtonText }}</el-button>
           <el-radio-group
-            v-if="repairPhase === 'IDLE'" :model-value="scenario" size="small"
+            v-if="repairPhase === 'IDLE' || repairPhase === 'NOT_CONVERGED'" :model-value="scenario" size="small"
             @update:model-value="setScenario($event as 'CONVERGED' | 'NOT_CONVERGED' | 'FAILED')"
           >
             <el-radio-button value="CONVERGED">收敛</el-radio-button>
