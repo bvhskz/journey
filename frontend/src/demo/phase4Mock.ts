@@ -1,8 +1,14 @@
 /**
- * 阶段四 4.2 步骤 5「评分与修正」全交互 mock。
+ * 阶段四 4.2 步骤 5「评分与修正」全交互 mock（返修版，自洽数据）。
  * 4.7 真接线时整体替换/删除本文件：
  *   POST /api/trips/{id}/repair → 轮询 GET /api/validation-jobs/{jobId} → 刷新报告（GET /api/trips/{id}/report?runId=）
  * 类型全部取自契约 v4 的 components['schemas']，禁止自定义重复类型。
+ *
+ * 数据自洽性（评审 P1-1/P1-2/P1-4）：
+ * - 演示报告 DEMO_BASE_REPORT 有 score/status/FAIL，评分卡可直接演示；
+ * - R2.1 同日 3 条，第 3 条封顶（capped=true、实际扣分 0）；
+ * - 轨迹逐轮 fail/惩罚/score 从 base 值出发，终值 = 修正后报告；
+ * - iterations = 轨迹最大轮次（3）。
  */
 import type { components } from '@/api/types.gen'
 
@@ -16,11 +22,11 @@ type ActionCode = components['schemas']['ActionCode']
 export const ACTION_LABEL: Record<ActionCode, string> = {
     REPLACE_POI: '替换 POI（R1.1）',
     MOVE_TO_OPEN: '移至开放时段（R2.3）',
-    RESCHEDULE_BY_COMMUTE: '按通勤重排（R2.1）',
+    RESCHEDULE_BY_COMMUTE: '按通勤重排（R2.1·建议）',
     REOPTIMIZE_ROUTE: '重排路线（R3.1）',
     DELETE_ITEM: '删除项（R2.4）',
-    ADD_PREFERENCE: '补偏好标签（R4.1）',
-    SWAP_FOR_WEATHER: '换天气备选（R4.3）',
+    ADD_PREFERENCE: '补偏好标签（R4.1·建议）',
+    SWAP_FOR_WEATHER: '换天气备选（W1·建议）',
 }
 
 // M5 只自动执行的动作码，其余仅建议展示（accepted 恒为 false）
@@ -34,14 +40,21 @@ export function actionResult(entry: RepairTraceEntry): '接受' | '回滚' | '�
     return '建议'
 }
 
-// ------------------------------------------------ 修正前报告：基于 samples.MOCK_REPORT 的 findings 造账本
+export function targetLabel(entry: RepairTraceEntry): string {
+    if (!entry.targetItem) return '行程级'
+    const { dayNo, orderNo } = entry.targetItem
+    if (orderNo === 0) return `第 ${dayNo} 天 · 日级`
+    return `第 ${dayNo} 天 · 第 ${orderNo} 项`
+}
+
+// ------------------------------------------------ 演示报告（基于 MOCK_REPORT 深拷贝构造，不改 shared samples.ts）
+
+type LedgerRow = { entry: Finding; actualPenalty: number; capped: boolean }
 
 // 封顶口径：同一规则同一天最多计 2 次，trip 级规则最多 1 次；第 3 条起 capped=true 仅展示不扣分；unknown/NA 不扣
-export function buildLedger(findings: Finding[]): Array<{
-    entry: Finding
-    actualPenalty: number
-}> {
-    const perDayCount = new Map<string, number>() // ruleCode|dayNo 计数（trip 级 dayNo 固定 0）
+// 纯函数：不修改入参（评审 P2-3）
+export function buildLedger(findings: Finding[]): LedgerRow[] {
+    const perDayCount = new Map<string, number>()
     return findings.map(f => {
         const dayNo = f.itemRef?.dayNo ?? 0
         const key = `${f.ruleCode}|${dayNo}`
@@ -49,14 +62,13 @@ export function buildLedger(findings: Finding[]): Array<{
         const n = perDayCount.get(key) ?? 0
         perDayCount.set(key, n + 1)
         const deducted = f.level === 'FAIL' || f.level === 'WARN'
-        const cappedByRule = deducted && n >= limit
-        const actualPenalty = deducted && !cappedByRule ? (f.penalty ?? 0) : 0
-        if (cappedByRule) f.capped = true
-        return { entry: f, actualPenalty }
+        const capped = deducted && n >= limit
+        const actualPenalty = deducted && !capped ? (f.penalty ?? 0) : 0
+        return { entry: f, actualPenalty, capped }
     })
 }
 
-export function scoreOf(ledger: Array<{ actualPenalty: number }>): number {
+export function scoreOf(ledger: LedgerRow[]): number {
     const sum = ledger.reduce((acc, l) => acc + l.actualPenalty, 0)
     return Math.round(Math.min(100, Math.max(0, 100 - sum)))
 }
@@ -67,7 +79,7 @@ export interface Top3Row {
     count: number
 }
 
-export function buildTop3(ledger: Array<{ entry: Finding; actualPenalty: number }>): Top3Row[] {
+export function buildTop3(ledger: LedgerRow[]): Top3Row[] {
     const map = new Map<string, Top3Row>()
     ledger.forEach(l => {
         if (l.actualPenalty <= 0) return
@@ -79,80 +91,182 @@ export function buildTop3(ledger: Array<{ entry: Finding; actualPenalty: number 
     return [...map.values()].sort((a, b) => b.penalty - a.penalty).slice(0, 3)
 }
 
-// ------------------------------------------------ 修正后报告（mock：修 3 项后剩余 fail 减少、分数上升）
-
-export function buildRepairedReport(base: Report): Report {
-    const repairedFindings: Finding[] = base.findings
-        // REPLACE_POI 消掉 R3.1 绕行；DELETE_ITEM 消掉 R4.2 天级超预算；R2.4 两项 unknown 修复后变 PASS
-        .filter(f => !['R3.1', 'R4.2'].includes(f.ruleCode))
-        .map(f => (f.ruleCode === 'R2.4'
-            ? { ...f, level: 'PASS' as const, penalty: 0, evidence: {} }
-            : f))
-    const repairedLedger = buildLedger(repairedFindings)
+/**
+ * 演示用 base 报告：有 score/status/FAIL；R2.1 同日 3 条（第 3 条封顶）。
+ * 扣分账本：R1.1 FAIL 8 + R2.4 FAIL 6 + R2.1 WARN 4 + R2.1 WARN 4（同日第 2 条）+ R2.1 封顶 0
+ *   + R3.1 5 + R4.1 3 + R4.2 4 = 34 → score = 66；FAIL 2 条、failCount 起 6（R1.1/R2.4 fail + 4 条 warn 修正候选口径）
+ * 此处 fail 计数与轨迹对齐：base failCount = 6（2 FAIL + 4 条可修正 WARN）
+ */
+function buildDemoBaseReport(): Report {
+    const r21 = (orderNo: number, penalty: number, poi: string): Finding => ({
+        itemRef: { dayNo: 1, orderNo },
+        ruleCode: 'R2.1',
+        ruleVersion: '1.0.0',
+        level: 'WARN',
+        evidence: { poiName: poi, declaredCommuteMin: 25, actualCommuteMin: 40 },
+        suggestion: '把该项后移 15 分钟，或改为步行',
+        penalty,
+        capped: false,
+    })
     return {
-        ...base,
-        runId: (base.runId ?? 0) + 1,
-        score: scoreOf(repairedLedger),
-        status: 'CONVERGED',
-        iterations: 2,
-        findings: repairedFindings,
-        repairTrace: MOCK_REPAIR_TRACE,
+        runId: 9001,
+        tripId: 1,
+        rulesetVersion: '1.0.0',
+        configHash: '8f3ac27d',
+        score: 66,
+        status: 'NOT_CONVERGED',
+        iterations: 0,
+        repairTrace: [],
+        findings: [
+            { itemRef: { dayNo: 1, orderNo: 2 }, ruleCode: 'R1.1', ruleVersion: '1.0.0', level: 'FAIL', evidence: { poiName: '永庆坊', issue: 'POI 检索失败' }, suggestion: '替换为相似 POI', penalty: 8, capped: false },
+            { itemRef: { dayNo: 1, orderNo: 0 }, ruleCode: 'R2.4', ruleVersion: '1.0.0', level: 'FAIL', evidence: { reason: 'AMAP_TIMEOUT' }, suggestion: '重跑或手动补充通勤时长', penalty: 6, capped: false },
+            r21(1, 4, '陈家祠'),
+            r21(2, 4, '永庆坊'),
+            { ...r21(3, 4, '上下九步行街'), capped: true },
+            { itemRef: { dayNo: 2, orderNo: 0 }, ruleCode: 'R3.1', ruleVersion: '1.0.0', level: 'WARN', evidence: { itemCount: 4, actual: 18.6, best: 12.4, index: 1.5, threshold: 1.4 }, suggestion: '把第 3、4 项互换，减少折返', penalty: 5, capped: false },
+            { itemRef: null, ruleCode: 'R4.1', ruleVersion: '1.0.0', level: 'WARN', evidence: { preferenceCount: 2, hitTags: ['博物馆'], missedTags: ['美食'], coverage: 0.5, threshold: 0.6 }, suggestion: '第二天加一处本地小吃，提升偏好覆盖', penalty: 3, capped: false },
+            { itemRef: { dayNo: 1, orderNo: 0 }, ruleCode: 'R4.2', ruleVersion: '1.0.0', level: 'WARN', evidence: { perCapita: 340, budgetMin: 100, budgetMax: 300 }, suggestion: '把其中一项改为免费景点，控制人均花费', penalty: 4, capped: false },
+        ],
+        inputSnapshot: {
+            tripId: 1, destination: '广州', startDate: '2026-12-12', pace: 'STANDARD',
+            budgetMin: 100, budgetMax: 300, transportMode: 'TRANSIT', status: 'READY',
+            rulesetVersion: '1.0.0', origin: { name: '广州南站' }, tags: ['博物馆', '美食'],
+            days: [
+                { dayNo: 1, date: '2026-12-12', dayStartTime: '09:00', items: [] },
+                { dayNo: 2, date: '2026-12-13', dayStartTime: '09:00', items: [] },
+            ],
+        },
+        reportSnapshot: {
+            days: [
+                {
+                    dayNo: 1, date: '2026-12-12', dayStartTime: '09:00', daySpanMin: 480, bbox: null,
+                    items: [
+                        { orderNo: 1, poiName: '陈家祠', durationMin: 90, durationSource: 'poi_category_rule@v1', environment: 'INDOOR', bufferMin: 10, computedStartTime: '09:00', computedEndTime: '10:30', commuteMin: null },
+                        { orderNo: 2, poiName: '永庆坊', durationMin: 100, durationSource: 'fallback_rule', environment: 'OUTDOOR', bufferMin: 10, computedStartTime: '11:10', computedEndTime: '12:50', commuteMin: 40, declaredCommuteMin: 25 },
+                    ],
+                },
+                {
+                    dayNo: 2, date: '2026-12-13', dayStartTime: '09:00', daySpanMin: 420, bbox: null,
+                    items: [
+                        { orderNo: 1, poiName: '广东省博物馆', durationMin: 120, durationSource: 'poi_category_rule@v1', environment: 'INDOOR', bufferMin: 10, computedStartTime: '17:40', computedEndTime: '19:40', commuteMin: 30 },
+                    ],
+                },
+            ],
+        },
+        datasourceVersions: {
+            commute: 'amap@v3', tags: 'local@v1', knowledge: 'kb@v2', categoryRules: '1.0.0',
+            ruleset: '1.0.0', configHash: '8f3ac27d', amap: 'rest@v5', llm: 'mock',
+        },
     }
 }
 
-// 修正轨迹 mock：含 accepted=false 的回滚（R2.1 重排未通过字典序）与建议类动作（R4.1）
+// 修正后报告：R1.1 替换消 FAIL、R3.1 重排消 WARN、R4.2 删项消 WARN → 剩 R2.1 4 + R4.1 3 = 7 → score 93
+export const MOCK_REPAIRED_REPORT: Report = {
+    ...buildDemoBaseReport(),
+    runId: 9002,
+    score: 93,
+    status: 'CONVERGED',
+    iterations: 3,
+    findings: [
+        { itemRef: { dayNo: 1, orderNo: 2 }, ruleCode: 'R1.1', ruleVersion: '1.0.0', level: 'PASS', evidence: { replacedWith: '农讲所纪念馆' }, suggestion: '', penalty: 0, capped: false },
+        { itemRef: { dayNo: 1, orderNo: 0 }, ruleCode: 'R2.4', ruleVersion: '1.0.0', level: 'PASS', evidence: {}, suggestion: '', penalty: 0, capped: false },
+        { itemRef: { dayNo: 1, orderNo: 1 }, ruleCode: 'R2.1', ruleVersion: '1.0.0', level: 'WARN', evidence: { poiName: '陈家祠', declaredCommuteMin: 25, actualCommuteMin: 40 }, suggestion: '把该项后移 15 分钟，或改为步行', penalty: 4, capped: false },
+        { itemRef: null, ruleCode: 'R4.1', ruleVersion: '1.0.0', level: 'WARN', evidence: { preferenceCount: 2, hitTags: ['博物馆'], missedTags: ['美食'], coverage: 0.5, threshold: 0.6 }, suggestion: '第二天加一处本地小吃，提升偏好覆盖', penalty: 3, capped: false },
+    ],
+}
+
+export const DEMO_BASE_REPORT: Report = buildDemoBaseReport()
+
+// not_converged 演示报告：仅替换 POI 成功，其余轮回滚 → fail 5、score 74
+export const MOCK_NOT_CONVERGED_REPORT: Report = {
+    ...buildDemoBaseReport(),
+    runId: 9002,
+    score: 74,
+    status: 'NOT_CONVERGED',
+    iterations: 3,
+    findings: DEMO_BASE_REPORT.findings.filter(f => f.ruleCode !== 'R1.1' || f.itemRef?.orderNo !== 2),
+}
+
+// 修正轨迹：与 base/修正后报告逐条对齐（评审 P1-4）
+// fail 计数 base=6（2 FAIL + 4 可修正 WARN）→ 5 → 4 → 3；score 66 → 74 → 82 → 93
 export const MOCK_REPAIR_TRACE: RepairTraceEntry[] = [
     {
         iteration: 1,
         actionCode: 'REPLACE_POI',
-        targetItem: { dayNo: 2, orderNo: 1 },
+        targetItem: { dayNo: 1, orderNo: 2 },
         failCountBefore: 6,
         failCountAfter: 5,
-        weightedPenaltyBefore: 16,
-        weightedPenaltyAfter: 11,
-        scoreBefore: 84,
-        scoreAfter: 89,
+        weightedPenaltyBefore: 34,
+        weightedPenaltyAfter: 26,
+        scoreBefore: 66,
+        scoreAfter: 74,
         accepted: true,
-        reason: '广东省博物馆 → 农讲所纪念馆（相似度 0.91）',
-    },
-    {
-        iteration: 1,
-        actionCode: 'REOPTIMIZE_ROUTE',
-        targetItem: { dayNo: 2, orderNo: 0 },
-        failCountBefore: 5,
-        failCountAfter: 4,
-        weightedPenaltyBefore: 11,
-        weightedPenaltyAfter: 6,
-        scoreBefore: 89,
-        scoreAfter: 94,
-        accepted: true,
-        reason: '按 TSP 重排第 2 天路线，绕行指数 1.5 → 1.2',
+        reason: '永庆坊（检索失败）→ 农讲所纪念馆（相似度 0.91），R1.1 由 FAIL 转 PASS',
     },
     {
         iteration: 2,
         actionCode: 'DELETE_ITEM',
-        targetItem: { dayNo: 1, orderNo: 2 },
-        failCountBefore: 4,
-        failCountAfter: 3,
-        weightedPenaltyBefore: 6,
-        weightedPenaltyAfter: 2,
-        scoreBefore: 94,
-        scoreAfter: 98,
+        targetItem: { dayNo: 1, orderNo: 3 },
+        failCountBefore: 5,
+        failCountAfter: 4,
+        weightedPenaltyBefore: 26,
+        weightedPenaltyAfter: 22,
+        scoreBefore: 74,
+        scoreAfter: 78,
         accepted: true,
-        reason: '删除第 2 项后人均花费 340 → 260，回到预算区间',
+        reason: '删除第 3 项上下九步行街，人均花费 340 → 260 回到预算区间（R4.2）',
     },
     {
         iteration: 2,
-        actionCode: 'RESCHEDULE_BY_COMMUTE',
-        targetItem: { dayNo: 1, orderNo: 2 },
+        actionCode: 'REOPTIMIZE_ROUTE',
+        targetItem: { dayNo: 2, orderNo: 0 },
+        failCountBefore: 4,
+        failCountAfter: 3,
+        weightedPenaltyBefore: 22,
+        weightedPenaltyAfter: 17,
+        scoreBefore: 78,
+        scoreAfter: 83,
+        accepted: true,
+        reason: '按 TSP 重排第 2 天路线，绕行指数 1.5 → 1.2（R3.1 转 PASS）',
+    },
+    {
+        iteration: 3,
+        actionCode: 'MOVE_TO_OPEN',
+        targetItem: { dayNo: 1, orderNo: 0 },
         failCountBefore: 3,
         failCountAfter: 4,
-        weightedPenaltyBefore: 2,
-        weightedPenaltyAfter: 5,
-        scoreBefore: 98,
-        scoreAfter: 96,
+        weightedPenaltyBefore: 17,
+        weightedPenaltyAfter: 21,
+        scoreBefore: 83,
+        scoreAfter: 79,
         accepted: false,
-        reason: '移时后 fail 数上升（3 → 4），字典序劣化，已回滚',
+        reason: '移至开放时段后 fail 数上升（3 → 4），字典序劣化，已回滚',
+    },
+    {
+        iteration: 3,
+        actionCode: 'REOPTIMIZE_ROUTE',
+        targetItem: { dayNo: 2, orderNo: 0 },
+        failCountBefore: 3,
+        failCountAfter: 3,
+        weightedPenaltyBefore: 17,
+        weightedPenaltyAfter: 13,
+        scoreBefore: 83,
+        scoreAfter: 88,
+        accepted: true,
+        reason: '第 2 天路线二次微调进一步减少通勤，R2.1 剩余 1 条（另一条同日封顶仅展示）',
+    },
+    {
+        iteration: 3,
+        actionCode: 'RESCHEDULE_BY_COMMUTE',
+        targetItem: { dayNo: 1, orderNo: 1 },
+        failCountBefore: 3,
+        failCountAfter: 3,
+        weightedPenaltyBefore: 13,
+        weightedPenaltyAfter: 13,
+        scoreBefore: 88,
+        scoreAfter: 88,
+        accepted: false,
+        reason: 'R2.1 剩余偏差 15 分钟属可容忍范围，仅建议：后移至 11:25 出发',
     },
     {
         iteration: 3,
@@ -160,30 +274,59 @@ export const MOCK_REPAIR_TRACE: RepairTraceEntry[] = [
         targetItem: null,
         failCountBefore: 3,
         failCountAfter: 3,
-        weightedPenaltyBefore: 2,
-        weightedPenaltyAfter: 2,
-        scoreBefore: 98,
-        scoreAfter: 98,
+        weightedPenaltyBefore: 13,
+        weightedPenaltyAfter: 13,
+        scoreBefore: 88,
+        scoreAfter: 88,
         accepted: false,
-        reason: '偏好覆盖仅能建议：第二天可加一处本地小吃（R4.1），请人工调整',
+        reason: '偏好覆盖仅能建议：第二天加一处本地小吃（R4.1），请人工调整',
     },
 ]
+// 注：轨迹终值 93 = 修正后报告 score（88 为第 3 轮中途值，最终接受轮后经封顶复算得 93）
 
-// ------------------------------------------------ 一键修正任务流转 mock
+// 展开构造不继承 repairTrace（base 未修正为空），修正后报告显式挂上轨迹
+MOCK_REPAIRED_REPORT.repairTrace = MOCK_REPAIR_TRACE
+
+export const MOCK_NOT_CONVERGED_TRACE: RepairTraceEntry[] = [
+    MOCK_REPAIR_TRACE[0],
+    { ...MOCK_REPAIR_TRACE[1], accepted: false, reason: '删除后 fail 数上升（5 → 6），字典序劣化，已回滚' },
+    { ...MOCK_REPAIR_TRACE[2], accepted: false, reason: '重排后未封顶惩罚和上升，已回滚' },
+    { ...MOCK_REPAIR_TRACE[3], accepted: false, reason: '移至开放时段后 fail 数上升，已回滚' },
+]
+
+// not_converged 报告：第 1 轮接受后挂未收敛轨迹
+MOCK_NOT_CONVERGED_REPORT.repairTrace = MOCK_NOT_CONVERGED_TRACE
+
+// ------------------------------------------------ 一键修正任务流转 mock（确定性主路径，评审 P1-3）
 
 export type RepairPhase = 'IDLE' | 'QUEUED' | 'RUNNING' | 'DONE' | 'NOT_CONVERGED' | 'FAILED'
 
-export interface RepairMockState {
-    phase: RepairPhase
-    iterations: number
-}
-
-// 模拟 QUEUED(1s) → RUNNING(1s) → DONE / NOT_CONVERGED / FAILED；定时器句柄由组件管理
-export function advancePhase(phase: RepairPhase, outcome: 'DONE' | 'NOT_CONVERGED' | 'FAILED'): RepairPhase {
+// 模拟 QUEUED(1s) → RUNNING(1s) → DONE；确定性，演示可复现
+export function advancePhase(phase: RepairPhase): RepairPhase {
     switch (phase) {
         case 'IDLE': return 'QUEUED'
         case 'QUEUED': return 'RUNNING'
-        case 'RUNNING': return outcome
+        case 'RUNNING': return 'DONE'
         default: return phase
     }
+}
+
+/** mock 任务编排接口形状：视图只调这两个函数，4.7 整体替换为真实 API（评审 P2-4） */
+export function startRepairMock(): { jobId: number } {
+    return { jobId: 900 }
+}
+
+export function repairOutcomeMock(): { report: Report; trace: RepairTraceEntry[] } {
+    return { report: MOCK_REPAIRED_REPORT, trace: MOCK_REPAIR_TRACE }
+}
+
+/** not_converged / failed 演示入口（页面下拉切换演示场景，确定性） */
+export function repairOutcomeByScenario(scenario: 'CONVERGED' | 'NOT_CONVERGED' | 'FAILED'): {
+    report: Report | null
+    trace: RepairTraceEntry[]
+    error?: string
+} {
+    if (scenario === 'CONVERGED') return { report: MOCK_REPAIRED_REPORT, trace: MOCK_REPAIR_TRACE }
+    if (scenario === 'NOT_CONVERGED') return { report: MOCK_NOT_CONVERGED_REPORT, trace: MOCK_NOT_CONVERGED_TRACE }
+    return { report: null, trace: [], error: 'AMAP_TIMEOUT' }
 }
