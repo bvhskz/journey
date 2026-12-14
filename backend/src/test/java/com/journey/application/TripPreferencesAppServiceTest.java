@@ -161,4 +161,14 @@ class TripPreferencesAppServiceTest {
                 .extracting(e -> ((BizException) e).getErrorCode())
                 .isEqualTo(ErrorCode.UNPROCESSABLE);
     }
+
+    @Test
+    void tooManyTagsReturns422() {
+        assertThatThrownBy(() -> service.updatePreferences(TRIP_ID,
+                new PreferencesOverrideDto(null, null, null,
+                        List.of("a", "b", "c", "d", "e", "f"))))
+                .isInstanceOf(BizException.class)
+                .extracting(e -> ((BizException) e).getErrorCode())
+                .isEqualTo(ErrorCode.UNPROCESSABLE);
+    }
 }
