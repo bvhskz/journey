@@ -71,7 +71,7 @@ function toItem(raw: unknown): ReportItemVm {
         bufferMin: num(r.bufferMin) ?? 0,
         fixedBooking: r.fixedBooking === true,
         mustVisit: r.mustVisit === true,
-        declaredCommuteMin: null,
+        declaredCommuteMin: num(r.declaredCommuteMin),
     }
 }
 

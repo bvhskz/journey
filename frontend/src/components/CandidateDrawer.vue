@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { components } from '@/api/types.gen'
 import { updateTripItems } from '@/api/validation'
-import { generateCandidates } from '@/demo/phase3Mock'
+import { generateCandidates } from '@/api/generation'
 
 type TripDto = components['schemas']['TripDto']
 type PreferencesOverride = components['schemas']['PreferencesOverride']
@@ -60,7 +60,7 @@ const pickedCount = computed(() =>
 async function load() {
   loading.value = true
   try {
-    const resp = await generateCandidates({ preferences: props.preferences ?? null })
+    const resp = await generateCandidates(props.tripId,props.preferences ?? null)
     degraded.value = resp.degraded
     // 只取契约字段：durationMin / environment / startTime 等模型越权输出在这里丢弃
     rows.value = resp.candidates.map(c => ({

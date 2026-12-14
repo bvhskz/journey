@@ -18,6 +18,22 @@ vi.mock('@/api/validation', () => ({
     getReport:vi.fn(),
 }))
 
+const gen = vi.hoisted(() => ({
+    parsePreferencesText: vi.fn(),
+    importTrip: vi.fn(),
+}))
+vi.mock('@/api/generation', () => ({
+    parsePreferencesText: gen.parsePreferencesText,
+    importTrip: gen.importTrip,
+    extractPasteLineError: (message: string) => {
+        const m = /^第\s*(\d+)\s*行[：:]\s*(.+)$/.exec(message ?? '')
+        if (!m) return null
+        const rest = m[2].trim()
+        const f = /^无法识别字段\s*「?([^」（]+)」?$/.exec(rest)
+        return { lineNo: Number(m[1]), field: f ? f[1].trim() : rest }
+    },
+}))
+
 interface Step1Vm {
     form: {
         extraPref: string
@@ -59,6 +75,11 @@ describe('Step1 解析偏好', () => {
     it('只粘贴 Day 1 时 days 仍覆盖行程全部天', async () => {
         api.createTrip.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
         api.updateTripItems.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
+        gen.importTrip.mockResolvedValue({
+            id: 1, days: 2, status: 'DRAFT', dayPlans: [
+                { orderNo: 1, items: [{ poiName: '陈家祠' }, { poiName: '沙面' }] },
+            ],
+        })
 
         const wrapper = await mountStep1()
         const vm = wrapper.vm as unknown as Record<string, unknown>
@@ -83,7 +104,10 @@ describe('Step1 解析偏好', () => {
         wrapper.unmount()
     })
 
-    it('解析成功后回填节奏/预算/标签', async () => {
+    it('解析成功后回填节奏/预算/标签，且不创建行程', async () => {
+        gen.parsePreferencesText.mockResolvedValue({
+            pace: 'EASY', budgetMin: 160, budgetMax: 240, tags: ['博物馆', '美食'], degraded: false,
+        })
         const wrapper = await mountStep1()
         const vm = wrapper.vm as unknown as Step1Vm
         vm.form.extraPref = '轻松点，喜欢博物馆和美食，人均 200 左右'
@@ -94,10 +118,15 @@ describe('Step1 解析偏好', () => {
         expect(vm.form.budgetMin).toBe(160)
         expect(vm.form.budgetMax).toBe(240)
         expect(vm.form.tags).toEqual(['博物馆', '美食'])
+        // 新流程：解析阶段不建 DRAFT、不设置行程
+        expect(api.createTrip).not.toHaveBeenCalled()
         wrapper.unmount()
     })
 
     it('degraded 时保留原文且不改任何字段', async () => {
+        gen.parsePreferencesText.mockResolvedValue({
+            pace: null, budgetMin: null, budgetMax: null, tags: [], degraded: true,
+        })
         const wrapper = await mountStep1()
         const vm = wrapper.vm as unknown as Step1Vm
         vm.form.extraPref = '随便看看'
@@ -116,6 +145,64 @@ describe('Step1 解析偏好', () => {
         expect(vm.form.budgetMin).toBe(before.budgetMin)
         expect(vm.form.budgetMax).toBe(before.budgetMax)
         expect(vm.form.tags).toEqual(before.tags)
+        wrapper.unmount()
+    })
+
+    it('解析后开始校验：恰好创建一次 trip，payload 使用解析后的偏好', async () => {
+        api.createTrip.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
+        gen.parsePreferencesText.mockResolvedValue({
+            pace: 'EASY', budgetMin: 160, budgetMax: 240, tags: ['博物馆'], degraded: false,
+        })
+        const wrapper = await mountStep1()
+        const vm = wrapper.vm as unknown as Record<string, unknown>
+        ;(vm.form as { extraPref: string }).extraPref = '轻松点，喜欢博物馆'
+        await (vm.onParsePreferences as () => Promise<void>)()
+        await flushPromises()
+        // 解析阶段不建行程
+        expect(api.createTrip).not.toHaveBeenCalled()
+
+        await (vm.onSubmit as () => Promise<void>)()
+        await flushPromises()
+        // 提交阶段恰好创建一次，且用解析回填后的表单值
+        expect(api.createTrip).toHaveBeenCalledTimes(1)
+        const [payload] = api.createTrip.mock.calls[0]
+        expect(payload.pace).toBe('EASY')
+        expect(payload.budgetMin).toBe(160)
+        expect(payload.budgetMax).toBe(240)
+        expect(payload.tags).toEqual(['博物馆'])
+        wrapper.unmount()
+    })
+
+    it('import DTO 的 10:00:00 规范成 HH:mm，declaredCommuteMin 透传到 PUT payload', async () => {
+        api.createTrip.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
+        api.updateTripItems.mockResolvedValue({ id: 1, days: 2, dayPlans: [] })
+        gen.importTrip.mockResolvedValue({
+            id: 1, days: 2, status: 'DRAFT', dayPlans: [
+                { orderNo: 1, items: [
+                        { poiName: '陈家祠', requestedStartTime: '10:00:00', fixedBooking: true, declaredCommuteMin: 25 },
+                    ] },
+            ],
+        })
+
+        const wrapper = await mountStep1()
+        const vm = wrapper.vm as unknown as Record<string, unknown>
+        const form = vm.form as { destinationCity: string; startDate: string; days: number }
+        form.destinationCity = '广州'
+        form.startDate = '2026-12-12'
+        form.days = 2
+
+        vm.pasteText = 'Day 1：陈家祠'
+        await (vm.onParsePaste as () => Promise<void>)()
+        await flushPromises()
+        await (vm.onConfirmImport as () => Promise<void>)()
+        await flushPromises()
+
+        expect(api.updateTripItems).toHaveBeenCalledTimes(1)
+        const [, payload] = api.updateTripItems.mock.calls[0]
+        const item = payload.items.find((i: { poiName: string }) => i.poiName === '陈家祠')
+        expect(item.requestedStartTime).toBe('10:00')
+        expect(item.fixedBooking).toBe(true)
+        expect(item.declaredCommuteMin).toBe(25)
         wrapper.unmount()
     })
 })

@@ -7,11 +7,8 @@ const api = vi.hoisted(() => ({ updateTripItems: vi.fn() }))
 const mock = vi.hoisted(() => ({ generateCandidates: vi.fn() }))
 
 vi.mock('@/api/validation', () => ({ updateTripItems: api.updateTripItems }))
-vi.mock('@/demo/phase3Mock', () => ({
+vi.mock('@/api/generation', () => ({
     generateCandidates: mock.generateCandidates,
-    PHASE3_MOCK_ENABLED: true,
-    PASTE_SAMPLE: '',
-    PASTE_MAX_LEN: 5000,
 }))
 
 function candidate(dayNo: number, orderNo: number, name: string) {

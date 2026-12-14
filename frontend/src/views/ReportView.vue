@@ -5,7 +5,7 @@ import type { components } from '@/api/types.gen'
 import { useTripStore } from '@/store/trip'
 import { LEVEL_LABEL, LEVEL_TAG } from '@/constants'
 import type { Finding } from '@/constants'
-import { MOCK_REPORT, PHASE3_MOCK_ENABLED } from '@/demo/phase3Mock'
+import { MOCK_REPORT, SHOW_SAMPLE_REPORT } from '@/demo/samples'
 
 type Report = components['schemas']['Report']
 
@@ -39,12 +39,14 @@ const versionItems = computed(() => {
   if (!r) return []
   const days = r.reportSnapshot?.days ?? []
   const itemCount = days.reduce((n, d) => n + (d.items?.length ?? 0), 0)
-  const dsKeys = Object.keys(r.datasourceVersions ?? {})
+  // 数据源版本连值一起展示（amap@live / six-prefix@v1）；configHash 上面已单列，这里排除
+  const dsEntries = Object.entries(r.datasourceVersions ?? {})
+      .filter(([k]) => k !== 'configHash')
   const inKeys = Object.keys(r.inputSnapshot ?? {})
   return [
     { key: 'rulesetVersion', label: '规则集版本', value: r.rulesetVersion },
     { key: 'configHash', label: '配置哈希', value: r.configHash },
-    { key: 'datasourceVersions', label: '数据源版本', value: dsKeys.length ? dsKeys.join(' / ') : '—' },
+    { key: 'datasourceVersions', label: '数据源版本', value: dsEntries.length ? dsEntries.map(([k, v]) => `${k}=${v}`).join(' / ') : '—' },
     { key: 'inputSnapshot', label: '输入快照', value: `已生成（${inKeys.length} 个字段）` },
     { key: 'reportSnapshot', label: '报告快照', value: `已生成（${days.length} 天 / ${itemCount} 项）` },
     { key: 'iterations', label: '修正迭代', value: `${r.iterations} 次` },
@@ -97,10 +99,15 @@ const UNKNOWN_REASON_LABEL: Record<string, string> = {
   AMAP_TIMEOUT: '高德接口超时',
   AMAP_QUOTA: '高德配额用尽',
   RATE_LIMITED: '触发限流',
+  MISSING_ORIGIN: '缺出发地',
+  MISSING_COORDINATES: '缺 POI 坐标',
 }
 
+// 后端有两种键：外部调用失败用 unknownReason，数据缺失用 reason；只在 UNKNOWN 级别展示，
+// WARN/NA 的 reason（如 MISSING_ORIGIN）属于规则语义，不是未知原因
 function unknownReason(f: Finding): string | null {
-  const raw = f.evidence?.['unknownReason']
+  if (f.level !== 'UNKNOWN') return null
+  const raw = f.evidence?.['unknownReason'] ?? f.evidence?.['reason']
   if (typeof raw !== 'string' || !raw) return null
   return UNKNOWN_REASON_LABEL[raw] ?? raw
 }
@@ -131,7 +138,7 @@ function evidenceText(f: Finding): string {
       <p>还没有可查看的校验报告</p>
       <div class="empty-ops">
         <el-button type="primary" @click="router.push('/workspace/step1')">返回工作区</el-button>
-        <el-button v-if="PHASE3_MOCK_ENABLED" @click="loadMock">载入示例报告</el-button>
+        <el-button v-if="SHOW_SAMPLE_REPORT" @click="loadMock">载入示例报告</el-button>
       </div>
     </div>
 
