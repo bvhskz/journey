@@ -114,6 +114,14 @@ describe('phase4Mock 纯函数', () => {
         // 建议类动作不写「已回滚」语义
         const suggest = MOCK_REPAIRED_REPORT.repairTrace!.find(t => t.actionCode === 'ADD_PREFERENCE')
         expect(actionResult(suggest!)).toBe('建议')
+        // score 链路（封顶口径）：66→74→79→83→(回滚 83→77)→93
+        // 第 3 条 DELETE_ITEM 只消 R4.2 的 4 分（第 3 条 R2.1 同日封顶不扣分）
+        const trace = MOCK_REPAIRED_REPORT.repairTrace!
+        expect(trace.find(t => t.accepted && t.scoreBefore === 79)!.scoreAfter).toBe(83)
+        expect(trace.find(t => t.accepted && t.scoreBefore === 83)!.scoreAfter).toBe(93)
+        const rollback2 = trace.find(t => !t.accepted && t.actionCode === 'MOVE_TO_OPEN')!
+        expect(rollback2.scoreBefore).toBe(83)
+        expect(rollback2.scoreAfter).toBe(77)
         // 修正后报告剩余 warn 扣分 R2.1 4 + R4.1 3 = 7 → 93
         expect(buildLedger(MOCK_REPAIRED_REPORT.findings).reduce((a, l) => a + l.actualPenalty, 0)).toBe(7)
         expect(MOCK_REPAIRED_REPORT.score).toBe(93)
@@ -163,10 +171,16 @@ describe('phase4Mock 纯函数', () => {
         expect(last.weightedPenaltyBefore).toBe(wp)
         expect(MOCK_NOT_CONVERGED_REPORT.score).toBe(74)
         expect(MOCK_NOT_CONVERGED_REPORT.findings.filter(f => f.level === 'FAIL').length).toBe(1)
-        // 回滚条目数值同向（不允许 reason 说上升、数值写下降）
+        // 回滚条目：scoreBefore 统一 74，scoreAfter < scoreBefore（劣化，数值与 reason 同向）
         trace.filter(t => !t.accepted).forEach(t => {
+            expect(t.scoreBefore).toBe(74)
+            expect(t.scoreAfter).toBeLessThan(t.scoreBefore)
             expect(t.weightedPenaltyAfter >= t.weightedPenaltyBefore || t.failCountAfter > t.failCountBefore).toBe(true)
         })
+        // 三条回滚的 scoreAfter 分别为 68 / 66 / 67
+        expect(trace[1].scoreAfter).toBe(68)
+        expect(trace[2].scoreAfter).toBe(66)
+        expect(trace[3].scoreAfter).toBe(67)
     })
 
     it('R2.4 由 FAIL 转 PASS 有对应轨迹动作（复审 P1-4）', () => {
