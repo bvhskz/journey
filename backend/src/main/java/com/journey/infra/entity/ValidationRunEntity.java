@@ -98,6 +98,11 @@ public class ValidationRunEntity {
         this.score = score;
     }
 
+    /** 修正迭代轮数（≤3）；普通校验为 0。 */
+    public void setIterations(Integer iterations) {
+        this.iterations = iterations == null ? 0 : iterations;
+    }
+
     public void setStatus(RunStatus status) {
         this.status = status;
     }
