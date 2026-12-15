@@ -4,6 +4,10 @@ import com.journey.api.dto.FindingDto;
 import com.journey.api.dto.ItemRefDto;
 import com.journey.api.error.BizException;
 import com.journey.api.error.ErrorCode;
+import com.journey.domain.validation.model.Finding;
+import com.journey.domain.enums.RunStatus;
+import com.journey.domain.validation.repair.RepairMetrics;
+import com.journey.domain.validation.repair.ScoringPolicy;
 import com.journey.domain.enums.JobStage;
 import com.journey.domain.enums.JobStatus;
 import com.journey.infra.entity.ValidationFindingEntity;
@@ -60,19 +64,23 @@ public class ValidationJobRunner {
     private final ValidationOrchestrator orchestrator;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
+    /** 评分口径（A 的 4.5），与修正引擎共用，保证两次运行可比。 */
+    private final ScoringPolicy scoringPolicy;
 
     public ValidationJobRunner(ValidationJobRepository jobRepository,
                                ValidationRunRepository runRepository,
                                ValidationFindingRepository findingRepository,
                                ValidationOrchestrator orchestrator,
                                ObjectMapper objectMapper,
-                               TransactionTemplate transactionTemplate) {
+                               TransactionTemplate transactionTemplate,
+                               ScoringPolicy scoringPolicy) {
         this.jobRepository = jobRepository;
         this.runRepository = runRepository;
         this.findingRepository = findingRepository;
         this.orchestrator = orchestrator;
         this.objectMapper = objectMapper;
         this.transactionTemplate = transactionTemplate;
+        this.scoringPolicy = scoringPolicy;
     }
 
     /**
@@ -135,12 +143,40 @@ public class ValidationJobRunner {
                     now);
             run.setReportSnapshot(writeJson(outcome.reportSnapshot()));
             run.setDatasourceVersions(writeJson(outcome.datasourceVersions()));
-            // 2.7 不评分：score / status 保持 null（阶段四接入）
+
+            // 阶段四 4.3（评审 P1-5 / P1-A）：普通校验 run 也写 score / status，
+            // 并且把封顶标记（capped）回填到落库的 findings。
+            //
+            // 契约 v4 Report 描述：score = round(clamp(100 − ΣcappedPenalty, 0, 100))，
+            // status = 是否存在 fail → CONVERGED / NOT_CONVERGED。
+            //
+            // 【为什么必须先 applyCaps 再算分/落库】
+            // ScoringPolicy.metrics() 内部会按 cap 规则（同规则同日最多 N 条计分）
+            // 自行封顶来算 score，但它【不改动传入的 findings】。若直接把未封顶的
+            // findings 落库，会出现「分数按封顶后算，findings[].capped 却全是 false」
+            // 的不一致——C 的 4.7 报告页要按 capped 标注「已封顶」，会拿不到正确标记。
+            //
+            // 所以统一走：
+            //   applyCaps(原始 findings) → 得到带 capped 标记的列表
+            //   → 该列表既用于落库、也用于 metrics 算分
+            // 与 A 的修正引擎（RepairEngine 内部同样先 applyCaps）完全同口径。
+            //
+            // 为什么必须在 4.3 接入：C 的 4.7 要在报告页展示「修正前后对比」，
+            // 没有基线 run 的 score/status 就无法对比，不能留成无主项。
+            List<Finding> domainFindings = scoringPolicy.applyCaps(
+                    outcome.findings().stream()
+                            .map(ValidationJobRunner::toDomainFinding)
+                            .toList());
+            RepairMetrics metrics = scoringPolicy.metrics(domainFindings);
+            run.setScore(metrics.score());
+            run.setStatus(metrics.failCount() == 0
+                    ? RunStatus.CONVERGED : RunStatus.NOT_CONVERGED);
+            run.setIterations(0);
             ValidationRunEntity savedRun = runRepository.save(run);
 
-            List<FindingDto> findings = outcome.findings();
-            List<ValidationFindingEntity> entities = new ArrayList<>(findings.size());
-            for (FindingDto finding : findings) {
+            // 落库用 applyCaps 之后的列表（capped 已回填），保证与 score 自洽
+            List<ValidationFindingEntity> entities = new ArrayList<>(domainFindings.size());
+            for (Finding finding : domainFindings) {
                 entities.add(toFindingEntity(savedRun.getId(), finding));
             }
             if (!entities.isEmpty()) {
@@ -177,6 +213,56 @@ public class ValidationJobRunner {
      *   <li>trip 级规则：{@code itemRef = null}，两列均留空</li>
      * </ul>
      */
+    /**
+     * {@link FindingDto} → 领域 {@link Finding}。
+     *
+     * <p>只用于喂给 {@link com.journey.domain.validation.repair.ScoringPolicy} 算分；
+     * 落库仍走 {@link #toFindingEntity}，两条路径互不影响。
+     */
+    static Finding toDomainFinding(FindingDto dto) {
+        ItemRefDto ref = dto.itemRef();
+        com.journey.domain.validation.model.ItemRef itemRef = ref == null ? null
+                : new com.journey.domain.validation.model.ItemRef(ref.dayNo(), ref.orderNo());
+        return new Finding(
+                itemRef,
+                dto.ruleCode(),
+                dto.ruleVersion(),
+                dto.level(),
+                dto.evidence() == null ? java.util.Map.of() : dto.evidence(),
+                dto.suggestion(),
+                dto.penalty() == null ? 0 : dto.penalty(),
+                Boolean.TRUE.equals(dto.capped()),
+                dto.durationSource());
+    }
+
+    /**
+     * 领域 {@link Finding} → 实体。
+     *
+     * <p>用于 4.3 之后「先 applyCaps 再落库」的路径：capped 标记由
+     * {@link com.journey.domain.validation.repair.ScoringPolicy#applyCaps} 回填，
+     * 与算分所用的列表是同一份，保证 findings[].capped 与 score 自洽（评审 P1-A）。
+     */
+    private ValidationFindingEntity toFindingEntity(Long runId, Finding finding) {
+        com.journey.domain.validation.model.ItemRef ref = finding.itemRef();
+        // 实体字段是 RuleCode 枚举（列上挂了 RuleCodeConverter，落库为契约字符串如 R2.3），
+        // 所以这里直接传枚举，不要再转 String。
+        String ruleVersion = finding.ruleVersion() == null
+                ? orchestrator.rulesetVersion() : finding.ruleVersion();
+        return new ValidationFindingEntity(
+                runId,
+                null,
+                ref == null ? null : ref.dayNo(),
+                ref == null ? null : ref.orderNo(),
+                finding.ruleCode(),
+                ruleVersion,
+                finding.level(),
+                writeEvidence(finding.evidence()),
+                finding.suggestion(),
+                finding.penalty(),
+                finding.capped(),
+                finding.durationSource());
+    }
+
     private ValidationFindingEntity toFindingEntity(Long runId, FindingDto dto) {
         ItemRefDto ref = dto.itemRef();
         return new ValidationFindingEntity(

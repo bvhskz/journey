@@ -145,10 +145,7 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
 
         // LOCAL：本地参考数据快照（此后本地数据不再访问数据库）
         stages.advance(JobStage.LOCAL, PROGRESS_LOCAL);
-        RuleDataProvider local = dataSource.snapshotProvider();
-        RuleDataProvider scoped = supportsNetwork
-                ? new NetworkRuleDataProvider(local, poiSearch, routeProvider)
-                : local;
+        RuleDataProvider scoped = buildScopedDataProvider();
 
         // NETWORK：真实外部调用开始前推进，使调用期间 stage 一直是 NETWORK
         stages.advance(JobStage.NETWORK, PROGRESS_NETWORK);
@@ -170,6 +167,26 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
                 findings,
                 buildReportSnapshot(trip, schedule),
                 buildDatasourceVersions());
+    }
+
+    /**
+     * 构造与校验任务<b>同一套</b>的 RuleDataProvider。
+     *
+     * <p>4.3 修正引擎必须用同样的数据源，否则修正前后的判定口径会不一致
+     * （例如校验任务联网、修正任务却用本地夹具）。
+     */
+    public RuleDataProvider buildScopedDataProvider() {
+        RuleDataProvider local = dataSource.snapshotProvider();
+        return supportsNetwork
+                ? new NetworkRuleDataProvider(local, poiSearch, routeProvider)
+                : local;
+    }
+
+    /**
+     * 对外暴露数据源版本块，供修正任务写新 run 的 {@code datasource_versions}。
+     */
+    public Map<String, Object> datasourceVersions() {
+        return buildDatasourceVersions();
     }
 
     // ------------------------------------------------------------ Finding 映射

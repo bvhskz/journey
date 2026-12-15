@@ -35,6 +35,13 @@ public class ReplacementCandidateLibrary implements RepairCandidateSource {
     private final Map<String, List<RepairCandidate>> byName;
     private final boolean available;
 
+    /**
+     * Spring 注入用构造。
+     *
+     * <p>本类另有私有的全参构造（供 {@link #empty()} 使用），必须显式标注，
+     * 否则容器找不到唯一的候选构造而报「No default constructor found」。
+     */
+    @org.springframework.beans.factory.annotation.Autowired
     public ReplacementCandidateLibrary(ObjectMapper objectMapper) {
         Loaded loaded = load(objectMapper);
         this.byPoiId = loaded.byPoiId();

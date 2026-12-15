@@ -17,6 +17,9 @@ public interface ValidationOrchestrator {
     /** 配置哈希，写入 validation_run.config_hash。 */
     String configHash();
 
+    /** 数据源版本块（供修正任务写新 run 的 datasource_versions）。 */
+    java.util.Map<String, Object> datasourceVersions();
+
     /**
      * 对一次输入快照执行校验。
      *
@@ -28,4 +31,14 @@ public interface ValidationOrchestrator {
      * @return 发现列表 + 报告快照 + 数据源版本
      */
     ValidationOutcome validate(String snapshot, StageSink sink);
+
+    /**
+     * 构造与校验任务同一套的 RuleDataProvider（修正引擎复用）。
+     *
+     * <p>默认返回本地快照 provider；实现类可叠加联网装饰器。
+     * 放在接口上是为了让测试能整体 mock 编排器而不破坏类型。
+     */
+    default com.journey.domain.validation.data.RuleDataProvider buildScopedDataProvider() {
+        throw new UnsupportedOperationException("buildScopedDataProvider not implemented");
+    }
 }

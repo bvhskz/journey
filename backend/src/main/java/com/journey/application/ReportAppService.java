@@ -9,6 +9,9 @@ import com.journey.domain.enums.FindingLevel;
 import com.journey.domain.enums.RuleCode;
 import com.journey.infra.entity.ValidationFindingEntity;
 import com.journey.infra.entity.ValidationRunEntity;
+import com.journey.api.dto.RepairTraceDto;
+import com.journey.infra.entity.RepairTraceEntity;
+import com.journey.infra.repository.RepairTraceRepository;
 import com.journey.infra.repository.ValidationFindingRepository;
 import com.journey.infra.repository.ValidationRunRepository;
 import org.slf4j.Logger;
@@ -39,13 +42,16 @@ public class ReportAppService {
 
     private final ValidationRunRepository runRepository;
     private final ValidationFindingRepository findingRepository;
+    private final RepairTraceRepository repairTraceRepository;
     private final ObjectMapper objectMapper;
 
     public ReportAppService(ValidationRunRepository runRepository,
                             ValidationFindingRepository findingRepository,
+                            RepairTraceRepository repairTraceRepository,
                             ObjectMapper objectMapper) {
         this.runRepository = runRepository;
         this.findingRepository = findingRepository;
+        this.repairTraceRepository = repairTraceRepository;
         this.objectMapper = objectMapper;
     }
 
@@ -74,11 +80,62 @@ public class ReportAppService {
                 run.getScore(),
                 run.getStatus(),
                 run.getIterations() == null ? 0 : run.getIterations(),
-                findings.stream().map(this::toDto).toList(),
-                List.of(),
+                // 稳定排序：增量重校验后 findings 的物理顺序是「未受影响天 → 受影响天 → R4.1」，
+// 与全量校验不同。契约要求展示顺序稳定，这里统一按 (dayNo, orderNo, ruleCode) 升序。
+                findings.stream()
+                        .sorted(java.util.Comparator
+                                .comparing((com.journey.infra.entity.ValidationFindingEntity f) ->
+                                        f.getItemDayNo() == null ? Integer.MAX_VALUE : f.getItemDayNo())
+                                .thenComparing(f -> f.getItemOrderNo() == null
+                                        ? Integer.MAX_VALUE : f.getItemOrderNo())
+                                .thenComparing(f -> f.getRuleCode() == null
+                                        ? "" : f.getRuleCode().getCode()))
+                        .map(this::toDto).toList(),
+                loadRepairTrace(run.getId()),
                 readMap(run.getInputSnapshot()),
                 readMap(run.getReportSnapshot()),
                 readMap(run.getDatasourceVersions()));
+    }
+
+    /**
+     * 读取并投影修正轨迹。
+     *
+     * <p><b>未修正的运行返回空列表</b>（契约要求 {@code repairTrace: []}），不返回 null。
+     *
+     * <p><b>targetItem 用落库的坐标列还原，不 join 当前 trip_item</b>：
+     * 修正会新建 run，旧 item 可能已被替换或删除；落库时写的是<b>修正前坐标</b>，
+     * 正是契约要的语义。
+     *
+     * <p><b>按 iteration 升序</b>（同轮次按 id 兜底），与引擎 trace 的顺序一致。
+     */
+    private List<RepairTraceDto> loadRepairTrace(Long runId) {
+        List<RepairTraceEntity> rows =
+                repairTraceRepository.findByRunIdOrderByIterationAscIdAsc(runId);
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        List<RepairTraceDto> result = new java.util.ArrayList<>(rows.size());
+        for (RepairTraceEntity t : rows) {
+            // 只有两列都为空才是「无具体目标」；只要 dayNo 非空就必须还原成对象
+            ItemRefDto target = (t.getTargetDayNo() == null && t.getTargetOrderNo() == null)
+                    ? null
+                    : new ItemRefDto(
+                            t.getTargetDayNo() == null ? 0 : t.getTargetDayNo(),
+                            t.getTargetOrderNo() == null ? 0 : t.getTargetOrderNo());
+            result.add(new RepairTraceDto(
+                    t.getIteration(),
+                    t.getActionCode(),
+                    target,
+                    t.getFailCountBefore(),
+                    t.getFailCountAfter(),
+                    t.getWeightedPenaltyBefore(),
+                    t.getWeightedPenaltyAfter(),
+                    t.getScoreBefore(),
+                    t.getScoreAfter(),
+                    t.getAccepted(),
+                    t.getReason()));
+        }
+        return result;
     }
 
     /**
