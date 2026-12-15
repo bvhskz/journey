@@ -114,6 +114,49 @@ public class RepairJobRunner {
         return scoringPolicyProvider.scoringPolicy().failCount(findings) > 0;
     }
 
+    /**
+     * 422 预检：是否存在<b>至少一个可执行动作</b>。
+     *
+     * <p>契约要求「无可执行动作 → 42201」，但「有没有动作」只有规划后才知道。
+     * 这里用 A 的 {@link com.journey.domain.validation.repair.RepairPlanner}
+     * <b>只做规划、不执行、不重校验</b>，成本远低于跑完整个引擎。
+     *
+     * <p>只要四类 MVP 动作里有任意一个返回 {@code executable=true}，就说明有救，
+     * 允许提交；全部返回空或不可执行则判 42201。
+     *
+     * <p><b>为什么不预跑整个引擎</b>：真实联网下跑一轮要 2-3 秒，放在提交接口里
+     * 会让 202 变慢到不可接受。预规划是最小代价的等价判定。
+     */
+    public boolean hasExecutableAction(Long runId) {
+        ValidationRunEntity run = runRepository.findById(runId).orElse(null);
+        if (run == null) {
+            return false;
+        }
+        TripInput trip = inputParser.parse(run.getInputSnapshot());
+        List<Finding> findings = loadBaselineFindings(runId);
+
+        com.journey.domain.validation.data.RuleDataProvider scoped =
+                ruleSetOrchestrator.buildScopedDataProvider();
+        com.journey.domain.validation.repair.RepairPlanner planner =
+                new com.journey.domain.validation.repair.RepairPlanner(
+                        scoringPolicyProvider.engineConfig(),
+                        scoped,
+                        scoringPolicyProvider.replacementCandidateLibrary(),
+                        new com.journey.domain.validation.repair.IncrementalRevalidator(
+                                scoringPolicyProvider.engineConfig(), scoped));
+
+        for (com.journey.domain.enums.ActionCode code
+                : com.journey.domain.validation.repair.RepairPlanner.MVP_PRIORITY) {
+            java.util.Optional<com.journey.domain.validation.repair.PlannedAttempt> planned =
+                    planner.plan(code, trip, findings, java.util.Set.of());
+            if (planned.isPresent() && planned.get().executable()) {
+                log.info("Repair job precheck: {} is executable for runId={}", code, runId);
+                return true;
+            }
+        }
+        return false;
+    }
+
     // ------------------------------------------------------------ 异步执行
 
     /**
@@ -290,25 +333,69 @@ public class RepairJobRunner {
 
             List<Map<String, Object>> itemNodes = new ArrayList<>(day.items().size());
             for (var item : day.items()) {
-                Map<String, Object> itemTemplate = findItemNode(template, item.orderNo());
+                // 【按 itemId 匹配模板，而不是 orderNo】
+                //
+                // 动作会交换两天槽位、删除后重编号，orderNo 与 itemId 的对应关系
+                // 会变。用 orderNo 找模板会把【另一个 item 的字段】套到当前项上，
+                // 导致 categoryRuleId / commuteMin / environmentSource / rulesetVersion
+                // 等未改动字段丢失或串位。
+                Map<String, Object> itemTemplate = findItemNodeById(root, item.itemId());
                 Map<String, Object> itemNode = new LinkedHashMap<>(itemTemplate);
+
+                // ===== 字段处理清单（评审 P2-3 要求显式化）=====
+                //
+                // 【A. 引擎会改动 → 以 TripInput 为准覆盖】
+                //   itemId            动作执行后不变，但重编号时可能换位，必须写回
+                //   orderNo           删除/交换后重编号 1..n
+                //   amapPoiId         REPLACE_POI 换点
+                //   poiName           随 amapPoiId 变
+                //   lng / lat         随 amapPoiId 变
+                //   durationMin       随新 POI 类别变
+                //   durationSource    随新 POI 类别变
+                //   environment       随新 POI 类别变
+                //   requestedStartTime  MOVE_TO_OPEN 改时刻
+                //
+                // 【B. TripInput 有值才覆盖（避免 null 冲掉模板原值）】
+                //   declaredCommuteMin / bufferMin / transportMode
+                //   fixedBooking / mustVisit
+                //
+                // 【C. 保留模板原值（TripInput 里没有权威值或永远为 null）】
+                //   categoryRuleId      SnapshotTripInputParser 不解析它，
+                //                       item.categoryRuleKey() 恒为 null
+                //   commuteMin          运行期计算值，不属输入
+                //   environmentSource   来源标记，由类别解析产生
+                //   rulesetVersion      项目级版本，不由动作改变
+                //   itemId(trip 级)     见 A 段
+                //
+                // 其余 trip 级字段（tripId/destination/startDate/pace/budget/
+                // tags/origin/transportMode/status）整块沿用源快照，见方法开头。
+
+                // A 段：引擎可能改动的字段，以 TripInput 为准覆盖
                 itemNode.put("itemId", item.itemId());
                 itemNode.put("orderNo", item.orderNo());
                 itemNode.put("amapPoiId", item.amapPoiId());
                 itemNode.put("poiName", item.poiName());
                 itemNode.put("lng", item.lng());
                 itemNode.put("lat", item.lat());
-                itemNode.put("categoryRuleId", item.categoryRuleKey());
                 itemNode.put("durationMin", item.durationMin());
                 itemNode.put("durationSource", item.durationSource());
                 itemNode.put("environment", item.environment());
                 itemNode.put("requestedStartTime", item.requestedStartTime() == null
                         ? null : item.requestedStartTime().toString());
-                itemNode.put("declaredCommuteMin", item.declaredCommuteMin());
-                itemNode.put("bufferMin", item.bufferMin());
-                itemNode.put("transportMode", item.transportMode());
-                itemNode.put("fixedBooking", item.fixedBooking());
-                itemNode.put("mustVisit", item.mustVisit());
+
+                // 引擎不改动、且 TripInput 里没有权威值的字段：保留模板值
+                //   categoryRuleId —— SnapshotTripInputParser 不解析它（快照只带 categoryRuleId，
+                //   由 JpaRuleDataProvider 补 categoryRuleKey），故 item.categoryRuleKey() 恒为 null，
+                //   写回去会把原始 categoryRuleId 抹成 null。这里保留模板值。
+                //   commuteMin / environmentSource / rulesetVersion 等同理，模板里已有就不动。
+                //
+                // 下面这些 TripInput 里【有】值的字段，只有当它非 null 时才覆盖，
+                // 避免把模板里的原始值冲掉：
+                putIfNonNull(itemNode, "declaredCommuteMin", item.declaredCommuteMin());
+                putIfNonNull(itemNode, "bufferMin", item.bufferMin());
+                putIfNonNull(itemNode, "transportMode", item.transportMode());
+                putIfNonNull(itemNode, "fixedBooking", item.fixedBooking());
+                putIfNonNull(itemNode, "mustVisit", item.mustVisit());
                 itemNodes.add(itemNode);
             }
             dayNode.put("items", itemNodes);
@@ -333,18 +420,43 @@ public class RepairJobRunner {
         return Map.of();
     }
 
+    /**
+     * 按 itemId 在整个源快照里找模板节点。
+     *
+     * <p>跨天查找：动作可能把项在两天之间交换，只看当前天会找不到。
+     */
     @SuppressWarnings("unchecked")
-    private Map<String, Object> findItemNode(Map<String, Object> dayNode, Integer orderNo) {
-        Object items = dayNode.get("items");
-        if (items instanceof List<?> list) {
-            for (Object o : list) {
-                if (o instanceof Map<?, ?> map && orderNo != null
-                        && String.valueOf(map.get("orderNo")).equals(String.valueOf(orderNo))) {
-                    return (Map<String, Object>) map;
+    private Map<String, Object> findItemNodeById(Map<String, Object> root, Long itemId) {
+        if (itemId == null) {
+            return Map.of();
+        }
+        Object days = root.get("days");
+        if (!(days instanceof List<?> dayList)) {
+            return Map.of();
+        }
+        for (Object dayObj : dayList) {
+            if (!(dayObj instanceof Map<?, ?> dayMap)) {
+                continue;
+            }
+            Object items = dayMap.get("items");
+            if (!(items instanceof List<?> itemList)) {
+                continue;
+            }
+            for (Object itemObj : itemList) {
+                if (itemObj instanceof Map<?, ?> itemMap && itemMap.get("itemId") != null
+                        && String.valueOf(itemMap.get("itemId")).equals(String.valueOf(itemId))) {
+                    return (Map<String, Object>) itemMap;
                 }
             }
         }
         return Map.of();
+    }
+
+    /** 值非 null 才写入，避免用 null 覆盖模板里的原始值。 */
+    private static void putIfNonNull(Map<String, Object> node, String key, Object value) {
+        if (value != null) {
+            node.put(key, value);
+        }
     }
 
     /**
@@ -352,15 +464,20 @@ public class RepairJobRunner {
      *
      * <p>A 的交接建议「reportSnapshot 用最终行程重算」——这里复用现有编排器，
      * 保证报告与普通校验运行同构。
+     *
+     * <p><b>失败必须抛，不能退化成 {@code {}}</b>：契约要求 Report.reportSnapshot
+     * 至少含 {@code days}；写空对象会让前端拿到一份结构残缺的报告，比任务失败更难排查。
+     * 抛出去后 Runner 会把任务置 FAILED、不产出新 run，调用方能立刻看到 errorCode。
      */
     private String writeReportSnapshot(String repairedSnapshot) {
-        try {
-            ValidationOutcome outcome = orchestrator.validate(repairedSnapshot, StageSink.NOOP);
-            return writeJson(outcome.reportSnapshot());
-        } catch (RuntimeException ex) {
-            log.warn("Repair report snapshot recompute failed, fallback to empty: {}", ex.getMessage());
-            return "{}";
+        ValidationOutcome outcome = orchestrator.validate(repairedSnapshot, StageSink.NOOP);
+        java.util.Map<String, Object> snapshot = outcome.reportSnapshot();
+        if (snapshot == null || snapshot.isEmpty()) {
+            throw new com.journey.api.error.BizException(
+                    com.journey.api.error.ErrorCode.INTERNAL_ERROR,
+                    "修正后报告快照重算结果为空");
         }
+        return writeJson(snapshot);
     }
 
     // ------------------------------------------------------------ 实体映射

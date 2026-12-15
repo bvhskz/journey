@@ -14,6 +14,7 @@ import com.journey.infra.repository.ValidationJobRepository;
 import com.journey.infra.repository.ValidationRunRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -69,15 +70,19 @@ public class RepairJobService {
     private final ValidationRunRepository runRepository;
     private final ValidationJobRepository jobRepository;
     private final RepairJobRunner repairRunner;
+    /** 建任务 / 冲突读回的独立事务 Bean（见 RepairJobCreator 注释）。 */
+    private final RepairJobCreator repairJobCreator;
 
     public RepairJobService(TripRepository tripRepository,
                             ValidationRunRepository runRepository,
                             ValidationJobRepository jobRepository,
-                            RepairJobRunner repairRunner) {
+                            RepairJobRunner repairRunner,
+                            RepairJobCreator repairJobCreator) {
         this.tripRepository = tripRepository;
         this.runRepository = runRepository;
         this.jobRepository = jobRepository;
         this.repairRunner = repairRunner;
+        this.repairJobCreator = repairJobCreator;
     }
 
     /**
@@ -130,12 +135,33 @@ public class RepairJobService {
         assertRepairable(runId, run);
 
         // ---------- 建任务 ----------
-        ValidationJobEntity saved = jobRepository.save(new ValidationJobEntity(
-                tripId, JobType.REPAIR, inputHash, LocalDateTime.now(BUSINESS_ZONE)));
-        log.info("Repair job created id={} tripId={} runId={}", saved.getId(), tripId, runId);
+        //
+        // 并发保护：判定链是「先查幂等 → 再建任务」，多个线程可能在同一步
+        // 都通过查询、各自建 job。V9 的唯一索引负责最终裁决。
+        //
+        // 【关键】冲突后的处理必须在独立事务里做：
+        // saveAndFlush 撞唯一冲突后，当前 Hibernate session 已不可用，
+        // 继续查询或在提交时 flush 都会报
+        //   AssertionFailure: Entry for instance ... has a null identifier
+        // 所以交给 RepairJobCreator（REQUIRES_NEW）：建任务一个独立事务，
+        // 读回已有 job 另一个独立事务，两者与外层无共享 session。
+        Long jobId;
+        try {
+            jobId = repairJobCreator.create(tripId, inputHash);
+        } catch (DataIntegrityViolationException ex) {
+            Long existingId = repairJobCreator
+                    .findExistingId(tripId, inputHash,
+                            LocalDateTime.now(BUSINESS_ZONE).minusDays(1))
+                    .orElse(null);
+            if (existingId == null) {
+                throw ex;
+            }
+            log.info("Repair job concurrent submit collapsed into existing id={} tripId={} runId={}",
+                    existingId, tripId, runId);
+            return new JobAcceptedDto(existingId);
+        }
 
         // 事务提交后再启动异步执行：否则后台线程可能先于提交执行而查不到任务。
-        Long jobId = saved.getId();
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
@@ -174,6 +200,12 @@ public class RepairJobService {
         if (!repairRunner.hasRepairableFails(runId)) {
             throw new BizException(ErrorCode.UNPROCESSABLE,
                     "该运行没有可修正的校验失败项");
+        }
+        // 契约第 5 步的「无可执行动作」也归 42201：用 A 的 RepairPlanner 预规划一次
+        // （只规划不执行），避免任务受理后才以 NO_ACTION 结束。
+        if (!repairRunner.hasExecutableAction(runId)) {
+            throw new BizException(ErrorCode.UNPROCESSABLE,
+                    "该运行没有可执行的修正动作");
         }
     }
 

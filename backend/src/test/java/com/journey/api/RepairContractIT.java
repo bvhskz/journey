@@ -243,14 +243,36 @@ class RepairContractIT {
     // ---------------------------------------------------------------- 工具
 
     private Long createTripAndItems() {
-        // 选下一个周二：陈家祠（B00140B59N）的开放时段不含 weekday=2（周二闭馆），
-        // 从而必然产生 R2.3 FAIL，修正引擎才有可执行动作（MOVE_TO_OPEN 或 DELETE_ITEM）。
+        // 【2 日游 + 周二】构造「有可执行动作」的稳定场景：
+        //
+        //   第 1 天（周二）：陈家祠 —— 开放时段不含 weekday=2（周二闭馆）→ R2.3 FAIL
+        //   第 2 天（周三）：沙面   —— 正常开放
+        //
+        // 这样 MOVE_TO_OPEN 的「与相邻日交换」前置条件成立（dayNo±1 存在且非 fixed_booking），
+        // 引擎有可执行动作，不会在 submit 预检被判 42201。
+        //
+        // 单日行程不行：闭馆日没有相邻日可换，MOVE_TO_OPEN 降级为建议（不可执行），
+        // 预检会正确返回 42201——那本身是 P0-2 要的行为，但不适合当成功路径用例。
         LocalDate nextTuesday = nextWeekday(java.time.DayOfWeek.TUESDAY);
-        var req = new TripCreateReq("广州", nextTuesday, 1, "STANDARD",
-                0, 800, List.of("博物馆"),
-                new com.journey.api.dto.OriginDto("广州南站", 113.269, 22.988), "TRANSIT");
-        Long id = tripAppService.create(req).id();
-        tripItemAppService.updateItems(id, itemsReq(FAIL_TRIGGERING_TIME));
+        Long id = tripAppService.create(new TripCreateReq(
+                "广州", nextTuesday, 2, "STANDARD", 0, 800, List.of(),
+                new com.journey.api.dto.OriginDto("广州南站", 113.269, 22.988), "TRANSIT")).id();
+
+        tripItemAppService.updateItems(id, new TripItemsUpdateReq(
+                List.of(new TripItemsUpdateReq.DayInput(1, "09:00"),
+                        new TripItemsUpdateReq.DayInput(2, "09:00")),
+                List.of(
+                        // 第 1 天（周二）：陈家祠闭馆 → R2.3 FAIL
+                        new TripItemsUpdateReq.ItemInput(
+                                1, 1, "B00140B59N", "陈家祠",
+                                113.245448, 23.12715, "10:00", null, null,
+                                Boolean.FALSE, Boolean.FALSE),
+                        // 第 2 天（周三）：沙面正常开放
+                        new TripItemsUpdateReq.ItemInput(
+                                2, 1, "B0FFHOSSGH", "沙面",
+                                113.243, 23.108, "10:00", null, null,
+                                Boolean.FALSE, Boolean.FALSE)),
+                Boolean.TRUE));
         return id;
     }
 

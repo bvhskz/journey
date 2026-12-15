@@ -33,7 +33,13 @@ public class ScoringPolicyProvider {
         return configService.effective();
     }
 
-    /** 评分策略（A 的 4.5 实现）。 */
+    /**
+     * 评分策略单例。
+     *
+     * <p>作为 {@code @Bean} 暴露，让普通校验（ValidationJobRunner）与修正引擎
+     * （RepairJobRunner）注入同一个实例，保证两次运行的评分口径完全一致。
+     */
+    @org.springframework.context.annotation.Bean
     public ScoringPolicy scoringPolicy() {
         return new ScoringPolicy();
     }

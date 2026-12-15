@@ -195,13 +195,21 @@ public class ValidationJobService {
                 job.getErrorCode());
     }
 
+    /**
+     * 任务摘要文案。
+     *
+     * <p>阶段四 4.3 起同一个接口也承载修正任务（{@code type=REPAIR}），
+     * 文案必须按类型区分，否则修正任务在轮询里会显示成「校验完成」。
+     */
     private String buildSummary(ValidationJobEntity job, Long runId) {
+        boolean repair = job.getType() == JobType.REPAIR;
+        String noun = repair ? "修正" : "校验";
         return switch (job.getStatus()) {
             case QUEUED -> "任务已排队";
-            case RUNNING -> "校验进行中（" + job.getStage() + "）";
-            case DONE -> runId == null ? "校验完成" : "校验完成，runId=" + runId;
+            case RUNNING -> noun + "进行中（" + job.getStage() + "）";
+            case DONE -> runId == null ? noun + "完成" : noun + "完成，runId=" + runId;
             case PARTIAL -> "部分阶段失败，结果可用";
-            case FAILED -> "校验失败，未生成报告";
+            case FAILED -> noun + "失败" + (repair ? "" : "，未生成报告");
             case CANCELLED -> "任务已取消";
         };
     }

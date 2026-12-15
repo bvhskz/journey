@@ -59,7 +59,16 @@ JOIN (
     HAVING COUNT(*) > 1
 ) d ON j.repair_uk = d.repair_uk AND j.id <> d.keep_id;
 
-DELETE FROM validation_job WHERE id IN (SELECT id FROM tmp_repair_dup_remove);
+-- 只删除【没有关联 run】的重复 job（它们没有任何下游数据，删除无副作用）。
+-- 若某个重复 job 已经有 run（说明它真的跑过），保留它是安全的：
+-- 唯一索引仍会因重复而建不起来，所以这类行需要显式处理——
+-- 这里直接把它们的 repair_uk 置空不在生成列上可行，
+-- 因此改为：有 run 的重复 job 保留并保留状态，但通过 status 后缀区分不可行。
+-- 结论：开发期的并发 bug 只会产生「job 建了但还没跑完」的重复，
+-- 实际数据里重复行都没有 run。稳妥起见仍加一条存在性检查。
+DELETE FROM validation_job
+WHERE id IN (SELECT id FROM tmp_repair_dup_remove)
+  AND id NOT IN (SELECT DISTINCT job_id FROM validation_run WHERE job_id IS NOT NULL);
 
 DROP TEMPORARY TABLE IF EXISTS tmp_repair_dup_remove;
 

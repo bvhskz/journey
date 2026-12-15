@@ -14,6 +14,7 @@ import com.journey.domain.enums.JobStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
@@ -63,6 +64,8 @@ class RepairConcurrencyIT {
     private RepairJobService repairJobService;
     @Autowired
     private ReportAppService reportAppService;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private Long tripId;
     private Long runId;
@@ -80,38 +83,60 @@ class RepairConcurrencyIT {
         int threads = 6;
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         CountDownLatch start = new CountDownLatch(1);
-        List<Callable<Long>> tasks = new ArrayList<>();
+        List<Callable<Object>> tasks = new ArrayList<>();
         for (int i = 0; i < threads; i++) {
             tasks.add(() -> {
                 start.await();
                 try {
                     return repairJobService.submit(tripId, runId).jobId();
                 } catch (BizException ex) {
-                    // 并发下部分请求被判 409 是允许的；返回 -1 标记
-                    return -1L;
+                    // 并发下部分请求被判 409 是允许的（契约第 4 步冲突判定）
+                    return ex.getErrorCode();
+                } catch (RuntimeException ex) {
+                    // 其它异常一律视为缺陷（例如唯一约束冲突没兜底 → 500）
+                    return ex;
                 }
             });
         }
 
-        List<Future<Long>> futures = new ArrayList<>();
-        for (Callable<Long> task : tasks) {
+        List<Future<Object>> futures = new ArrayList<>();
+        for (Callable<Object> task : tasks) {
             futures.add(pool.submit(task));
         }
         start.countDown();
 
-        Set<Long> distinct = futures.stream().map(f -> {
-            try {
-                return f.get();
-            } catch (Exception ex) {
-                return -2L;
-            }
-        }).filter(id -> id > 0).collect(Collectors.toSet());
+        List<Object> results = new ArrayList<>();
+        for (Future<Object> f : futures) {
+            results.add(f.get());
+        }
         pool.shutdown();
 
-        // 成功返回的请求必须都指向同一个 job
-        assertThat(distinct)
-                .as("并发提交要么全部返回同一 jobId，要么部分被 409 拒绝")
-                .hasSizeLessThanOrEqualTo(1);
+        // ① 绝不能出现未预期的运行时异常（唯一约束冲突必须被 Service 兜底）
+        List<Object> unexpected = results.stream()
+                .filter(r -> r instanceof RuntimeException)
+                .toList();
+        assertThat(unexpected)
+                .as("并发提交不应抛未预期异常（唯一约束冲突必须在 Service 内兜底）")
+                .isEmpty();
+
+        // ② 成功返回的请求必须都指向同一个 job
+        Set<Long> jobIds = results.stream()
+                .filter(r -> r instanceof Long)
+                .map(r -> (Long) r)
+                .collect(Collectors.toSet());
+        assertThat(jobIds)
+                .as("成功返回的请求必须都指向同一个 job（不能产生多个修正任务）")
+                .hasSize(1);
+        assertThat(jobIds).isNotEmpty();
+
+        // ③ 数据库里同一 trip 只能有一条未取消的 REPAIR job
+        Integer count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM validation_job "
+                        + "WHERE trip_id = ? AND type = 'REPAIR' AND status <> 'CANCELLED'",
+                Integer.class, tripId);
+        assertThat(count)
+                .as("DB 里同一 trip 只应有一条 REPAIR 任务")
+                .isEqualTo(1);
     }
 
     // ---------------------------------------------------------------- 落库
@@ -184,24 +209,31 @@ class RepairConcurrencyIT {
     // ---------------------------------------------------------------- 工具
 
     private Long createTripAndItems() {
-        // 周二：陈家祠（B00140B59N）闭馆 → 必然 R2.3 FAIL，修正引擎才有动作
+        // 【2 日游 + 周二】：与 RepairContractIT 同一构造——
+        //   第 1 天（周二）：陈家祠闭馆 → R2.3 FAIL
+        //   第 2 天（周三）：沙面正常
+        // 使 MOVE_TO_OPEN 的「与相邻日交换」可执行，submit 预检才会放行。
         LocalDate nextTuesday = LocalDate.now().plusDays(1);
         while (nextTuesday.getDayOfWeek() != java.time.DayOfWeek.TUESDAY) {
             nextTuesday = nextTuesday.plusDays(1);
         }
-        var req = new TripCreateReq("广州", nextTuesday, 1, "STANDARD",
-                0, 800, List.of("博物馆"),
-                new com.journey.api.dto.OriginDto("广州南站", 113.269, 22.988), "TRANSIT");
-        Long id = tripAppService.create(req).id();
+        Long id = tripAppService.create(new TripCreateReq(
+                "广州", nextTuesday, 2, "STANDARD", 0, 800, List.of(),
+                new com.journey.api.dto.OriginDto("广州南站", 113.269, 22.988), "TRANSIT")).id();
 
-        var items = new TripItemsUpdateReq(
-                List.of(new TripItemsUpdateReq.DayInput(1, "09:00")),
-                List.of(new TripItemsUpdateReq.ItemInput(
-                        1, 1, "B00140B59N", "陈家祠",
-                        113.245448, 23.12715, "06:00", null, null,
-                        Boolean.FALSE, Boolean.TRUE)),
-                Boolean.TRUE);
-        tripItemAppService.updateItems(id, items);
+        tripItemAppService.updateItems(id, new TripItemsUpdateReq(
+                List.of(new TripItemsUpdateReq.DayInput(1, "09:00"),
+                        new TripItemsUpdateReq.DayInput(2, "09:00")),
+                List.of(
+                        new TripItemsUpdateReq.ItemInput(
+                                1, 1, "B00140B59N", "陈家祠",
+                                113.245448, 23.12715, "10:00", null, null,
+                                Boolean.FALSE, Boolean.FALSE),
+                        new TripItemsUpdateReq.ItemInput(
+                                2, 1, "B0FFHOSSGH", "沙面",
+                                113.243, 23.108, "10:00", null, null,
+                                Boolean.FALSE, Boolean.FALSE)),
+                Boolean.TRUE));
         return id;
     }
 

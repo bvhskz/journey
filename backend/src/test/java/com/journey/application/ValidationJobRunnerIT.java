@@ -100,8 +100,15 @@ class ValidationJobRunnerIT {
         // 2.7：报告快照与数据源版本必须落库
         assertThat(run.getReportSnapshot()).isNotNull().contains("days");
         assertThat(run.getDatasourceVersions()).isNotNull().contains("ruleset");
-        // 2.7 仍不评分
-        assertThat(run.getScore()).isNull();
+        // 阶段四 4.3（评审 P1-5）：普通校验 run 也写 score / status，
+// 用 A 的 ScoringPolicy 与修正引擎同一口径；iterations 保持 0。
+        assertThat(run.getScore())
+                .as("普通校验也必须有评分（0–100）")
+                .isNotNull()
+                .isBetween(0, 100);
+        assertThat(run.getStatus())
+                .as("普通校验按是否存在 fail 判定收敛状态")
+                .isNotNull();
         assertThat(run.getIterations()).isZero();
     }
 
