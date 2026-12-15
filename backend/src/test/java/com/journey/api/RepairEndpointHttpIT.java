@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDate;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -235,6 +236,60 @@ class RepairEndpointHttpIT {
         // 把创建时间回拨 20 秒，模拟超出 10 秒幂等窗口
         jdbc.update("UPDATE validation_job SET created_at = DATE_SUB(created_at, INTERVAL ? SECOND) "
                 + "WHERE id = ?", 20, firstJobId.longValue());
+
+        mockMvc.perform(post("/api/trips/" + tripId + "/repair")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(40901));
+    }
+
+    /** 同一行程的不同 run 各自可受理修正（幂等键按 runId 隔离）→ 202 + 新 jobId。 */
+    @Test
+    void differentRunReturns202() throws Exception {
+        // 同一行程再跑一次校验，得到第二个 run
+        Long secondRunId = runValidationAndGetRunId();
+        assertThat(secondRunId).as("第二次校验应产生新 run").isNotEqualTo(runId);
+
+        var first = mockMvc.perform(post("/api/trips/" + tripId + "/repair")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"runId\": " + runId + "}"))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        Number firstJobId = com.jayway.jsonpath.JsonPath.read(
+                first.getResponse().getContentAsString(), "$.data.jobId");
+        awaitJobTerminal(firstJobId.longValue());
+
+        var second = mockMvc.perform(post("/api/trips/" + tripId + "/repair")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"runId\": " + secondRunId + "}"))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        Number secondJobId = com.jayway.jsonpath.JsonPath.read(
+                second.getResponse().getContentAsString(), "$.data.jobId");
+        assertThat(secondJobId.longValue())
+                .as("不同 run 应产生不同的修正任务")
+                .isNotEqualTo(firstJobId.longValue());
+    }
+
+    /** 修正任务失败（job FAILED）后，窗口外再次提交同一 run → 40901（同一 run 只受理一次）。 */
+    @Test
+    void failedRepairJobResubmitReturns409() throws Exception {
+        String body = "{\"runId\": " + runId + "}";
+        var first = mockMvc.perform(post("/api/trips/" + tripId + "/repair")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        Number jobId = com.jayway.jsonpath.JsonPath.read(
+                first.getResponse().getContentAsString(), "$.data.jobId");
+        awaitJobTerminal(jobId.longValue());
+
+        // 用 DB 将任务置为 FAILED 并回拨创建时间（模拟执行失败后的窗口外重试）
+        jdbc.update("UPDATE validation_job SET status = 'FAILED', error_code = '50001', "
+                + "created_at = DATE_SUB(created_at, INTERVAL ? SECOND) WHERE id = ?",
+                20, jobId.longValue());
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM validation_job WHERE id = ?", String.class, jobId.longValue()))
+                .isEqualTo("FAILED");
 
         mockMvc.perform(post("/api/trips/" + tripId + "/repair")
                         .contentType(MediaType.APPLICATION_JSON).content(body))

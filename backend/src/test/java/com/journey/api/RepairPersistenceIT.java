@@ -264,10 +264,15 @@ class RepairPersistenceIT {
      */
     @Test
     void rejectedTraceRoundsAreVisible() throws Exception {
-        JobAcceptedDto accepted = repairJobService.submit(tripId, runId);
+        // 真实降级场景：周二闭馆的固定预约项（MOVE_TO_OPEN 降级建议）+ 同日跨度超限（DELETE_ITEM 可执行）。
+        // 实测轨迹包含 accepted=false（固定预约不可移动）与 accepted=true（删除非必去项）。
+        Long rejectedTripId = createRejectedTraceTrip();
+        Long rejectedRunId = runValidationAndGetRunId(rejectedTripId);
+
+        JobAcceptedDto accepted = repairJobService.submit(rejectedTripId, rejectedRunId);
         Long newRunId = awaitRepairDone(accepted.jobId());
 
-        ReportDto report = reportAppService.getReport(tripId, newRunId);
+        ReportDto report = reportAppService.getReport(rejectedTripId, newRunId);
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "SELECT iteration, action_code, accepted, reason "
                         + "FROM repair_trace WHERE run_id = ? ORDER BY iteration ASC, id ASC",
@@ -285,9 +290,55 @@ class RepairPersistenceIT {
                 .filter(t -> !t.accepted())
                 .count();
 
+        assertThat(rejectedInDb)
+                .as("真实降级场景必须产生 accepted=false 轨迹")
+                .isGreaterThan(0);
         assertThat(rejectedInApi)
                 .as("accepted=false 的轮次必须原样出现在 API 结果里（库内 %d 条）", rejectedInDb)
                 .isEqualTo(rejectedInDb);
+        report.repairTrace().stream()
+                .filter(t -> !t.accepted())
+                .findFirst()
+                .ifPresent(t -> {
+                    assertThat(t.actionCode()).as("降级轮也必须带动作码").isNotNull();
+                    assertThat(t.reason()).as("降级轮必须带原因").isNotBlank();
+                });
+    }
+
+    /**
+     * 构造稳定产生 accepted=false 的真实场景：
+     * 周二闭馆的陈家祠固定预约（MOVE_TO_OPEN 降级为建议）+ 广州塔 19:00 导致同日跨度超限
+     * （DELETE_ITEM 可执行，删除非必去项）。
+     */
+    private Long createRejectedTraceTrip() {
+        LocalDate nextTuesday = LocalDate.now().plusDays(1);
+        while (nextTuesday.getDayOfWeek() != java.time.DayOfWeek.TUESDAY) {
+            nextTuesday = nextTuesday.plusDays(1);
+        }
+        Long id = tripAppService.create(new com.journey.api.dto.TripCreateReq(
+                "广州", nextTuesday, 1, "STANDARD", 0, 800, List.of(),
+                new com.journey.api.dto.OriginDto("广州南站", 113.269, 22.988), "TRANSIT")).id();
+        tripItemAppService.updateItems(id, new com.journey.api.dto.TripItemsUpdateReq(
+                List.of(new com.journey.api.dto.TripItemsUpdateReq.DayInput(1, "09:00")),
+                List.of(
+                        new com.journey.api.dto.TripItemsUpdateReq.ItemInput(
+                                1, 1, "B00140B59N", "陈家祠",
+                                113.245448, 23.12715, "10:30", null, null,
+                                Boolean.TRUE, Boolean.FALSE),
+                        new com.journey.api.dto.TripItemsUpdateReq.ItemInput(
+                                1, 2, "B0IUPDSJHU", "永庆坊",
+                                113.237495, 23.114821, null, null, null,
+                                Boolean.FALSE, Boolean.FALSE),
+                        new com.journey.api.dto.TripItemsUpdateReq.ItemInput(
+                                1, 3, "B0FFHOSSGH", "沙面",
+                                113.244611, 23.108002, "10:00", null, null,
+                                Boolean.FALSE, Boolean.FALSE),
+                        new com.journey.api.dto.TripItemsUpdateReq.ItemInput(
+                                1, 4, "B00140WBI1", "广州塔",
+                                113.324521, 23.106428, "19:00", null, null,
+                                Boolean.FALSE, Boolean.FALSE)),
+                Boolean.TRUE));
+        return id;
     }
 
     // ---------------------------------------------------------------- 工具
@@ -340,7 +391,11 @@ class RepairPersistenceIT {
     }
 
     private Long runValidationAndGetRunId() {
-        JobAcceptedDto accepted = validationJobService.submit(tripId, Boolean.TRUE);
+        return runValidationAndGetRunId(tripId);
+    }
+
+    private Long runValidationAndGetRunId(Long id) {
+        JobAcceptedDto accepted = validationJobService.submit(id, Boolean.TRUE);
         long deadline = System.currentTimeMillis() + 60_000;
         while (System.currentTimeMillis() < deadline) {
             var status = validationJobService.getJob(accepted.jobId());

@@ -52,7 +52,8 @@ public class RepairJobCreator {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Long create(Long tripId, String inputHash) {
         ValidationJobEntity saved = jobRepository.saveAndFlush(new ValidationJobEntity(
-                tripId, JobType.REPAIR, inputHash, LocalDateTime.now()));
+                tripId, JobType.REPAIR, inputHash,
+                LocalDateTime.now(RepairJobService.BUSINESS_ZONE)));
         log.info("Repair job created id={} tripId={}", saved.getId(), tripId);
         return saved.getId();
     }
