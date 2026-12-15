@@ -152,6 +152,11 @@ async function startValidation(force = false): Promise<number> {
 async function loadReport(runId?: number) {
     if (!state.tripId) return
     const report = await getReport(state.tripId, runId)
+    setCurrentReport(report)
+}
+
+// 直接把报告设为当前报告（修正终态切换最新 run 用，避免重复网络请求）
+function setCurrentReport(report: Report) {
     state.report = report
     state.findings = report.findings ?? []
     state.days = parseDays(report)
@@ -216,6 +221,7 @@ export function useTripStore() {
         ensureTrip,
         startValidation,
         loadReport,
+        setCurrentReport,
         ensureReport,
         pollJob,
         isTerminal,

@@ -26,6 +26,14 @@ export function submitValidation(
     })
 }
 
+// 修正任务：202，body { runId }（base run）；服务端预检 42201 已收敛 / 40901 已有任务
+export function submitRepair(tripId: number, runId: number): Promise<JobAccepted> {
+    return request<JobAccepted>(`/api/trips/${tripId}/repair`, {
+        method: 'POST',
+        body: JSON.stringify({ runId }),
+    })
+}
+
 export function getValidationJob(jobId: number): Promise<JobStatusDto> {
     return request<JobStatusDto>(`/api/validation-jobs/${jobId}`)
 }

@@ -1,24 +1,43 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import type { components } from '@/api/types.gen'
+import { getReport } from '@/api/validation'
 import { useTripStore } from '@/store/trip'
 import { LEVEL_LABEL, LEVEL_TAG } from '@/constants'
 import type { Finding } from '@/constants'
-import { MOCK_REPORT, SHOW_SAMPLE_REPORT } from '@/demo/samples'
+import RepairTraceTable from '@/components/RepairTraceTable.vue'
 
 type Report = components['schemas']['Report']
 
+const route = useRoute()
 const router = useRouter()
 const { state, ensureReport } = useTripStore()
 
-const mockReport = ref<Report | null>(null)
+const queryReport = ref<Report | null>(null)
 const loading = ref(false)
 
-// 有真实报告用真实的；mock 只在手动点「载入示例报告」时兜底
-const report = computed<Report | null>(() => state.report ?? mockReport.value)
+// 优先级：?runId= 指定的旧 run > store 当前报告（最新 run）
+const report = computed<Report | null>(() => queryReport.value ?? state.report)
+
+async function loadQueryRun(runId: number) {
+  if (!state.tripId) return
+  loading.value = true
+  try {
+    queryReport.value = await getReport(state.tripId, runId)
+  } catch { /* http.ts 已 toast；落到空态 */ }
+  loading.value = false
+}
 
 onMounted(async () => {
+  // ?runId= 旧 run 查看：按 runId 拉取；同时初始化最新报告，
+  // 保证「回到最新」时不落空态
+  const qRunId = Number(route.query.runId)
+  if (Number.isFinite(qRunId) && qRunId > 0 && state.tripId) {
+    if (!state.report) await ensureReport()
+    await loadQueryRun(qRunId)
+    return
+  }
   if (state.report) return
   loading.value = true
   try {
@@ -28,8 +47,26 @@ onMounted(async () => {
   }
 })
 
-function loadMock() {
-  mockReport.value = MOCK_REPORT
+// 同一页面内 route.query.runId 变化时重新拉取
+watch(() => route.query.runId, (v) => {
+  const n = Number(v)
+  if (Number.isFinite(n) && n > 0) {
+    loadQueryRun(n)
+  } else if (queryReport.value) {
+    queryReport.value = null
+  }
+})
+
+// 「回到最新」：清 query 并拉取最新 run（store 为空时兜底拉取），避免空态
+async function backToLatest() {
+  queryReport.value = null
+  if (route.query.runId != null) {
+    router.replace({ path: '/report' })
+  }
+  if (!state.report) {
+    loading.value = true
+    try { await ensureReport() } finally { loading.value = false }
+  }
 }
 
 // ---------------------------------------------------------------- 版本块六项
@@ -117,6 +154,13 @@ function itemLabel(f: Finding): string {
   return orderNo === 0 ? '当天整体' : `第 ${orderNo} 项`
 }
 
+// 实际扣分：封顶行 / unknown / N-A 为 0，其余等于原始 penalty
+function actualPenaltyOf(f: Finding): number {
+  if (f.level === 'UNKNOWN' || f.level === 'NA') return 0
+  if (f.capped === true) return 0
+  return f.penalty ?? 0
+}
+
 function evidenceText(f: Finding): string {
   try {
     return JSON.stringify(f.evidence ?? {})
@@ -130,7 +174,7 @@ function evidenceText(f: Finding): string {
   <div class="report-wrap" v-loading="loading">
     <div class="panel-head">
       <h1>校验报告</h1>
-      <p>本次运行的只读快照；评分与修正轨迹在阶段四接入</p>
+      <p>本次运行的只读快照；<template v-if="queryReport">正在查看旧 Run #{{ queryReport.runId }}（<el-button link type="primary" size="small" @click="backToLatest">回到最新</el-button>）</template><template v-else>当前为最新 run</template></p>
     </div>
 
     <!-- 空态 -->
@@ -138,7 +182,6 @@ function evidenceText(f: Finding): string {
       <p>还没有可查看的校验报告</p>
       <div class="empty-ops">
         <el-button type="primary" @click="router.push('/workspace/step1')">返回工作区</el-button>
-        <el-button v-if="SHOW_SAMPLE_REPORT" @click="loadMock">载入示例报告</el-button>
       </div>
     </div>
 
@@ -155,11 +198,11 @@ function evidenceText(f: Finding): string {
           </div>
           <div class="meta-item">
             <span class="meta-label">可行性评分</span>
-            <span class="meta-value">{{ report.score ?? '—（阶段四接入）' }}</span>
+            <span class="meta-value">{{ report.score ?? '—' }}</span>
           </div>
           <div class="meta-item">
             <span class="meta-label">收敛状态</span>
-            <span class="meta-value">{{ report.status ?? '—（阶段四接入）' }}</span>
+            <span class="meta-value">{{ report.status ?? '—' }}</span>
           </div>
         </div>
       </div>
@@ -175,11 +218,17 @@ function evidenceText(f: Finding): string {
       </div>
 
       <div class="card">
-        <div class="card-title">评分与修正（占位）</div>
-        <div class="placeholder-grid">
-          <div class="ph">评分区 · 阶段四 M5</div>
-          <div class="ph">扣分账本 · 阶段四 M5</div>
-          <div class="ph">修正轨迹 · 阶段四 M5</div>
+        <div class="card-title">评分与修正</div>
+        <div class="score-line">
+          <span class="score-big">{{ report.score ?? '—' }}<span class="denom">/100</span></span>
+          <el-tag v-if="report.status === 'CONVERGED'" type="success" effect="dark">已收敛 CONVERGED</el-tag>
+          <el-tag v-else-if="report.status === 'NOT_CONVERGED'" type="danger" effect="dark">未收敛 NOT_CONVERGED</el-tag>
+          <el-tag v-else type="info">待评分</el-tag>
+          <span class="sub">修正迭代 {{ report.iterations ?? 0 }} 次</span>
+        </div>
+        <div class="trace-block">
+          <div class="trace-title">自动修正轨迹</div>
+          <RepairTraceTable :trace="report.repairTrace ?? []" />
         </div>
       </div>
 
@@ -191,7 +240,7 @@ function evidenceText(f: Finding): string {
             <b>{{ f.ruleCode }}</b>
             <span class="sub">v{{ f.ruleVersion }}</span>
             <span class="sub">{{ itemLabel(f) }}</span>
-            <span class="penalty">扣分 {{ f.penalty }}</span>
+            <span class="penalty">扣分 {{ actualPenaltyOf(f) }}<el-tag v-if="f.level !== 'UNKNOWN' && f.level !== 'NA' && f.capped === true" size="small" type="info" style="margin-left:6px">已封顶</el-tag></span>
           </div>
           <div v-if="unknownReason(f)" class="unknown">
             未知原因：{{ unknownReason(f) }}
@@ -209,7 +258,7 @@ function evidenceText(f: Finding): string {
             <el-tag :type="LEVEL_TAG[f.level]" size="small">{{ LEVEL_LABEL[f.level] }}</el-tag>
             <b>{{ f.ruleCode }}</b>
             <span class="sub">v{{ f.ruleVersion }}</span>
-            <span class="penalty">扣分 {{ f.penalty }}</span>
+            <span class="penalty">扣分 {{ actualPenaltyOf(f) }}<el-tag v-if="f.level !== 'UNKNOWN' && f.level !== 'NA' && f.capped === true" size="small" type="info" style="margin-left:6px">已封顶</el-tag></span>
           </div>
           <div v-if="unknownReason(f)" class="unknown">未知原因：{{ unknownReason(f) }}</div>
           <div class="finding-line">证据：<code>{{ evidenceText(f) }}</code></div>
@@ -245,6 +294,11 @@ function evidenceText(f: Finding): string {
 .ver-value { font-size: 13px; word-break: break-all; }
 .placeholder-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
 .ph { border: 1px dashed var(--el-border-color, #dcdfe6); border-radius: 6px; padding: 24px 12px; text-align: center; font-size: 12px; color: var(--color-info, #909399); }
+.score-line { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.score-big { font-size: 32px; font-weight: 700; }
+.denom { font-size: 14px; color: var(--color-info, #909399); margin-left: 2px; }
+.trace-block { border-top: 1px solid var(--el-border-color-lighter, #f0f2f5); padding-top: 12px; }
+.trace-title { font-weight: 600; font-size: 13px; margin-bottom: 8px; }
 .finding { border-top: 1px solid var(--el-border-color-lighter, #f0f2f5); padding: 10px 0; }
 .finding:first-of-type { border-top: none; }
 .finding-head { display: flex; align-items: center; gap: 8px; }
