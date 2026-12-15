@@ -55,6 +55,7 @@ class B46ReplayTest {
 
     private static JsonNode samples;
     private static JsonNode candidates;
+    private static JsonNode tagMapping;
     private static Map<String, Integer> penalty;
     private static Set<String> tripRules;
     private static Set<String> autoActions;
@@ -66,6 +67,7 @@ class B46ReplayTest {
         JsonMapper mapper = JsonMapper.builder().build();
         samples = read(mapper, "repair_samples.json");
         candidates = read(mapper, "replacement_candidates.json");
+        tagMapping = read(mapper, "tag_mapping.json");
         JsonNode meta = samples.path("_meta");
         penalty = new HashMap<>(DEF_PENALTY);
         for (Map.Entry<String, JsonNode> e : meta.path("penaltyTable").properties()) {
@@ -426,6 +428,23 @@ class B46ReplayTest {
         assertThat(errs).as("B-4.6 样本必须使用契约结构（P0-4）").isEmpty();
     }
 
+    /** B-4.6 补修：tags 来源同 TagMapping（poiTags 优先→categoryTags→空）。 */
+    private static List<String> expectedTags(String poiId, String cat) {
+        JsonNode byPoi = tagMapping.path("poiTags").get(poiId);
+        if (byPoi != null && byPoi.isArray() && !byPoi.isEmpty()) {
+            List<String> out = new ArrayList<>();
+            byPoi.forEach(n -> out.add(n.asString()));
+            return out;
+        }
+        JsonNode byCat = tagMapping.path("categoryTags").get(cat);
+        if (byCat != null && byCat.isArray() && !byCat.isEmpty()) {
+            List<String> out = new ArrayList<>();
+            byCat.forEach(n -> out.add(n.asString()));
+            return out;
+        }
+        return List.of();
+    }
+
     @Test
     void replacementCandidatesMeetConstraints() {
         List<String> errs = new ArrayList<>();
@@ -467,6 +486,28 @@ class B46ReplayTest {
                 if (!c.path("verify").path("r11").asString().equals("PASS")
                         || !c.path("verify").path("r12").asString().equals("PASS")) {
                     errs.add(cname + ": 验证口径非 PASS");
+                }
+                // B-4.6 补修：tags 必须字符串数组、按 tag_mapping 策略、非 fixed 非空
+                JsonNode tags = c.path("tags");
+                if (!tags.isArray()) {
+                    errs.add(cname + ": tags 非字符串数组");
+                } else {
+                    for (JsonNode tag : tags) {
+                        if (!tag.isString()) {
+                            errs.add(cname + ": tags 含非字符串元素");
+                        }
+                    }
+                    List<String> want = expectedTags(c.path("amapPoiId").asString(),
+                            c.path("categoryRuleKey").asString());
+                    List<String> actual = new ArrayList<>();
+                    tags.forEach(n -> actual.add(n.asString()));
+                    if (!actual.equals(want)) {
+                        errs.add(cname + ": tags 与 tag_mapping 策略不一致（" + actual + " != " + want + "）");
+                    }
+                    if (t.path("eligibility").path("replaceable").asBoolean()
+                            && tags.isEmpty()) {
+                        errs.add(cname + ": 自动可替换候选 tags 不可为空");
+                    }
                 }
             }
             if (tg.path("fixedBooking").asBoolean()

@@ -4,8 +4,10 @@
     "built_by": "B（陈俊铭）",
     "built_at": "2026-12-14",
     "ruleset_version": "1.0.0",
-    "schema": "target{dayNo,orderNo,poiId,poiName,categoryRuleKey,mustVisit,fixedBooking} + eligibility{replaceable,deletable,note} + candidates[2]{rank,poiKey,amapPoiId,name,city,categoryRuleKey,lng,lat,coordSource,durationMin,environment,priceMin,priceMax,closedWeekdays,openCoversWeekend,source,verify}",
+    "schema": "target{dayNo,orderNo,poiId,poiName,categoryRuleKey,mustVisit,fixedBooking} + eligibility{replaceable,deletable,note} + candidates[2]{rank,poiKey,amapPoiId,name,city,categoryRuleKey,tags,lng,lat,coordSource,durationMin,environment,priceMin,priceMax,closedWeekdays,openCoversWeekend,source,verify}",
+    "tagsPolicy": "tags 为字符串数组；来源同 data/tag_mapping.json：poiTags 非空取 poiTags，否则按 categoryRuleKey 取 categoryTags，皆空为 []；museum_art→[博物馆]、historic_street→[历史街区]、garden_park→[自然风光]、temple_tower→[历史建筑,宗教]；石室圣心 B00140UHIZ 由 poiTags 命中同值。",
     "constraints": [
+      "tags 必须为字符串数组；自动可替换候选（非 fixedBooking）tags 必须非空",
       "候选均为真实高德 POI，坐标/id 取自仓库已核实数据；同类同城，替换后 R1.1/R1.2 预期 PASS",
       "候选不在演示行程 7 项内；候选池可被多个目标复用（同一真实 POI 可作多处替换）",
       "mustVisit：可替换、不可删除；fixedBooking：自动修正不得替换/删除，候选仅人工降级建议",
@@ -42,6 +44,9 @@
           "name": "广东美术馆",
           "city": "广州",
           "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆"
+          ],
           "lng": 113.307228,
           "lat": 23.10795,
           "coordSource": "高德实测坐标",
@@ -67,6 +72,9 @@
           "name": "广州艺术博物院",
           "city": "广州",
           "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆"
+          ],
           "lng": 113.326168,
           "lat": 23.101076,
           "coordSource": "高德实测坐标",
@@ -110,6 +118,9 @@
           "name": "荔枝湾",
           "city": "广州",
           "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区"
+          ],
           "lng": 113.235137,
           "lat": 23.119583,
           "coordSource": "高德实测坐标",
@@ -133,6 +144,9 @@
           "name": "新河浦历史街区",
           "city": "广州",
           "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区"
+          ],
           "lng": 113.297486,
           "lat": 23.120275,
           "coordSource": "高德实测坐标",
@@ -174,6 +188,9 @@
           "name": "新河浦历史街区",
           "city": "广州",
           "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区"
+          ],
           "lng": 113.297486,
           "lat": 23.120275,
           "coordSource": "高德实测坐标",
@@ -197,6 +214,9 @@
           "name": "荔枝湾",
           "city": "广州",
           "categoryRuleKey": "historic_street",
+          "tags": [
+            "历史街区"
+          ],
           "lng": 113.235137,
           "lat": 23.119583,
           "coordSource": "高德实测坐标",
@@ -238,6 +258,10 @@
           "name": "六榕寺",
           "city": "广州",
           "categoryRuleKey": "temple_tower",
+          "tags": [
+            "历史建筑",
+            "宗教"
+          ],
           "lng": 113.260083,
           "lat": 23.127887,
           "coordSource": "高德实测坐标",
@@ -261,6 +285,10 @@
           "name": "石室圣心大教堂",
           "city": "广州",
           "categoryRuleKey": "temple_tower",
+          "tags": [
+            "历史建筑",
+            "宗教"
+          ],
           "lng": 113.251,
           "lat": 23.118,
           "coordSource": "演示估算坐标（见 violation_samples.json），非高德实测；仅人工降级建议，需人工重新预约",
@@ -304,6 +332,9 @@
           "name": "黄埔军校旧址",
           "city": "广州",
           "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆"
+          ],
           "lng": 113.42471,
           "lat": 23.086062,
           "coordSource": "高德实测坐标",
@@ -329,6 +360,9 @@
           "name": "广东美术馆",
           "city": "广州",
           "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆"
+          ],
           "lng": 113.307228,
           "lat": 23.10795,
           "coordSource": "高德实测坐标",
@@ -372,6 +406,9 @@
           "name": "广州艺术博物院",
           "city": "广州",
           "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆"
+          ],
           "lng": 113.326168,
           "lat": 23.101076,
           "coordSource": "高德实测坐标",
@@ -397,6 +434,9 @@
           "name": "黄埔军校旧址",
           "city": "广州",
           "categoryRuleKey": "museum_art",
+          "tags": [
+            "博物馆"
+          ],
           "lng": 113.42471,
           "lat": 23.086062,
           "coordSource": "高德实测坐标",
@@ -440,6 +480,9 @@
           "name": "流花湖公园",
           "city": "广州",
           "categoryRuleKey": "garden_park",
+          "tags": [
+            "自然风光"
+          ],
           "lng": 113.251095,
           "lat": 23.137289,
           "coordSource": "高德实测坐标",
@@ -463,6 +506,9 @@
           "name": "海心沙",
           "city": "广州",
           "categoryRuleKey": "garden_park",
+          "tags": [
+            "自然风光"
+          ],
           "lng": 113.325151,
           "lat": 23.111694,
           "coordSource": "高德实测坐标",
