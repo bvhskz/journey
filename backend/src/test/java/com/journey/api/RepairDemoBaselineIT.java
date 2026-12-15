@@ -189,7 +189,7 @@ class RepairDemoBaselineIT {
      * 这条链路语义——护栏拒绝不等于任务失败。
      */
     @Test
-    void notConvergedStillProducesNewRun() throws Exception {
+    void repairStillProducesNewRunRegardlessOfStatus() throws Exception {
         // 单日 + 周三（石室圣心正常开放，但请求在午休断档）→ MOVE_TO_OPEN 可执行
         Long tripId = createC03Trip();
         Long baselineRunId = runValidationAndGetRunId(tripId);
@@ -222,7 +222,7 @@ class RepairDemoBaselineIT {
             nextWed = nextWed.plusDays(1);
         }
         Long id = tripAppService.create(new com.journey.api.dto.TripCreateReq(
-                "广州", nextWed, 1, "STANDARD", 0, 800, List.of(),
+                "广州", nextWed, 1, "STANDARD", 0, 800, List.of("历史建筑"),
                 new com.journey.api.dto.OriginDto("广州南站", 113.269, 22.988), "TRANSIT")).id();
 
         tripItemAppService.updateItems(id, new com.journey.api.dto.TripItemsUpdateReq(
