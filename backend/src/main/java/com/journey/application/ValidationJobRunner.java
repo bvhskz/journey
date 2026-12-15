@@ -144,18 +144,29 @@ public class ValidationJobRunner {
             run.setReportSnapshot(writeJson(outcome.reportSnapshot()));
             run.setDatasourceVersions(writeJson(outcome.datasourceVersions()));
 
-            // 阶段四 4.3（评审 P1-5）：普通校验 run 也写 score / status。
+            // 阶段四 4.3（评审 P1-5 / P1-A）：普通校验 run 也写 score / status，
+            // 并且把封顶标记（capped）回填到落库的 findings。
             //
             // 契约 v4 Report 描述：score = round(clamp(100 − ΣcappedPenalty, 0, 100))，
             // status = 是否存在 fail → CONVERGED / NOT_CONVERGED。
-            // 用 A 的 ScoringPolicy 计算，保证与修正引擎完全同一口径；
-            // iterations 保持 0（普通校验没有迭代）。
+            //
+            // 【为什么必须先 applyCaps 再算分/落库】
+            // ScoringPolicy.metrics() 内部会按 cap 规则（同规则同日最多 N 条计分）
+            // 自行封顶来算 score，但它【不改动传入的 findings】。若直接把未封顶的
+            // findings 落库，会出现「分数按封顶后算，findings[].capped 却全是 false」
+            // 的不一致——C 的 4.7 报告页要按 capped 标注「已封顶」，会拿不到正确标记。
+            //
+            // 所以统一走：
+            //   applyCaps(原始 findings) → 得到带 capped 标记的列表
+            //   → 该列表既用于落库、也用于 metrics 算分
+            // 与 A 的修正引擎（RepairEngine 内部同样先 applyCaps）完全同口径。
             //
             // 为什么必须在 4.3 接入：C 的 4.7 要在报告页展示「修正前后对比」，
             // 没有基线 run 的 score/status 就无法对比，不能留成无主项。
-            List<Finding> domainFindings = outcome.findings().stream()
-                    .map(ValidationJobRunner::toDomainFinding)
-                    .toList();
+            List<Finding> domainFindings = scoringPolicy.applyCaps(
+                    outcome.findings().stream()
+                            .map(ValidationJobRunner::toDomainFinding)
+                            .toList());
             RepairMetrics metrics = scoringPolicy.metrics(domainFindings);
             run.setScore(metrics.score());
             run.setStatus(metrics.failCount() == 0
@@ -163,9 +174,9 @@ public class ValidationJobRunner {
             run.setIterations(0);
             ValidationRunEntity savedRun = runRepository.save(run);
 
-            List<FindingDto> findings = outcome.findings();
-            List<ValidationFindingEntity> entities = new ArrayList<>(findings.size());
-            for (FindingDto finding : findings) {
+            // 落库用 applyCaps 之后的列表（capped 已回填），保证与 score 自洽
+            List<ValidationFindingEntity> entities = new ArrayList<>(domainFindings.size());
+            for (Finding finding : domainFindings) {
                 entities.add(toFindingEntity(savedRun.getId(), finding));
             }
             if (!entities.isEmpty()) {
@@ -222,6 +233,34 @@ public class ValidationJobRunner {
                 dto.penalty() == null ? 0 : dto.penalty(),
                 Boolean.TRUE.equals(dto.capped()),
                 dto.durationSource());
+    }
+
+    /**
+     * 领域 {@link Finding} → 实体。
+     *
+     * <p>用于 4.3 之后「先 applyCaps 再落库」的路径：capped 标记由
+     * {@link com.journey.domain.validation.repair.ScoringPolicy#applyCaps} 回填，
+     * 与算分所用的列表是同一份，保证 findings[].capped 与 score 自洽（评审 P1-A）。
+     */
+    private ValidationFindingEntity toFindingEntity(Long runId, Finding finding) {
+        com.journey.domain.validation.model.ItemRef ref = finding.itemRef();
+        // 实体字段是 RuleCode 枚举（列上挂了 RuleCodeConverter，落库为契约字符串如 R2.3），
+        // 所以这里直接传枚举，不要再转 String。
+        String ruleVersion = finding.ruleVersion() == null
+                ? orchestrator.rulesetVersion() : finding.ruleVersion();
+        return new ValidationFindingEntity(
+                runId,
+                null,
+                ref == null ? null : ref.dayNo(),
+                ref == null ? null : ref.orderNo(),
+                finding.ruleCode(),
+                ruleVersion,
+                finding.level(),
+                writeEvidence(finding.evidence()),
+                finding.suggestion(),
+                finding.penalty(),
+                finding.capped(),
+                finding.durationSource());
     }
 
     private ValidationFindingEntity toFindingEntity(Long runId, FindingDto dto) {

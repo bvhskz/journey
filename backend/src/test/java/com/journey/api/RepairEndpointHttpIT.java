@@ -57,6 +57,9 @@ class RepairEndpointHttpIT {
     private ValidationJobService validationJobService;
     @Autowired
     private RepairJobService repairJobService;
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
+
 
     private Long tripId;
     private Long runId;
@@ -174,6 +177,69 @@ class RepairEndpointHttpIT {
                         .content("{\"runId\": " + singleDayRun + "}"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.status").value(42201));
+    }
+
+
+    // ---------------------------------------------------------------- P1-B 补充
+
+    /** HTTP 越权：run 属于别的行程 → 40401（不暴露 run 是否存在）。 */
+    @Test
+    void runBelongingToAnotherTripReturns404() throws Exception {
+        Long otherTrip = createTwoDayTrip();
+        Long otherRun = runValidationAndGetRunId(otherTrip);
+
+        mockMvc.perform(post("/api/trips/" + tripId + "/repair")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"runId\": " + otherRun + "}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(40401));
+    }
+
+    /**
+     * 10 秒内重复提交、且首个任务仍在 RUNNING → 仍返回同一 jobId。
+     *
+     * <p>契约规定「10 秒幂等」必须先于「已有运行中任务 → 409」，
+     * 否则用户双击时会先撞 409 而不是拿到同一个任务。
+     */
+    @Test
+    void repeatedSubmitWhileRunningReturnsSameJobId() throws Exception {
+        String body = "{\"runId\": " + runId + "}";
+        var first = mockMvc.perform(post("/api/trips/" + tripId + "/repair")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        Number firstJobId = com.jayway.jsonpath.JsonPath.read(
+                first.getResponse().getContentAsString(), "$.data.jobId");
+
+        // 立即再提交一次：任务大概率仍在 QUEUED/RUNNING
+        mockMvc.perform(post("/api/trips/" + tripId + "/repair")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.data.jobId").value(firstJobId));
+    }
+
+    /** 窗口外再次提交同一 run → 40901（该 run 已受理过修正）。 */
+    @Test
+    void resubmitAfterWindowReturns409() throws Exception {
+        String body = "{\"runId\": " + runId + "}";
+        var first = mockMvc.perform(post("/api/trips/" + tripId + "/repair")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        Number firstJobId = com.jayway.jsonpath.JsonPath.read(
+                first.getResponse().getContentAsString(), "$.data.jobId");
+
+        // 等首个任务结束
+        awaitJobTerminal(firstJobId.longValue());
+
+        // 把创建时间回拨 20 秒，模拟超出 10 秒幂等窗口
+        jdbc.update("UPDATE validation_job SET created_at = DATE_SUB(created_at, INTERVAL ? SECOND) "
+                + "WHERE id = ?", 20, firstJobId.longValue());
+
+        mockMvc.perform(post("/api/trips/" + tripId + "/repair")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(40901));
     }
 
     // ---------------------------------------------------------------- 工具

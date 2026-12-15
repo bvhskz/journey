@@ -165,6 +165,16 @@ class RepairPersistenceIT {
                     .isEqualTo(((Number) row.get("score_before")).intValue());
             assertThat(trace.scoreAfter())
                     .isEqualTo(((Number) row.get("score_after")).intValue());
+            // P1-B：加权惩罚（未封顶）也必须逐行对齐——它是字典序比较的依据，
+            // 报告页要展示「未封顶惩罚和」，与库内不一致会误导用户
+            assertThat(trace.weightedPenaltyBefore())
+                    .as("第 %d 轮 weightedPenaltyBefore", i + 1)
+                    .isEqualByComparingTo(new BigDecimal(
+                            String.valueOf(row.get("weighted_penalty_before"))));
+            assertThat(trace.weightedPenaltyAfter())
+                    .as("第 %d 轮 weightedPenaltyAfter", i + 1)
+                    .isEqualByComparingTo(new BigDecimal(
+                            String.valueOf(row.get("weighted_penalty_after"))));
             // MySQL 的 TINYINT(1) 被 JDBC 映射成 Boolean，按类型分支处理
             Object acceptedRaw = row.get("accepted");
             boolean acceptedExpected = acceptedRaw instanceof Boolean b ? b
@@ -240,6 +250,44 @@ class RepairPersistenceIT {
         assertThat(report.score()).isNotNull();
         assertThat(report.status()).isNotNull();
         assertThat(report.iterations()).isZero();
+    }
+
+
+    // ---------------------------------------------------------------- P1-B 补充
+
+    /**
+     * {@code accepted=false} 的轨迹轮次必须能通过 API 读到。
+     *
+     * <p>引擎的降级建议 / 回滚轮都记 {@code accepted=false}，这是审计信息：
+     * 报告页要能说明「引擎试过这个动作但没带来改进，已回滚」。
+     * 若 API 把它过滤掉，前端就只能看到「什么都没做」。
+     */
+    @Test
+    void rejectedTraceRoundsAreVisible() throws Exception {
+        JobAcceptedDto accepted = repairJobService.submit(tripId, runId);
+        Long newRunId = awaitRepairDone(accepted.jobId());
+
+        ReportDto report = reportAppService.getReport(tripId, newRunId);
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT iteration, action_code, accepted, reason "
+                        + "FROM repair_trace WHERE run_id = ? ORDER BY iteration ASC, id ASC",
+                newRunId);
+
+        // 库里 accepted=false 的行数
+        long rejectedInDb = rows.stream()
+                .filter(r -> {
+                    Object raw = r.get("accepted");
+                    return raw instanceof Boolean b ? !b : ((Number) raw).intValue() == 0;
+                })
+                .count();
+        // API 里 accepted=false 的条数
+        long rejectedInApi = report.repairTrace().stream()
+                .filter(t -> !t.accepted())
+                .count();
+
+        assertThat(rejectedInApi)
+                .as("accepted=false 的轮次必须原样出现在 API 结果里（库内 %d 条）", rejectedInDb)
+                .isEqualTo(rejectedInDb);
     }
 
     // ---------------------------------------------------------------- 工具
