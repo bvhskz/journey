@@ -385,4 +385,24 @@ describe('Step5 页面（4.7 真实接线）', () => {
         expect(wrapper.text()).toContain('修正前（Run #101）')
         expect(wrapper.text()).toContain('修正后版本（Run #102）')
     })
+
+    it('P1-2 刷新后最新 run 为 NOT_CONVERGED：提示+「未收敛 · 重新修正」，重修正提交最新 runId', async () => {
+        vi.useFakeTimers()
+        sessionStorage.setItem('journey.baseRunId', '101')
+        const nc = { ...JSON.parse(JSON.stringify(BASE_REPORT)), runId: 103, score: 85, status: 'NOT_CONVERGED', iterations: 3 }
+        const { state } = useTripStore()
+        state.report = JSON.parse(JSON.stringify(nc))
+        getReportMock.mockImplementation(async (_t: number, runId?: number) =>
+            runId === 101 ? JSON.parse(JSON.stringify(BASE_REPORT)) : JSON.parse(JSON.stringify(nc)))
+        submitRepairMock.mockResolvedValue({ jobId: 801 })
+        const { wrapper } = await mountStep5()
+        const btn = wrapper.find('.repair-row button')
+        expect(btn.text()).toBe('未收敛 · 重新修正')
+        expect(btn.attributes('disabled')).toBeUndefined()
+        expect(wrapper.text()).toContain('3 轮迭代未收敛')
+        await btn.trigger('click')
+        await flushPromises()
+        expect(submitRepairMock).toHaveBeenLastCalledWith(1, 103)
+        expect(sessionStorage.getItem('journey.baseRunId')).toBe('103')
+    })
 })

@@ -123,37 +123,43 @@ let pollSeq = 0
 const effectiveStatus = computed(() => repairedReport.value?.status ?? baseReport.value?.status ?? null)
 const failCount = computed(() =>
   (baseReport.value?.findings ?? []).filter(f => f.level === 'FAIL').length)
+// 修正产出的未收敛 run（同会话或刷新恢复后 repairedReport 非空且状态为 NOT_CONVERGED）
+const repairedNotConverged = computed(() =>
+  repairedReport.value?.status === 'NOT_CONVERGED'
+  && repairPhase.value !== 'QUEUED' && repairPhase.value !== 'RUNNING')
 
 // 前端无法知道「有无可执行动作」，服务端预检；42201 时提示并刷新报告
 const canRepair = computed(() =>
   baseReport.value != null
   && (repairPhase.value === 'IDLE' || repairPhase.value === 'NOT_CONVERGED' || repairPhase.value === 'FAILED')
   && effectiveStatus.value !== 'CONVERGED'
-  && failCount.value > 0)
+  && (failCount.value > 0 || repairedNotConverged.value))
 
 const repairButtonText = computed(() => {
   if (repairPhase.value === 'QUEUED') return '排队中…'
   if (repairPhase.value === 'RUNNING') return '修正中…'
   if (effectiveStatus.value === 'CONVERGED') return '已收敛 · 无剩余 fail'
-  if (repairPhase.value === 'NOT_CONVERGED') return '未收敛 · 重新修正'
+  if (repairedNotConverged.value) return '未收敛 · 重新修正'
   return '一键修正'
 })
 
 async function startRepair() {
   if (!state.tripId) return
+  if (effectiveStatus.value === 'CONVERGED') return
   errorCode.value = null
   // 重修正基线：优先用最新 run（上次修正产出的 NOT_CONVERGED run），
-  // 避免对已受理过的 base run 重复提交触发 40901
-  const latest = (repairedReport.value ?? state.report) ?? null
-  const baseRunId = (repairPhase.value === 'NOT_CONVERGED' && latest && latest.runId !== baseReport.value?.runId)
-    ? latest.runId
-    : baseReport.value?.runId
+  // 同会话与刷新恢复（repairPhase 回到 IDLE）都以有效状态判断，避免对已受理过的 base 重复提交
+  const latest = repairedReport.value ?? state.report ?? null
+  const latestNonConverged = effectiveStatus.value === 'NOT_CONVERGED'
+    && latest != null && latest.runId !== baseReport.value?.runId
+  const baseRunId = latestNonConverged ? latest.runId : baseReport.value?.runId
   if (baseRunId == null) return
-  if (repairPhase.value === 'NOT_CONVERGED' || repairPhase.value === 'FAILED') {
+  if (repairPhase.value === 'NOT_CONVERGED' || repairPhase.value === 'FAILED' || latestNonConverged) {
     // 上一次未收敛的 run 成为新的对比 base
-    if (repairedReport.value) {
-      baseReport.value = repairedReport.value
-      saveBaseRunId(baseReport.value.runId)
+    const nextBase = latestNonConverged ? latest : repairedReport.value
+    if (nextBase) {
+      baseReport.value = nextBase
+      saveBaseRunId(nextBase.runId)
     }
     repairedReport.value = null
     compareVersion.value = 'base'
@@ -411,7 +417,7 @@ onBeforeUnmount(() => {
             @click="startRepair"
           >{{ repairButtonText }}</el-button>
           <el-button v-if="repairPhase === 'FAILED'" @click="retryRepair">重试</el-button>
-          <span v-if="repairPhase === 'NOT_CONVERGED'" class="warn-text">3 轮迭代未收敛，请人工调整剩余 fail 项</span>
+          <span v-if="repairedNotConverged" class="warn-text">3 轮迭代未收敛，请人工调整剩余 fail 项</span>
           <span v-if="repairPhase === 'FAILED'" class="fail-text">任务失败（错误码 {{ errorCode }}）</span>
         </div>
         <div class="muted small">修正将创建新的 run；未收敛的新 run 可再次作为修正起点</div>
