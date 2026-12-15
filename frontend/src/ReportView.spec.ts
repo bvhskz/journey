@@ -70,17 +70,18 @@ describe('ReportView', () => {
         wrapper.unmount()
     })
 
-    it('示例报告展示版本块六项、按天 findings 与 unknown 原因', async () => {
+    it('真实报告展示版本块六项、按天 findings 与 unknown 原因', async () => {
+        const { state } = useTripStore()
+        state.tripId = 1
+        state.jobId = 1
         const wrapper = await mountReport()
-        const vm = wrapper.vm as unknown as { loadMock: () => void }
-        vm.loadMock()
         await flushPromises()
 
         const text = wrapper.text()
         for (const label of ['规则集版本', '配置哈希', '数据源版本', '输入快照', '报告快照', '修正迭代']) {
             expect(text).toContain(label)
         }
-        expect(text).toContain('Run #9001')
+        expect(text).toContain('Run #201')
         expect(text).toContain('Day 1')
         expect(text).toContain('未知原因：高德接口超时')
         expect(text).toContain('当天整体')

@@ -6,7 +6,6 @@ import { getReport } from '@/api/validation'
 import { useTripStore } from '@/store/trip'
 import { LEVEL_LABEL, LEVEL_TAG } from '@/constants'
 import type { Finding } from '@/constants'
-import { MOCK_REPORT, SHOW_SAMPLE_REPORT } from '@/demo/samples'
 import RepairTraceTable from '@/components/RepairTraceTable.vue'
 
 type Report = components['schemas']['Report']
@@ -15,12 +14,11 @@ const route = useRoute()
 const router = useRouter()
 const { state, ensureReport } = useTripStore()
 
-const mockReport = ref<Report | null>(null)
 const queryReport = ref<Report | null>(null)
 const loading = ref(false)
 
-// 优先级：?runId= 指定的旧 run > store 当前报告（最新 run）> 示例兜底
-const report = computed<Report | null>(() => queryReport.value ?? state.report ?? mockReport.value)
+// 优先级：?runId= 指定的旧 run > store 当前报告（最新 run）
+const report = computed<Report | null>(() => queryReport.value ?? state.report)
 
 async function loadQueryRun(runId: number) {
   if (!state.tripId) return
@@ -69,10 +67,6 @@ async function backToLatest() {
     loading.value = true
     try { await ensureReport() } finally { loading.value = false }
   }
-}
-
-function loadMock() {
-  mockReport.value = MOCK_REPORT
 }
 
 // ---------------------------------------------------------------- 版本块六项
@@ -188,7 +182,6 @@ function evidenceText(f: Finding): string {
       <p>还没有可查看的校验报告</p>
       <div class="empty-ops">
         <el-button type="primary" @click="router.push('/workspace/step1')">返回工作区</el-button>
-        <el-button v-if="SHOW_SAMPLE_REPORT" @click="loadMock">载入示例报告</el-button>
       </div>
     </div>
 
