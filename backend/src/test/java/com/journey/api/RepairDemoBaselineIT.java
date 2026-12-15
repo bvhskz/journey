@@ -229,7 +229,7 @@ class RepairDemoBaselineIT {
                 List.of(new com.journey.api.dto.TripItemsUpdateReq.DayInput(1, "09:00")),
                 List.of(new com.journey.api.dto.TripItemsUpdateReq.ItemInput(
                         1, 1, SHISHI_POI_ID, SHISHI_POI_NAME,
-                        113.259, 23.117, LUNCH_GAP_TIME, null, null,
+                        113.251, 23.118, LUNCH_GAP_TIME, null, null,
                         Boolean.FALSE, Boolean.FALSE)),
                 Boolean.TRUE));
         return id;
