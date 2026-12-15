@@ -57,6 +57,23 @@ def load_poi_keys():
         return {r["amap_poi_id"]: r["poi_key"] for r in csv.DictReader(f)}
 
 
+def load_tag_policy():
+    """B-4.6 补修：读 tag_mapping.json 的 poiTags / categoryTags（来源与生产 TagMapping 一致）。"""
+    m = load("tag_mapping.json")
+    return m.get("poiTags", {}), m.get("categoryTags", {})
+
+
+def expected_tags(poi_id, cat, poi_tags, category_tags):
+    """poiTags 非空取 poiTags，否则 categoryRuleKey→categoryTags，皆空 []。"""
+    by_poi = poi_tags.get(poi_id)
+    if by_poi:
+        return list(by_poi)
+    by_cat = category_tags.get(cat)
+    if by_cat:
+        return list(by_cat)
+    return []
+
+
 # ------------------------------------------------------------------ 参考模型（与 gen / Java 独立实现）
 def metrics(findings, penalty, trip_rules):
     fail = weighted = capped = 0
@@ -223,7 +240,7 @@ def build_confusion(labeled):
 
 
 # ------------------------------------------------------------------ 校验
-def check_candidates(data, open_periods, poi_keys):
+def check_candidates(data, open_periods, poi_keys, poi_tags, category_tags):
     errs = []
     meta = data["_meta"]
     targets = data["targets"]
@@ -255,6 +272,17 @@ def check_candidates(data, open_periods, poi_keys):
                 errs.append(f"{name}: 缺坐标")
             if c["verify"]["r11"] != "PASS" or c["verify"]["r12"] != "PASS":
                 errs.append(f"{name}: 验证口径非 PASS")
+            # B-4.6 补修：tags 必须为字符串数组、按 tag_mapping 策略核对、非 fixed 非空
+            tg_tags = c.get("tags")
+            if not isinstance(tg_tags, list) or not all(isinstance(x, str) for x in tg_tags):
+                errs.append(f"{name}: tags 非字符串数组")
+            else:
+                want = expected_tags(c["amapPoiId"], c["categoryRuleKey"],
+                                     poi_tags, category_tags)
+                if tg_tags != want:
+                    errs.append(f"{name}: tags 与 tag_mapping 策略不一致（{tg_tags} != {want}）")
+                if t["eligibility"]["replaceable"] and not tg_tags:
+                    errs.append(f"{name}: 自动可替换候选 tags 不可为空")
         if tg["fixedBooking"] and t["eligibility"]["replaceable"]:
             errs.append(f"{tg['poiName']}: fixedBooking 不应可自动替换")
     return not errs, errs
@@ -290,6 +318,7 @@ def main():
     labeled = load("labeled_samples.json")
     open_periods = load_open_periods()
     poi_keys = load_poi_keys()
+    poi_tags, category_tags = load_tag_policy()
 
     meta = samples["_meta"]
     penalty = meta["penaltyTable"]
@@ -298,8 +327,8 @@ def main():
     auto_actions = set(meta["autoExecutableActions"])
     hash_keys = meta["rules"].get("stateHashKeys", DEFAULT_ITEM_KEYS)
 
-    print("=== B-4.6 替换候选校验（P1-1 含开放覆盖） ===")
-    c_ok, c_errs = check_candidates(cands, open_periods, poi_keys)
+    print("=== B-4.6 替换候选校验（P1-1 开放覆盖 + 补修 tags） ===")
+    c_ok, c_errs = check_candidates(cands, open_periods, poi_keys, poi_tags, category_tags)
     print(f"  targets={cands['_meta']['total']['targets']} "
           f"candidates={cands['_meta']['total']['candidates']}  [{PASS if c_ok else FAIL}]")
     for e in c_errs:

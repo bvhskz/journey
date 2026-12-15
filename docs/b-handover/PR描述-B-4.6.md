@@ -58,3 +58,33 @@ CI: backend / data-backtest / frontend 三项全绿
 ### 请 A/D 复核
 - **A（阻塞确认 1 项）**：`_meta.rules.stateHashKeys` 的键序 `dayNo,orderNo,amapPoiId,requestedStartTime,transportMode` 是否与 `ConvergenceGuard` 实现一致？如不一致，我按 A 规范重算全部样本。另：6 个契约结构样本可否直接作 4.x 对拍用例。
 - **D**：`trip.items`/`findings` 现为契约结构，可否直接转 `TripItemsUpdateReq` / `Finding` 进入 repair 端点？`eligibility` 是否需在 repair 前置校验中消费。
+
+---
+
+## 合并后补修（2026-12-15，本 PR 增量）
+
+按《B-4.6 补修清单（PR #37 合并后收尾）》完成两项，基于最新 main `5a60332` 新建分支：
+
+### 补修-1：候选库补 tags
+- `data/tag_mapping.json`：新增 `categoryTags.temple_tower=[历史建筑,宗教]`（不改既有映射）。
+- `data/replacement_candidates.json`：14 条候选各加 `tags` 字符串数组，来源策略 = `poiTags` 优先否则 `categoryTags`（museum_art→博物馆、historic_street→历史街区、garden_park→自然风光、temple_tower→历史建筑/宗教；石室圣心由 poiTags 命中同值）；自动可替换候选 tags 非空。
+- `data/gen_phase4_data.py` / `data/phase4_backtest.py` / `B46ReplayTest.java`：tags 参数 + `_meta.tagsPolicy` + tags 校验（字符串数组/策略一致/非空），保留开放覆盖校验。
+- **与 A 确认（限两文件）**：`ReplacementCandidateLibrary.java` 新增 `parseTags`（缺失/null/非数组/空 → `List.of()`）并读候选 tags；`ReplacementCandidateLibraryTest` 补 4 类取值与退化单测。未改 `RepairPlanner`/`RepairCandidate` 等其他代码。
+- 交付说明 §2 补 tags schema 与取值策略。
+
+### 补修-2：12-17 真实数据演示基线口径
+- 新增 `docs/b-handover/B-4.6-演示基线口径.md`：用 main 真实 `ValidationEngine` + `RepairEngine`（+ `ScoringPolicy`/`ConvergenceGuard`）离线实跑，非参考模型。
+- 新增 runner `B46BaselineRunner.java` + 测试壳 `B46BaselineRunnerTest.java`：本地快照 + 通勤 fixture，无 Key/网络/DB。
+- 实跑 C02–C05：选定 **C03_LUNCH_SEGMENT** 为主场景——基线 `fail=1/wp=12/capped=12/score=88`，1 轮 `MOVE_TO_OPEN` 移至 15:00 → `fail=0/score=100`，**CONVERGED**；C05 收敛备选、C02/C04 为 `NO_ACTION` 护栏对照（accepted=false 说明见文档）。
+- 文档含 7 个验收点，明确「39→92 仅示意、答辩只讲真实实测」与 D 4.3 未合入说明；关键数字已同步 D/C。
+
+### 补修自检（2026-12-15）
+```
+python data/gen_phase4_data.py                                        # 幂等 PASS
+python data/phase4_backtest.py                                        # 含 tags 校验，全 PASS
+cd backend && mvn -B -ntp -Dtest=B46ReplayTest,ReplacementCandidateLibraryTest test   # 10/10 PASS
+cd backend && mvn -B -ntp -Dtest=B46BaselineRunnerTest test           # 实跑 PASS（输出真实数字）
+cd backend && mvn -B -ntp test                                        # 全量无回归
+CI: 全绿
+```
+> 附注：stateHash 键序已与 main 上 `ConvergenceGuard.STATE_HASH_KEYS` 核对一致（dayNo,orderNo,amapPoiId,requestedStartTime,transportMode），原阻塞确认项关闭。

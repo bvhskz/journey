@@ -5,7 +5,8 @@
     "built_at": "2026-12-10",
     "confirmed_by": "A",
     "confirmed_at": "2026-12-10",
-    "policy": "poiTags 非空则取 poiTags，否则按 categoryRuleKey 取 categoryTags；两者皆空时 R4.1 记 N/A"
+    "policy": "poiTags 非空则取 poiTags，否则按 categoryRuleKey 取 categoryTags；两者皆空时 R4.1 记 N/A",
+    "patch_2026_12_15": "B-4.6 补修：新增 categoryTags.temple_tower=[\"历史建筑\",\"宗教\"]（六榕寺候选缺失分类映射）；不改既有映射"
   },
   "categoryTags": {
     "museum_art": [
@@ -22,6 +23,10 @@
     ],
     "restaurant": [
       "美食"
+    ],
+    "temple_tower": [
+      "历史建筑",
+      "宗教"
     ]
   },
   "poiTags": {

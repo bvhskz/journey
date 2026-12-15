@@ -56,6 +56,24 @@ def read_csv(name):
 
 POI_ROWS = read_csv("poi_knowledge_25条.csv")
 POI_KEY_BY_ID = {r["amap_poi_id"]: r["poi_key"] for r in POI_ROWS}
+
+# B-4.6 补修：tags 来源策略与生产 TagMapping.tagsOf 一致（poiTags 优先 → categoryTags → []）
+TAG_MAP = json.loads((D / "tag_mapping.json").read_text(encoding="utf-8"))
+POI_TAGS = TAG_MAP.get("poiTags", {})
+CATEGORY_TAGS = TAG_MAP.get("categoryTags", {})
+
+
+def tags_for(poi_id, cat):
+    """标签取值：poiTags 非空取 poiTags，否则按 categoryRuleKey 取 categoryTags，皆空为 []。"""
+    by_poi = POI_TAGS.get(poi_id)
+    if by_poi:
+        return list(by_poi)
+    by_cat = CATEGORY_TAGS.get(cat)
+    if by_cat:
+        return list(by_cat)
+    return []
+
+
 OPEN_WD = {}
 for _f in ("poi_open_period_v3.csv", "poi_open_period_15点.csv"):
     for _r in read_csv(_f):
@@ -78,8 +96,10 @@ OPEN_SRC = "官网/政府 portal（poi_open_period_v3.csv / poi_open_period_15�
 
 
 def cand(rank, poi_id, name, cat, lng, lat, dur, env, pmin, pmax, source,
-         coord_note="高德实测坐标", verify_note=""):
+         coord_note="高德实测坐标", verify_note="", tags=None):
     key = POI_KEY_BY_ID.get(poi_id)
+    # B-4.6 补修：tags 显式传入优先；未传则按 tag_mapping.json 策略推导（poiTags→categoryTags）
+    resolved_tags = list(tags) if tags else tags_for(poi_id, cat)
     return {
         "rank": rank,
         "poiKey": key,
@@ -87,6 +107,7 @@ def cand(rank, poi_id, name, cat, lng, lat, dur, env, pmin, pmax, source,
         "name": name,
         "city": "广州",
         "categoryRuleKey": cat,
+        "tags": resolved_tags,
         "lng": lng,
         "lat": lat,
         "coordSource": coord_note,
@@ -531,6 +552,11 @@ def main():
             assert c["categoryRuleKey"] == tg["categoryRuleKey"], c
             assert c["lng"] and c["lat"], c
             assert c["poiKey"] in OPEN_WD, ("候选缺开放时段数据", c["poiKey"])
+            # B-4.6 补修：tags 必须是字符串数组，且与 tag_mapping 策略一致；非 fixed 候选非空
+            assert isinstance(c["tags"], list) and all(isinstance(x, str) for x in c["tags"]), c
+            assert c["tags"] == tags_for(c["amapPoiId"], c["categoryRuleKey"]), (c, c["tags"])
+            if t["eligibility"].get("replaceable", False):
+                assert c["tags"], ("自动可替换候选 tags 不可为空", c["name"])
     all_cand = [c["amapPoiId"] for t in CANDIDATES for c in t["candidates"]]
 
     write_json("replacement_candidates.json", {
@@ -539,9 +565,14 @@ def main():
             "built_by": "B（陈俊铭）", "built_at": CHECKED, "ruleset_version": RULESET,
             "schema": "target{dayNo,orderNo,poiId,poiName,categoryRuleKey,mustVisit,fixedBooking} + "
                       "eligibility{replaceable,deletable,note} + candidates[2]{rank,poiKey,amapPoiId,name,city,"
-                      "categoryRuleKey,lng,lat,coordSource,durationMin,environment,priceMin,priceMax,"
+                      "categoryRuleKey,tags,lng,lat,coordSource,durationMin,environment,priceMin,priceMax,"
                       "closedWeekdays,openCoversWeekend,source,verify}",
+            "tagsPolicy": "tags 为字符串数组；来源同 data/tag_mapping.json：poiTags 非空取 poiTags，"
+                          "否则按 categoryRuleKey 取 categoryTags，皆空为 []；"
+                          "museum_art→[博物馆]、historic_street→[历史街区]、garden_park→[自然风光]、"
+                          "temple_tower→[历史建筑,宗教]；石室圣心 B00140UHIZ 由 poiTags 命中同值。",
             "constraints": [
+                "tags 必须为字符串数组；自动可替换候选（非 fixedBooking）tags 必须非空",
                 "候选均为真实高德 POI，坐标/id 取自仓库已核实数据；同类同城，替换后 R1.1/R1.2 预期 PASS",
                 "候选不在演示行程 7 项内；候选池可被多个目标复用（同一真实 POI 可作多处替换）",
                 "mustVisit：可替换、不可删除；fixedBooking：自动修正不得替换/删除，候选仅人工降级建议",

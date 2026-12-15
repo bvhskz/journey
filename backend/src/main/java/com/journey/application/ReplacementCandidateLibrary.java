@@ -105,7 +105,7 @@ public class ReplacementCandidateLibrary implements RepairCandidateSource {
                                         doubleOrNull(candidate, "lat"),
                                         intOrNull(candidate, "durationMin"),
                                         text(candidate, "environment"),
-                                        List.of(),
+                                        parseTags(candidate),
                                         replaceable,
                                         preverified)));
                         count++;
@@ -161,6 +161,27 @@ public class ReplacementCandidateLibrary implements RepairCandidateSource {
 
     public boolean available() {
         return available;
+    }
+
+    /**
+     * B-4.6 补修：读取候选的 {@code tags} 字符串数组（去空白）。
+     * 缺失 / null / 非数组 / 空数组 → {@link List#of()}；元素非字符串或去空白后为空则跳过。
+     */
+    static List<String> parseTags(JsonNode candidate) {
+        JsonNode node = candidate == null ? null : candidate.get("tags");
+        if (node == null || !node.isArray() || node.isEmpty()) {
+            return List.of();
+        }
+        List<String> tags = new ArrayList<>();
+        for (JsonNode tag : node) {
+            if (tag.isString()) {
+                String text = tag.asString().trim();
+                if (!text.isEmpty()) {
+                    tags.add(text);
+                }
+            }
+        }
+        return tags.isEmpty() ? List.of() : List.copyOf(tags);
     }
 
     private static String text(JsonNode node, String field) {
