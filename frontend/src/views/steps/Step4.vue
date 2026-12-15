@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useTripStore } from '@/store/trip'
 import { LEVEL_COLOR, LEVEL_LABEL, LEVEL_TAG } from '@/constants'
@@ -24,6 +24,11 @@ const LEVELS: FindingLevel[] = ['FAIL', 'WARN', 'UNKNOWN', 'NA', 'PASS']
 const level = ref<'ALL' | FindingLevel>('ALL')
 const day = ref<string>('ALL')
 const rule = ref<string>('ALL')
+
+// 支持步骤 5 账本/Top3 携 query 跳转筛选（?rule=R3.1&day=2|TRIP）
+const route = useRoute()
+if (typeof route.query.rule === 'string' && route.query.rule) rule.value = route.query.rule
+if (typeof route.query.day === 'string' && route.query.day) day.value = route.query.day
   const dayOptions = computed(() => [
   { value: 'ALL', label: '全部位置' },
   { value: 'TRIP', label: '行程级' },
