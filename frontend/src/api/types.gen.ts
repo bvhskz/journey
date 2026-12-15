@@ -313,6 +313,141 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 查看当前生效配置
+         * @description 返回当前生效的规则集版本、configHash、生效时间与七组生效配置（app/rules/scheduling/
+         *     validation/cache/external/report）。响应脱敏：不返回邀请码原值（仅 `inviteConfigured` 布尔）
+         *     与外部服务 Key 原值（仅 `configured` 布尔）。需管理员邀请码（与写接口共用服务端
+         *     `app.invite-code`）：缺 `X-Invite-Code` 返回 40101，错误返回 40301。
+         */
+        get: operations["getAdminConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/config/reload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 重新加载配置并生成新 configHash
+         * @description 重新读取服务端配置源并应用，生成新的 configHash；旧报告只读各自快照，不受配置变更影响。
+         *     重载失败（配置非法或读取失败）保留旧配置继续生效（旧 configHash 不变），返回 50001。
+         *     需管理员邀请码（`X-Invite-Code`）：缺头 40101、错误 40301。
+         */
+        post: operations["reloadAdminConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/rule-stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 规则命中统计
+         * @description 只读规则统计（P1 能力，本轮必须可返回）：按日期区间与可选规则码返回聚合统计；
+         *     无数据时 `items` 为空数组。`from` > `to` 或日期格式非法返回 40001。
+         *     需管理员邀请码（`X-Invite-Code`）：缺头 40101、错误 40301。
+         */
+        get: operations["getAdminRuleStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{id}/static-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 获取某天静态地图（服务端代理）
+         * @description 按行程与运行快照中的坐标/bbox 返回某天静态地图 PNG。`runId` 缺省取该行程最近一次报告；
+         *     只读 `report_snapshot`，不 join 当前行程/知识库，不重算。高德 Key 只在服务端，响应不含 Key 或
+         *     带 Key 的 URL。成功为统一响应的显式例外：直接返回 `image/png` 字节流；失败走统一错误体。
+         *     行程/run/天不存在、该天无坐标、上游取图失败（超时/配额/未配置 Key）均返回 40401，
+         *     由前端降级「地图暂不可用」或演示兜底素材。
+         */
+        get: operations["getStaticMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trips/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 导出打印视图
+         * @description 只读指定 run（缺省最近一次）的快照与 findings，返回独立可打印 HTML
+         *     （`text/html; charset=UTF-8`，统一响应的显式例外）：打印样式隐藏导航/控件、A4 黑白友好、
+         *     分页不截断表格行，不依赖前端脚本、不重算、不落盘。本期仅支持 `format=print`；
+         *     `format=pdf` 为预留占位暂不支持，返回 40001。行程或 run 不存在返回 40401。
+         */
+        get: operations["exportReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/poi/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * POI 搜索代理
+         * @description 代理高德 POI 搜索（补齐详设 §6 第 9 个必需端点）：前端不持有高德 Key；沿用服务端缓存与
+         *     限流，搜索失败/配额/限流映射为 50201/42901，不以空列表冒充成功；无匹配返回 `items` 为空数组。
+         */
+        get: operations["searchPoi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -908,22 +1043,283 @@ export interface components {
             fixedBooking?: boolean | null;
             mustVisit?: boolean | null;
         };
+        /**
+         * @description 依赖组件状态；UNCONFIGURED 表示未配置（不触发 503），DEGRADED 表示可降级
+         * @enum {string}
+         */
+        HealthComponentStatus: "UP" | "DOWN" | "DEGRADED" | "UNCONFIGURED";
         HealthData: {
-            /** @example UP */
-            status: string;
+            /**
+             * @description 总体状态；db=DOWN 时为 DOWN
+             * @example UP
+             * @enum {string}
+             */
+            status: "UP" | "DOWN";
             /** @example 0.1.0 */
             version: string;
             /** Format: date-time */
             timestamp: string;
             /**
-             * @description 各依赖组件状态；阶段一仅含 app，后续补 db/cache/external
+             * @description 各依赖组件状态；固定键 app/db/cache/amap/llm
              * @example {
-             *       "app": "UP"
+             *       "app": "UP",
+             *       "db": "UP",
+             *       "cache": "UP",
+             *       "amap": "UNCONFIGURED",
+             *       "llm": "UNCONFIGURED"
              *     }
              */
             components: {
-                [key: string]: string;
+                app: components["schemas"]["HealthComponentStatus"];
+                db: components["schemas"]["HealthComponentStatus"];
+                cache: components["schemas"]["HealthComponentStatus"];
+                amap: components["schemas"]["HealthComponentStatus"];
+                llm: components["schemas"]["HealthComponentStatus"];
             };
+        };
+        AdminRateLimitConfig: {
+            /** @example 3 */
+            sharedQps: number;
+            /** @example 60 */
+            ipPerMinute: number;
+            /** @example 300 */
+            globalPerMinute: number;
+            /** @example true */
+            inboundEnabled: boolean;
+            /** @example false */
+            trustProxyHeaders: boolean;
+        };
+        AdminAppConfig: {
+            /**
+             * @description 服务端是否已配置 app.invite-code；不返回邀请码原值
+             * @example true
+             */
+            inviteConfigured: boolean;
+            /**
+             * @example [
+             *       "http://localhost:5173"
+             *     ]
+             */
+            corsAllowedOrigins: string[];
+            rateLimit: components["schemas"]["AdminRateLimitConfig"];
+        };
+        AdminR11Config: {
+            /**
+             * Format: double
+             * @example 0.6
+             */
+            similarityThreshold: number;
+            /** @example 3 */
+            topN: number;
+        };
+        AdminR21Config: {
+            /** @example 10 */
+            commuteDeviationMin: number;
+        };
+        AdminR31Config: {
+            /**
+             * Format: double
+             * @example 1.2
+             */
+            detourThreshold: number;
+        };
+        AdminR41Config: {
+            /**
+             * Format: double
+             * @example 0.5
+             */
+            coverageThreshold: number;
+        };
+        AdminPaceBudgetHours: {
+            /** @example 7 */
+            EASY: number;
+            /** @example 9 */
+            STANDARD: number;
+            /** @example 11 */
+            COMPACT: number;
+        };
+        AdminRulesConfig: {
+            r1_1: components["schemas"]["AdminR11Config"];
+            r2_1: components["schemas"]["AdminR21Config"];
+            r3_1: components["schemas"]["AdminR31Config"];
+            r4_1: components["schemas"]["AdminR41Config"];
+            paceBudgetHours: components["schemas"]["AdminPaceBudgetHours"];
+            /** @example 90 */
+            fallbackDurationMin: number;
+            /** @example 10 */
+            bufferMin: number;
+            /** @example 10 */
+            maxItemsPerDay: number;
+            /** @example 7 */
+            maxDays: number;
+            /**
+             * @description 规则开关；键为规则码（R1.1–R4.2 与 W1），W1 默认 false，其余默认 true
+             * @example {
+             *       "R1.1": true,
+             *       "R1.2": true,
+             *       "R2.1": true,
+             *       "R2.2": true,
+             *       "R2.3": true,
+             *       "R2.4": true,
+             *       "R3.1": true,
+             *       "R3.2": true,
+             *       "R4.1": true,
+             *       "R4.2": true,
+             *       "W1": false
+             *     }
+             */
+            switches: {
+                [key: string]: boolean;
+            };
+        };
+        AdminSchedulingConfig: {
+            /** @example 09:00 */
+            defaultDayStart: string;
+            transportMode: components["schemas"]["TransportMode"];
+        };
+        AdminValidationConfig: {
+            /** @example 3 */
+            maxRepairIterations: number;
+            /** @example 10 */
+            idempotencyWindowSeconds: number;
+        };
+        AdminCacheConfig: {
+            /** @example 60 */
+            l1TtlMinutes: number;
+            /** @example 2000 */
+            l1MaxSize: number;
+            /** @example 30 */
+            negativeTtlMinutes: number;
+        };
+        AdminExternalAmapConfig: {
+            /** @description 服务端是否已配置高德 Key；不返回 Key 原值 */
+            configured: boolean;
+            /** @example 5 */
+            timeoutSeconds: number;
+            /** @example 3 */
+            retryTotalAttempts: number;
+        };
+        AdminExternalLlmConfig: {
+            /** @description 服务端是否已配置大模型 Key；不返回 Key 原值 */
+            configured: boolean;
+            /** @example 30 */
+            timeoutSeconds: number;
+            /** @example true */
+            fallbackTemplate: boolean;
+        };
+        AdminExternalConfig: {
+            amap: components["schemas"]["AdminExternalAmapConfig"];
+            llm: components["schemas"]["AdminExternalLlmConfig"];
+        };
+        AdminReportConfig: {
+            /** @example 2 */
+            scoreCapDay: number;
+            /** @example 1 */
+            scoreCapTrip: number;
+        };
+        /** @description 当前生效配置（七组）；不含邀请码与外部 Key 原值 */
+        AdminConfigResp: {
+            /** @example 1.0.0 */
+            rulesetVersion: string;
+            /**
+             * @description 当前生效配置的 SHA-256 十六进制摘要；可调参数变更后随之变化
+             * @example 8f3ac27d4b1e4f0a9c2d6e8f1a3b5c7d9e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b
+             */
+            configHash: string;
+            /**
+             * Format: date-time
+             * @description 当前配置加载/重载生效时间
+             * @example 2026-12-16T10:00:00+08:00
+             */
+            loadedAt: string;
+            app: components["schemas"]["AdminAppConfig"];
+            rules: components["schemas"]["AdminRulesConfig"];
+            scheduling: components["schemas"]["AdminSchedulingConfig"];
+            validation: components["schemas"]["AdminValidationConfig"];
+            cache: components["schemas"]["AdminCacheConfig"];
+            external: components["schemas"]["AdminExternalConfig"];
+            report: components["schemas"]["AdminReportConfig"];
+        };
+        AdminReloadResp: {
+            /**
+             * @description 重载后的新配置哈希；失败时保留旧配置（不返回此响应）
+             * @example 8f3ac27d4b1e4f0a9c2d6e8f1a3b5c7d9e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b
+             */
+            configHash: string;
+            /** @example 1.0.0 */
+            rulesetVersion: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-16T10:05:00+08:00
+             */
+            loadedAt: string;
+        };
+        RuleStatItem: {
+            ruleCode: components["schemas"]["RuleCode"];
+            /** @example 12 */
+            runCount: number;
+            /** @example 9 */
+            hitCount: number;
+            /** @example 2 */
+            failCount: number;
+            /** @example 7 */
+            warnCount: number;
+            /** @description 人工标注误报数（可选统计项） */
+            falsePositiveCount?: number | null;
+            /**
+             * Format: double
+             * @description 平均耗时（毫秒，可选统计项）
+             */
+            avgLatencyMs?: number | null;
+        };
+        RuleStatsResp: {
+            /**
+             * Format: date
+             * @example 2026-12-09
+             */
+            from: string;
+            /**
+             * Format: date
+             * @example 2026-12-15
+             */
+            to: string;
+            items: components["schemas"]["RuleStatItem"][];
+        };
+        PoiSearchItem: {
+            /** @example B00140B59N */
+            amapPoiId: string;
+            /** @example 陈家祠 */
+            name: string;
+            /** @example 广州 */
+            city?: string | null;
+            /** @example 中山七路恩龙里34号 */
+            address?: string | null;
+            /**
+             * @description 高德 POI 类型描述
+             * @example 科教文化服务;博物馆;博物馆
+             */
+            type?: string | null;
+            /** @example 140100 */
+            typecode?: string | null;
+            /**
+             * Format: double
+             * @example 113.25
+             */
+            lng: number;
+            /**
+             * Format: double
+             * @example 23.125
+             */
+            lat: number;
+        };
+        PoiSearchPage: {
+            /** @example 1 */
+            page: number;
+            /** @example 20 */
+            size: number;
+            /** @example 1 */
+            total: number;
+            items: components["schemas"]["PoiSearchItem"][];
         };
         HealthResponse: {
             /**
@@ -940,6 +1336,23 @@ export interface components {
             success: true;
             data: components["schemas"]["HealthData"];
             /** @example 6f1c2a9d4b7e4c1f8a3d5e7b9c0f2a4d */
+            traceId: string;
+        };
+        /** @description 健康检查 503 响应（统一响应的显式例外：失败时 data 仍带 HealthData，便于定位 db/cache/外部依赖状态） */
+        HealthFailureResponse: {
+            /**
+             * @example 50301
+             * @enum {integer}
+             */
+            status: 50301;
+            /** @example 依赖不可用 */
+            message: string;
+            /**
+             * @example false
+             * @enum {boolean}
+             */
+            success: false;
+            data: components["schemas"]["HealthData"];
             traceId: string;
         };
         TripResponse: {
@@ -1036,6 +1449,70 @@ export interface components {
             /** @enum {boolean} */
             success: true;
             data: components["schemas"]["Report"];
+            traceId: string;
+        };
+        AdminConfigResponse: {
+            /**
+             * @example 0
+             * @enum {integer}
+             */
+            status: 0;
+            /**
+             * @example
+             * @enum {string}
+             */
+            message: "";
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["AdminConfigResp"];
+            traceId: string;
+        };
+        AdminReloadResponse: {
+            /**
+             * @example 0
+             * @enum {integer}
+             */
+            status: 0;
+            /**
+             * @example
+             * @enum {string}
+             */
+            message: "";
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["AdminReloadResp"];
+            traceId: string;
+        };
+        RuleStatsResponse: {
+            /**
+             * @example 0
+             * @enum {integer}
+             */
+            status: 0;
+            /**
+             * @example
+             * @enum {string}
+             */
+            message: "";
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["RuleStatsResp"];
+            traceId: string;
+        };
+        PoiSearchResponse: {
+            /**
+             * @example 0
+             * @enum {integer}
+             */
+            status: 0;
+            /**
+             * @example
+             * @enum {string}
+             */
+            message: "";
+            /** @enum {boolean} */
+            success: true;
+            data: components["schemas"]["PoiSearchPage"];
             traceId: string;
         };
         ErrorResponse: {
@@ -1149,7 +1626,10 @@ export interface components {
         };
     };
     parameters: {
-        /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+        /**
+         * @description 写接口与 /api/admin/**（含 GET）邀请码。服务端未配置 app.invite-code 时仅本地开发放行；
+         *     配置后缺头返回 40101、错误返回 40301。邀请码不得进入日志或错误信息。
+         */
         InviteCode: string;
         /** @description 行程 ID */
         TripId: number;
@@ -1174,7 +1654,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 服务正常 */
+            /** @description 服务正常（所有必需依赖 UP） */
             200: {
                 headers: {
                     "X-Trace-Id": components["headers"]["XTraceId"];
@@ -1184,14 +1664,14 @@ export interface operations {
                     "application/json": components["schemas"]["HealthResponse"];
                 };
             };
-            /** @description 依赖不可用（数据库、配置未加载） */
+            /** @description 依赖不可用（如数据库 DOWN）；响应为统一错误体但 data 仍带 HealthData（显式例外） */
             503: {
                 headers: {
                     "X-Trace-Id": components["headers"]["XTraceId"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["HealthFailureResponse"];
                 };
             };
         };
@@ -1200,7 +1680,10 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                /**
+                 * @description 写接口与 /api/admin/**（含 GET）邀请码。服务端未配置 app.invite-code 时仅本地开发放行；
+                 *     配置后缺头返回 40101、错误返回 40301。邀请码不得进入日志或错误信息。
+                 */
                 "X-Invite-Code": components["parameters"]["InviteCode"];
             };
             path?: never;
@@ -1239,7 +1722,10 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                /**
+                 * @description 写接口与 /api/admin/**（含 GET）邀请码。服务端未配置 app.invite-code 时仅本地开发放行；
+                 *     配置后缺头返回 40101、错误返回 40301。邀请码不得进入日志或错误信息。
+                 */
                 "X-Invite-Code": components["parameters"]["InviteCode"];
             };
             path?: never;
@@ -1319,7 +1805,10 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                /**
+                 * @description 写接口与 /api/admin/**（含 GET）邀请码。服务端未配置 app.invite-code 时仅本地开发放行；
+                 *     配置后缺头返回 40101、错误返回 40301。邀请码不得进入日志或错误信息。
+                 */
                 "X-Invite-Code": components["parameters"]["InviteCode"];
             };
             path: {
@@ -1369,7 +1858,10 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                /**
+                 * @description 写接口与 /api/admin/**（含 GET）邀请码。服务端未配置 app.invite-code 时仅本地开发放行；
+                 *     配置后缺头返回 40101、错误返回 40301。邀请码不得进入日志或错误信息。
+                 */
                 "X-Invite-Code": components["parameters"]["InviteCode"];
             };
             path: {
@@ -1407,7 +1899,10 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                /**
+                 * @description 写接口与 /api/admin/**（含 GET）邀请码。服务端未配置 app.invite-code 时仅本地开发放行；
+                 *     配置后缺头返回 40101、错误返回 40301。邀请码不得进入日志或错误信息。
+                 */
                 "X-Invite-Code": components["parameters"]["InviteCode"];
             };
             path: {
@@ -1471,7 +1966,10 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                /**
+                 * @description 写接口与 /api/admin/**（含 GET）邀请码。服务端未配置 app.invite-code 时仅本地开发放行；
+                 *     配置后缺头返回 40101、错误返回 40301。邀请码不得进入日志或错误信息。
+                 */
                 "X-Invite-Code": components["parameters"]["InviteCode"];
             };
             path: {
@@ -1544,7 +2042,10 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                /**
+                 * @description 写接口与 /api/admin/**（含 GET）邀请码。服务端未配置 app.invite-code 时仅本地开发放行；
+                 *     配置后缺头返回 40101、错误返回 40301。邀请码不得进入日志或错误信息。
+                 */
                 "X-Invite-Code": components["parameters"]["InviteCode"];
             };
             path: {
@@ -1587,7 +2088,10 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                /**
+                 * @description 写接口与 /api/admin/**（含 GET）邀请码。服务端未配置 app.invite-code 时仅本地开发放行；
+                 *     配置后缺头返回 40101、错误返回 40301。邀请码不得进入日志或错误信息。
+                 */
                 "X-Invite-Code": components["parameters"]["InviteCode"];
             };
             path: {
@@ -1639,7 +2143,10 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
-                /** @description 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。 */
+                /**
+                 * @description 写接口与 /api/admin/**（含 GET）邀请码。服务端未配置 app.invite-code 时仅本地开发放行；
+                 *     配置后缺头返回 40101、错误返回 40301。邀请码不得进入日志或错误信息。
+                 */
                 "X-Invite-Code": components["parameters"]["InviteCode"];
             };
             path: {
@@ -1677,6 +2184,210 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             500: components["responses"]["InternalError"];
+        };
+    };
+    getAdminConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description 写接口与 /api/admin/**（含 GET）邀请码。服务端未配置 app.invite-code 时仅本地开发放行；
+                 *     配置后缺头返回 40101、错误返回 40301。邀请码不得进入日志或错误信息。
+                 */
+                "X-Invite-Code": components["parameters"]["InviteCode"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 查询成功 */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConfigResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    reloadAdminConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /**
+                 * @description 写接口与 /api/admin/**（含 GET）邀请码。服务端未配置 app.invite-code 时仅本地开发放行；
+                 *     配置后缺头返回 40101、错误返回 40301。邀请码不得进入日志或错误信息。
+                 */
+                "X-Invite-Code": components["parameters"]["InviteCode"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 重载成功 */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReloadResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getAdminRuleStats: {
+        parameters: {
+            query?: {
+                /** @description 统计开始日期（含）；缺省由服务端取近 7 天 */
+                from?: string;
+                /** @description 统计结束日期（含）；缺省为服务端当天 */
+                to?: string;
+                /** @description 仅统计指定规则码；缺省统计全部规则 */
+                ruleCode?: components["schemas"]["RuleCode"];
+            };
+            header: {
+                /**
+                 * @description 写接口与 /api/admin/**（含 GET）邀请码。服务端未配置 app.invite-code 时仅本地开发放行；
+                 *     配置后缺头返回 40101、错误返回 40301。邀请码不得进入日志或错误信息。
+                 */
+                "X-Invite-Code": components["parameters"]["InviteCode"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 查询成功 */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleStatsResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getStaticMap: {
+        parameters: {
+            query: {
+                /** @description 运行 ID；缺省取该行程最近一次运行 */
+                runId?: number;
+                /** @description 天序号（从 1 开始），必须属于该 run 的报告快照 */
+                dayNo: number;
+            };
+            header?: never;
+            path: {
+                /** @description 行程 ID */
+                id: components["parameters"]["TripId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 静态地图图片（统一响应的显式例外） */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    exportReport: {
+        parameters: {
+            query?: {
+                /** @description 导出格式；缺省 print，本期仅支持 print（pdf 为预留占位，不支持） */
+                format?: "print";
+                /** @description 运行 ID；缺省取该行程最近一次运行 */
+                runId?: number;
+            };
+            header?: never;
+            path: {
+                /** @description 行程 ID */
+                id: components["parameters"]["TripId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 打印视图 HTML（统一响应的显式例外） */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    searchPoi: {
+        parameters: {
+            query: {
+                /** @description 搜索关键词 */
+                keyword: string;
+                /** @description 城市名（可选） */
+                city?: string;
+                /** @description 高德 POI 类型码/类型（逗号分隔，可选） */
+                types?: string;
+                /** @description 搜索半径（米） */
+                radius?: number;
+                /** @description 中心点经度；必须与 centerLat 成对出现（缺一返回 40001） */
+                centerLng?: number;
+                /** @description 中心点纬度；必须与 centerLng 成对出现（缺一返回 40001） */
+                centerLat?: number;
+                /** @description 页码，从 1 开始；缺省 1 */
+                page?: number;
+                /** @description 每页条数；缺省 20，最大 100 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 搜索成功 */
+            200: {
+                headers: {
+                    "X-Trace-Id": components["headers"]["XTraceId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PoiSearchResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            429: components["responses"]["TooManyRequests"];
+            500: components["responses"]["InternalError"];
+            502: components["responses"]["BadGateway"];
         };
     };
 }
