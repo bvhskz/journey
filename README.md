@@ -46,7 +46,35 @@ journey/
 - 2.8 全链真数据接线：步骤 2/3/4 接真实 API，无 mock 残留（C，已合入）
 - 2.9 M3 验收：八条全过；后端 190 单测 + 8 集成、前端 19 测试；tag `v0.2.0`
 
-下一阶段：阶段三（联网规则与报告定型），见实施计划。
+阶段三已完成（M4，tag `v0.3.0`）：
+
+- 3.1 契约 v3/v3.1/v3.2：`preferences/parse`、`generate`、`import`、无 trip 偏好解析、
+  `PUT /api/trips/{id}/preferences`；Report 版本块六项字段自 v3 起冻结
+- 3.2 联网规则数据与样本：POI 知识/开放时段/别名表/标注样本（B，已合入）
+- 3.3 生成/导入 UI 与报告页骨架（C，已合入）
+- 3.4 生成链路与任务真实流转：`GenerationService` / `TripParser`、
+  report_snapshot 与 datasourceVersions 落库（D，已合入）
+- 3.5 联网四规则：R1.1/R1.2/R2.1/R2.2 接入真实高德与大模型（A，已合入）
+- 3.6 高德适配器：`AmapMapAdapter` search/detail/direction/staticMap（B，已合入）
+- 3.7 缓存限流与 NETWORK 接线：两层缓存、3QPS / 入站限流、NETWORK 阶段真实推进（D，已合入）
+- 3.8 全链真数据：前端生成→导入→校验→报告真数据，无 mock（C，已合入）
+- 3.9 M4 验收：九条全过；后端 385 单元 + 8 集成、前端 38 测试；tag `v0.3.0`
+
+阶段四已完成（M5，tag `v0.4.0`）：
+
+- 4.1 契约 v4：`POST /api/trips/{id}/repair`、`Report.repairTrace`、
+  `score` / `status` / `iterations` 启用、`ActionCode` 定稿（A，已合入）
+- 4.2 步骤 5 界面 mock：评分卡 / 扣分账本 / Top3 / 一键修正 / 轨迹 / 前后对比 / 恢复演示（C，已合入）
+- 4.3 修正任务链：202 + 10 秒幂等 + 并发保护、V8/V9 迁移、`repair_trace` 落库、
+  修正新建 run 不覆盖旧 run（D，已合入）
+- 4.4 修正引擎：四动作（替换 / 移时段 / 重排 / 删项）+ 增量重校验 + 字典序接受/回滚（A，已合入）
+- 4.5 护栏与评分：stateHash 去重回滚、≤3 轮、cappedPenalty 同日≤2/trip≤1 与评分公式全分支单测（A，已合入）
+- 4.6 替换候选 / 震荡样本 / 回测脚本与真实基线口径：C03 基线 88 → 1 轮 `MOVE_TO_OPEN` → 100 `CONVERGED`（B，已合入）
+- 4.7 步骤 5 + 报告页真接线：全交互无 mock，报告页含修正轨迹、旧 run 可读（C，已合入）
+- 4.8 集成测试与报告收口：440 单元 + 55 集成；幂等/并发/失败路径/报告一致性/迁移全覆盖（D，已合入）
+- 4.9 M5 验收：九条全过；后端 440 单元 + 55 集成、前端 63 测试；tag `v0.4.0`
+
+下一阶段：阶段五（前端完整与可演示版本，M6），见实施计划。
 
 > 阶段一骨架不连接数据库也能启动：Flyway 默认关闭，Hikari 延迟建连，JPA 不做启动期元数据探测。
 > D 落 `V1__init.sql` 后，用 `FLYWAY_ENABLED=true` 与 `DB_*` 环境变量开启真实迁移。
@@ -126,6 +154,9 @@ pnpm --dir frontend build
 mvn -s .mvn/settings.xml -f backend/pom.xml test
 pnpm --dir frontend test
 ```
+
+需要数据库的集成测试（`*IT`）由 `mvn -s .mvn/settings.xml -f backend/pom.xml verify` 执行，
+需配置 MySQL 与 `DB_URL` / `DB_USERNAME` / `DB_PASSWORD`；CI 只跑无库单元测试 `mvn test`。
 
 MockMvc 冒烟样板见 `backend/src/test/java/com/journey/api/ContractSmokeTest.java`：验证统一响应、
 traceId 透传、非法请求（405）与未知路径（404）的统一错误格式。
