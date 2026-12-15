@@ -95,6 +95,40 @@ public interface ConfigService {
         };
     }
 
+
+    // ------------------------------------------------------------ 阶段五 5.3：热重载
+
+    /**
+     * 重新读取配置源并原子切换生效。
+     *
+     * <p><b>失败必须保留旧配置与旧 configHash</b>：读取或校验异常直接向上抛，
+     * 调用方（{@code POST /api/admin/config/reload}）映射为 50001。
+     *
+     * <p>生效时机：下一次 validate / repair 开始时取 {@link #effective()} 快照；
+     * 已开始的任务用开始时的快照，不会中途换配置。
+     *
+     * @return 重载结果（新 hash / 版本 / 时间 / 是否真的变了）
+     */
+    ReloadResult reload();
+
+    /** 当前配置源的可读描述（文件路径或 classpath:...）。 */
+    String configSource();
+
+    /** 当前配置的加载时刻。 */
+    java.time.LocalDateTime loadedAt();
+
+    /**
+     * 重载结果。
+     *
+     * @param configHash     重载后的配置哈希
+     * @param rulesetVersion 规则集版本
+     * @param loadedAt       重载时刻
+     * @param changed        与重载前相比哈希是否真的变了
+     */
+    record ReloadResult(String configHash, String rulesetVersion,
+                        java.time.LocalDateTime loadedAt, boolean changed) {
+    }
+
     /** 供日志/诊断：可读的配置摘要。 */
     default Map<String, Object> describe() {
         Map<String, Object> map = new LinkedHashMap<>(hashSpec());

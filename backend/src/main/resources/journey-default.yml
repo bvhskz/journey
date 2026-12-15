@@ -1,0 +1,102 @@
+# ============================================================
+# Journey 规则与运行配置（阶段五 5.3 七组全外置）
+#
+# 【这份文件的地位】
+#   出厂默认值。想覆盖时，在【工作目录】下建 config/journey.yml，
+#   或用环境变量 JOURNEY_CONFIG_FILE 指向任意路径的 YAML。
+#   优先级：JOURNEY_CONFIG_FILE > config/journey.yml > 本文件 > 代码默认
+#
+# 【怎么生效】
+#   改完文件后调用 POST /api/admin/config/reload（需 X-Invite-Code），
+#   下一次 validate / repair 即用新配置；历史报告读各自快照不受影响。
+#
+# 【红线】
+#   本文件【不得】写任何密钥。高德 Key / 大模型 Key / 邀请码只走环境变量：
+#     AMAP_KEY、LLM_API_KEY、INVITE_CODE
+#   管理接口只暴露 "configured" 布尔，不回显原值。
+# ============================================================
+
+rules:
+  # 规则集版本，升版需与 A 确认
+  ruleset-version: 1.0.0
+
+  # R1.1 相似度阈值：候选 POI 最高相似度【低于】此值判疑似虚构（详设 3.2.5 初始值 0.6）
+  r1_1:
+    similarity-threshold: 0.6
+
+  # R2.1 通勤偏差阈值（分钟）：声明值与路线实测值相差超过此值判偏差（详设 3.3.5）
+  r2_1:
+    commute-deviation-min: 10
+
+  # R3.1 绕行阈值：实际路线 / 直线距离 超过此倍数判绕行
+  r3_1:
+    detour-threshold: 1.20
+
+  # R4.1 标签覆盖率阈值：行程覆盖用户偏好标签的比例低于此值判覆盖不足
+  r4_1:
+    coverage-threshold: 0.50
+
+  # 节奏预算（小时）：EASY 7 / STANDARD 9 / COMPACT 11
+  pace-budget-hours:
+    EASY: 7
+    STANDARD: 9
+    COMPACT: 11
+
+  # 知识库无时长数据时的兜底游览时长（分钟）
+  fallback-duration-min: 90
+
+  # 项目间缓冲（分钟）
+  buffer-min: 10
+
+  # 单日项目数上限
+  max-items-per-day: 10
+
+  # 行程天数上限
+  max-days: 7
+
+  # 规则开关：关闭后对应规则不产出 finding，configHash 随之变化
+  # W1（LLM 文案增强）默认关闭
+  switches:
+    R1.1: true
+    R1.2: true
+    R2.1: true
+    R2.2: true
+    R3.1: true
+    R3.2: true
+    R4.1: true
+    R4.2: true
+    W1: false
+
+scheduling:
+  # 每天默认开始时刻
+  default-day-start: "09:00"
+  # 默认交通方式（TRANSIT / WALKING / DRIVING）
+  transport-mode: TRANSIT
+
+validation:
+  # 修正引擎最大迭代轮数
+  max-repair-iterations: 3
+  # 修正任务幂等窗口（秒）
+  idempotency-window-seconds: 10
+
+cache:
+  # L1 本地缓存
+  l1-ttl-minutes: 10
+  l1-max-size: 1000
+  # 负结果缓存（找不到的结果也缓存，避免重复打高德）
+  negative-ttl-minutes: 2
+
+external:
+  # 高德：超时与重试（Key 走环境变量 AMAP_KEY，此处不写）
+  amap:
+    timeout-seconds: 5
+    retry: 3
+  # 大模型：超时与失败时是否回退模板文案（Key 走 LLM_API_KEY）
+  llm:
+    timeout-seconds: 30
+    fallback-template: true
+
+report:
+  # 评分封顶：同规则同日最多计分条数 / 同规则整程最多计分条数
+  score-cap-day: 2
+  score-cap-trip: 1
