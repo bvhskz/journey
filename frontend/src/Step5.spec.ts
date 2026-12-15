@@ -90,6 +90,8 @@ function makeRouter() {
     })
 }
 
+const activeWrappers: { unmount: () => void }[] = []
+
 async function mountStep5() {
     const router = makeRouter()
     await router.push('/workspace/step5')
@@ -97,6 +99,7 @@ async function mountStep5() {
     const wrapper = mount(Step5, {
         global: { plugins: [ElementPlus, router], stubs: { teleport: true } },
     })
+    activeWrappers.push(wrapper)
     await flushPromises()
     return { wrapper, router }
 }
@@ -151,7 +154,9 @@ describe('utils/repair 纯函数', () => {
 
 describe('Step5 页面（4.7 真实接线）', () => {
     beforeEach(() => {
-        vi.clearAllMocks()
+        activeWrappers.length = 0
+        // resetAllMocks：清除 implementation 与 mockResolvedValueOnce 队列，避免跨用例残留
+        vi.resetAllMocks()
         sessionStorage.clear()
         const { state } = useTripStore()
         state.report = null
@@ -161,7 +166,12 @@ describe('Step5 页面（4.7 真实接线）', () => {
         getReportMock.mockResolvedValue(JSON.parse(JSON.stringify(BASE_REPORT)))
     })
 
-    afterEach(() => { vi.useRealTimers() })
+    afterEach(() => {
+        // 卸载遗留组件，停止其轮询定时器，避免跨用例污染
+        for (const w of activeWrappers) { try { w.unmount() } catch { /* 已卸载 */ } }
+        activeWrappers.length = 0
+        vi.useRealTimers()
+    })
 
     it('评分卡空态：无报告显示引导文案，不报错', async () => {
         getReportMock.mockRejectedValue(new Error('404'))
@@ -285,5 +295,94 @@ describe('Step5 页面（4.7 真实接线）', () => {
         await flushPromises()
         expect(wrapper.text()).toContain('任务失败')
         expect(wrapper.findAll('button').some(b => b.text() === '重试')).toBe(true)
+    })
+
+    it('P1-1 修正完成后 store 当前报告切到新 run（同会话报告页可见）', async () => {
+        vi.useFakeTimers()
+        submitRepairMock.mockResolvedValue({ jobId: 555 })
+        getValidationJobMock.mockResolvedValue({ jobId: 555, jobType: 'REPAIR', status: 'DONE', runId: 102 })
+        getReportMock.mockImplementation(async (_t: number, runId?: number) =>
+            runId === 102 ? JSON.parse(JSON.stringify(FIXED_REPORT)) : JSON.parse(JSON.stringify(BASE_REPORT)))
+        const { wrapper } = await mountStep5()
+        await vi.waitFor(() => expect(wrapper.find('.repair-row button').exists()).toBe(true))
+        await wrapper.find('.repair-row button').trigger('click')
+        await flushPromises()
+        await vi.advanceTimersByTimeAsync(5000)
+        await flushPromises()
+        const { state } = useTripStore()
+        expect(state.report?.runId).toBe(102)
+        expect(state.findings).toHaveLength(FIXED_REPORT.findings!.length)
+    })
+
+    it('P1-2 NOT_CONVERGED：DONE+新 run 未收敛 → 持久提示+「未收敛 · 重新修正」可点，重修正提交新 runId', async () => {
+        vi.useFakeTimers()
+        const notConverged = { ...JSON.parse(JSON.stringify(FIXED_REPORT)), runId: 103, status: 'NOT_CONVERGED', score: 85 }
+        submitRepairMock.mockResolvedValueOnce({ jobId: 555 })
+            .mockResolvedValueOnce({ jobId: 556 })
+        getValidationJobMock.mockResolvedValueOnce({ jobId: 555, jobType: 'REPAIR', status: 'DONE', runId: 103 })
+            .mockResolvedValueOnce({ jobId: 556, jobType: 'REPAIR', status: 'DONE', runId: 104 })
+        getReportMock.mockImplementation(async (_t: number, runId?: number) => {
+            if (runId === 104) return { ...JSON.parse(JSON.stringify(notConverged)), runId: 104, status: 'CONVERGED', score: 100 }
+            if (runId === 103) return JSON.parse(JSON.stringify(notConverged))
+            return JSON.parse(JSON.stringify(BASE_REPORT))
+        })
+        const { wrapper } = await mountStep5()
+        await vi.waitFor(() => expect(wrapper.find('.repair-row button').exists()).toBe(true))
+        await wrapper.find('.repair-row button').trigger('click')
+        await flushPromises()
+        await vi.advanceTimersByTimeAsync(5000)
+        await flushPromises()
+        // 持久提示 + 可点按钮
+        expect(wrapper.text()).toContain('3 轮迭代未收敛')
+        const btn = wrapper.findAll('.repair-row button')[0]
+        expect(btn.text()).toBe('未收敛 · 重新修正')
+        expect(btn.attributes('disabled')).toBeUndefined()
+        // 再次修正提交的是未收敛 run 的 runId（103），不是原 base 101
+        await btn.trigger('click')
+        await flushPromises()
+        expect(submitRepairMock).toHaveBeenLastCalledWith(1, 103)
+    })
+
+    it('P2 轮询 404 终止并提示，不永久转圈', async () => {
+        vi.useFakeTimers()
+        const { BizError } = await import('@/api/http')
+        submitRepairMock.mockResolvedValue({ jobId: 999 })
+        getValidationJobMock.mockRejectedValue(new BizError('HTTP_404', '任务不存在'))
+        const { wrapper } = await mountStep5()
+        await vi.waitFor(() => expect(wrapper.find('.repair-row button').exists()).toBe(true))
+        await wrapper.find('.repair-row button').trigger('click')
+        await flushPromises()
+        await vi.advanceTimersByTimeAsync(2000)
+        await flushPromises()
+        expect(wrapper.text()).toContain('JOB_NOT_FOUND')
+        expect(wrapper.text()).not.toContain('修正中…')
+    })
+
+    it('P2 CANCELLED 终态：phase 转 FAILED，可重试', async () => {
+        vi.useFakeTimers()
+        submitRepairMock.mockResolvedValue({ jobId: 777 })
+        getValidationJobMock.mockResolvedValue({ jobId: 777, jobType: 'REPAIR', status: 'CANCELLED' })
+        const { wrapper } = await mountStep5()
+        await vi.waitFor(() => expect(wrapper.find('.repair-row button').exists()).toBe(true))
+        await wrapper.find('.repair-row button').trigger('click')
+        await flushPromises()
+        await vi.advanceTimersByTimeAsync(3000)
+        await flushPromises()
+        expect(wrapper.text()).toContain('错误码 CANCELLED')
+        expect(wrapper.findAll('button').some(b => b.text() === '重试')).toBe(true)
+    })
+
+    it('刷新恢复：savedBase≠最新 run 时恢复对比视图（base=旧 run，fixed=最新）', async () => {
+        vi.useFakeTimers()
+        sessionStorage.setItem('journey.baseRunId', '101')
+        // store 当前报告是最新 run 102（修正后）
+        const { state } = useTripStore()
+        state.report = JSON.parse(JSON.stringify(FIXED_REPORT))
+        getReportMock.mockImplementation(async (_t: number, runId?: number) =>
+            runId === 101 ? JSON.parse(JSON.stringify(BASE_REPORT)) : JSON.parse(JSON.stringify(BASE_REPORT)))
+        const { wrapper } = await mountStep5()
+        expect(wrapper.text()).toContain('修正前后对比')
+        expect(wrapper.text()).toContain('修正前（Run #101）')
+        expect(wrapper.text()).toContain('修正后版本（Run #102）')
     })
 })

@@ -14,7 +14,7 @@ type Report = components['schemas']['Report']
 type JobStatusDto = components['schemas']['JobStatusDto']
 
 const router = useRouter()
-const { state, ensureReport, loadReport } = useTripStore()
+const { state, ensureReport, loadReport, setCurrentReport } = useTripStore()
 
 const loadError = ref<string | null>(null)
 const loading = ref(false)
@@ -59,15 +59,12 @@ onMounted(async () => {
     // 否则最新 run 即未修正的 base
     const savedBase = readBaseRunId()
     if (savedBase != null && savedBase !== state.report!.runId) {
-      baseReport.value = state.report
+      // store 是最新 run（可能是修正后的 fixed），按 savedBase 恢复旧 run 作 base
       try {
-        repairedReport.value = await loadReportById(savedBase)
-        repairedReport.value = baseReport.value  // 语义修正：store 是最新 run，base 是保存的旧 run
         baseReport.value = await loadReportById(savedBase)
-      } catch { /* 旧 run 已不可读时按无对比处理 */ }
-      if (baseReport.value && baseReport.value.status !== 'CONVERGED') {
-        compareVersion.value = 'fixed'
-      }
+      } catch { baseReport.value = state.report }
+      repairedReport.value = state.report
+      compareVersion.value = 'fixed'
     } else {
       baseReport.value = state.report
       saveBaseRunId(state.report!.runId)
@@ -143,15 +140,27 @@ const repairButtonText = computed(() => {
 })
 
 async function startRepair() {
-  if (!state.tripId || !baseReport.value) return
+  if (!state.tripId) return
   errorCode.value = null
+  // 重修正基线：优先用最新 run（上次修正产出的 NOT_CONVERGED run），
+  // 避免对已受理过的 base run 重复提交触发 40901
+  const latest = (repairedReport.value ?? state.report) ?? null
+  const baseRunId = (repairPhase.value === 'NOT_CONVERGED' && latest && latest.runId !== baseReport.value?.runId)
+    ? latest.runId
+    : baseReport.value?.runId
+  if (baseRunId == null) return
   if (repairPhase.value === 'NOT_CONVERGED' || repairPhase.value === 'FAILED') {
+    // 上一次未收敛的 run 成为新的对比 base
+    if (repairedReport.value) {
+      baseReport.value = repairedReport.value
+      saveBaseRunId(baseReport.value.runId)
+    }
     repairedReport.value = null
     compareVersion.value = 'base'
     repairPhase.value = 'IDLE'
   }
   try {
-    const accepted = await submitRepair(state.tripId, baseReport.value.runId)
+    const accepted = await submitRepair(state.tripId, baseRunId)
     // 独立 sessionStorage key，不覆盖校验任务的 state.jobId
     sessionStorage.setItem(REPAIR_JOB_KEY, String(accepted.jobId))
     repairPhase.value = 'QUEUED'
@@ -164,16 +173,37 @@ async function startRepair() {
 function startPolling(jobId: number) {
   const seq = ++pollSeq
   repairPhase.value = 'QUEUED'
+  let consecutiveFailures = 0
   const tick = () => {
     pollTimer = setTimeout(async () => {
       if (seq !== pollSeq) return
       try {
         const job = await getValidationJob(jobId)
+        consecutiveFailures = 0
         applyJob(job)
-        if (repairPhase.value === 'QUEUED' || repairPhase.value === 'RUNNING') tick()
+        // 仅非终态继续轮询；DONE/FAILED/CANCELLED 由 finishRepair/applyJob 收尾，
+        // 避免 finishRepair 异步未完成时继续 tick 重复消费任务
+        if (job.status === 'QUEUED' || job.status === 'RUNNING') tick()
       } catch (e) {
-        // 网络抖动不终止轮询，下一次重试；组件卸载由 pollSeq 守卫
-        if (seq === pollSeq) tick()
+        // 任务不存在（404）等不可恢复错误终止轮询，避免永久「修正中…」；
+        // 网络抖动最多连续重试 5 次后终止并提示
+        consecutiveFailures++
+        if (seq !== pollSeq) return
+        if (isBizError(e) && e.code === 'HTTP_404') {
+          sessionStorage.removeItem(REPAIR_JOB_KEY)
+          repairPhase.value = 'FAILED'
+          errorCode.value = 'JOB_NOT_FOUND'
+          ElMessage.error('修正任务不存在（可能已被清理），请重新发起修正')
+          return
+        }
+        if (consecutiveFailures >= 5) {
+          sessionStorage.removeItem(REPAIR_JOB_KEY)
+          repairPhase.value = 'FAILED'
+          errorCode.value = 'POLL_FAILED'
+          ElMessage.error('轮询任务状态连续失败，请点击重试')
+          return
+        }
+        tick()
       }
     }, 1500)
   }
@@ -184,40 +214,55 @@ function applyJob(job: JobStatusDto) {
   if (job.status === 'RUNNING') { repairPhase.value = 'RUNNING'; return }
   if (job.status === 'QUEUED') { repairPhase.value = 'QUEUED'; return }
   sessionStorage.removeItem(REPAIR_JOB_KEY)
+  // 后端修正任务成功结束一律 markDone（JobStatus 无 NOT_CONVERGED）；
+  // 未收敛与否以新 run 的 report.status 为准，在 finishRepair 中判定
   if (job.status === 'DONE' || job.status === 'PARTIAL') {
-    repairPhase.value = 'DONE'
     finishRepair(job.runId ?? undefined)
   } else if (job.status === 'FAILED') {
     repairPhase.value = 'FAILED'
     errorCode.value = (job as unknown as { errorCode?: string }).errorCode ?? 'REPAIR_FAILED'
     ElMessage.error(`修正任务失败（${errorCode.value}），可点击重试`)
-  } else if (String(job.status) === 'NOT_CONVERGED') {
-    repairPhase.value = 'NOT_CONVERGED'
-    ElMessage.warning('3 轮迭代未收敛，请人工调整剩余 fail 项')
-    finishRepair(job.runId ?? undefined)
+  } else if (job.status === 'CANCELLED') {
+    repairPhase.value = 'FAILED'
+    errorCode.value = 'CANCELLED'
+    ElMessage.warning('修正任务已取消，可重新发起')
   }
 }
 
-// 终态后拉修正后报告设为 fixed；store 当前报告切到最新 run
+// 终态后拉修正后报告设为 fixed；按新 run 状态判定收敛与否；
+// store 当前报告切到最新 run（同会话报告页 / 重挂载均指向最新 run）
 async function finishRepair(newRunId?: number) {
   if (!state.tripId) return
   try {
+    let newReport: Report | null = null
     if (newRunId != null) {
-      repairedReport.value = await loadReportById(newRunId)
-      compareVersion.value = 'fixed'
+      newReport = await loadReportById(newRunId)
     } else {
-      // 无 runId 时按最新 run 刷新
       await loadReport()
-      repairedReport.value = state.report
-      compareVersion.value = 'fixed'
+      newReport = state.report
     }
-  } catch { /* http.ts 已 toast，保持当前视图 */ }
+    if (!newReport) return
+    repairedReport.value = newReport
+    compareVersion.value = 'fixed'
+    // store 当前报告同步为最新 run；base 报告保留在 baseReport
+    setCurrentReport(newReport)
+    repairPhase.value = newReport.status === 'CONVERGED' ? 'DONE' : 'NOT_CONVERGED'
+    if (repairPhase.value === 'NOT_CONVERGED') {
+      ElMessage.warning('3 轮迭代未收敛，请人工调整剩余 fail 项')
+    }
+  } catch {
+    // 报告读取失败：回退 phase 允许重试，避免按钮禁用卡住
+    repairPhase.value = 'FAILED'
+    errorCode.value = 'REPORT_LOAD_FAILED'
+    ElMessage.error('修正后报告读取失败，可点击重试')
+  }
 }
 
 function handleRepairError(e: unknown) {
   if (isBizError(e)) {
     if (e.code === 'HTTP_409') {
-      ElMessage.warning('当前已有运行中的任务，或该 run 已受理修正')
+      ElMessage.warning('当前已有运行中的任务，或该 run 已受理修正，已刷新报告')
+      refreshCurrent()
     } else if (e.code === 'HTTP_422') {
       ElMessage.info('无可执行修正动作（已收敛或无剩余 fail），已刷新报告')
       refreshCurrent()
@@ -236,8 +281,18 @@ async function refreshCurrent() {
   if (!state.tripId) return
   try {
     await loadReport()
-    baseReport.value = state.report
-    saveBaseRunId(state.report!.runId)
+    // 若 409/422 时已处于修正后对比态且最新 run 与 base 不同，则最新 run 收编为新 base
+    if (baseReport.value && repairedReport.value && state.report
+      && state.report.runId !== baseReport.value.runId) {
+      baseReport.value = state.report
+      saveBaseRunId(state.report.runId)
+      repairedReport.value = null
+      compareVersion.value = 'base'
+      repairPhase.value = 'IDLE'
+    } else if (state.report) {
+      baseReport.value = state.report
+      saveBaseRunId(state.report.runId)
+    }
   } catch { /* 保持当前视图 */ }
 }
 
