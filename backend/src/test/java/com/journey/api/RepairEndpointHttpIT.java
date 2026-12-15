@@ -45,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "rules.switches.R2.1=false",
         "rules.switches.R2.2=false"
 })
-class RepairEndpointHttpTest {
+class RepairEndpointHttpIT {
 
     @Autowired
     private MockMvc mockMvc;
