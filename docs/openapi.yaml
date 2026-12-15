@@ -1,9 +1,9 @@
 openapi: 3.0.3
 info:
   title: 智能行程助手 API
-  version: 4.0.0
+  version: 5.0.0
   description: |
-    智能行程助手后端接口契约 v4.0（阶段四，2026-12）。
+    智能行程助手后端接口契约 v5.0（阶段五，2026-12）。
 
     统一响应：`{status, message, success, data, traceId}`。成功时 `status=0`、`message=""`；
     失败时 `status` 为错误码、`data=null`。`traceId` 同时通过 `X-Trace-Id` 响应头返回。
@@ -22,9 +22,16 @@ info:
     v4.0 新增 `POST /api/trips/{id}/repair`（202 + jobId；修正后新建 run，不覆盖旧 run），
     `Report` 增 `repairTrace` 修正轨迹，并启用 `score` / `status` / `iterations` 的评分与收敛语义；
     版本块六项结构不变。动作码 `ActionCode` 定稿。
-    其余接口（export/admin 等）在后续阶段追加，前端与后端不得按聊天内容私改契约。
-    写接口（POST/PUT/PATCH/DELETE）必须携带 `X-Invite-Code`；阶段一骨架未配置邀请码时默认放行，
-    M10 接入后强制校验。
+    v5.0 追加阶段五收尾端点：`GET /api/admin/config`、`POST /api/admin/config/reload`、
+    `GET /api/admin/rule-stats`（admin 三端点需邀请码，响应脱敏不含邀请码/密钥）、
+    `GET /api/trips/{id}/static-map`（runId 缺省最近一次，成功返回 image/png，失败 40401）、
+    `GET /api/trips/{id}/export?format=print`（runId 缺省最近一次，成功返回 text/html 打印视图；
+    pdf 为预留占位不支持）、`GET /api/poi/search`（补齐详设 §6 第 9 个必需端点）；
+    `GET /api/health` 扩展 `components`（app/db/cache/amap/llm；DB 不可用返回 503 且 data 仍带 HealthData）。
+    Report 冻结结构自 v3 起不变，v5 不改；`static-map` 的 image/png 与 `export` 的 text/html
+    为统一响应的显式例外，失败仍走统一错误体。
+    邀请码范围：写接口（POST/PUT/PATCH/DELETE）与 `/api/admin/**`（含 GET）均需携带 `X-Invite-Code`；
+    服务端未配置 `app.invite-code` 时仅本地开发放行，配置后缺头 40101、错码 40301，演示/部署必须配置。
 servers:
   - url: http://localhost:8080
     description: 本地开发
@@ -39,6 +46,14 @@ tags:
     description: 校验报告读取
   - name: Preferences
     description: 自然语言偏好解析（不依赖行程）
+  - name: Admin
+    description: 管理接口（配置查看/重载、规则统计；需 X-Invite-Code）
+  - name: Maps
+    description: 静态地图代理（服务端取图，Key 不下发前端）
+  - name: Export
+    description: 报告打印视图
+  - name: Poi
+    description: POI 搜索代理
 
 paths:
   /api/health:
@@ -48,7 +63,7 @@ paths:
       operationId: getHealth
       responses:
         '200':
-          description: 服务正常
+          description: 服务正常（所有必需依赖 UP）
           headers:
             X-Trace-Id:
               $ref: '#/components/headers/XTraceId'
@@ -57,14 +72,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
         '503':
-          description: 依赖不可用（数据库、配置未加载）
+          description: 依赖不可用（如数据库 DOWN）；响应为统一错误体但 data 仍带 HealthData（显式例外）
           headers:
             X-Trace-Id:
               $ref: '#/components/headers/XTraceId'
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/HealthFailureResponse'
 
   /api/preferences/parse:
     post:
@@ -612,13 +627,313 @@ paths:
         '500':
           $ref: '#/components/responses/InternalError'
 
+  /api/admin/config:
+    get:
+      tags: [Admin]
+      summary: 查看当前生效配置
+      description: |
+        返回当前生效的规则集版本、configHash、生效时间与七组生效配置（app/rules/scheduling/
+        validation/cache/external/report）。响应脱敏：不返回邀请码原值（仅 `inviteConfigured` 布尔）
+        与外部服务 Key 原值（仅 `configured` 布尔）。需管理员邀请码（与写接口共用服务端
+        `app.invite-code`）：缺 `X-Invite-Code` 返回 40101，错误返回 40301。
+      operationId: getAdminConfig
+      parameters:
+        - $ref: '#/components/parameters/InviteCode'
+      responses:
+        '200':
+          description: 查询成功
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminConfigResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/admin/config/reload:
+    post:
+      tags: [Admin]
+      summary: 重新加载配置并生成新 configHash
+      description: |
+        重新读取服务端配置源并应用，生成新的 configHash；旧报告只读各自快照，不受配置变更影响。
+        重载失败（配置非法或读取失败）保留旧配置继续生效（旧 configHash 不变），返回 50001。
+        需管理员邀请码（`X-Invite-Code`）：缺头 40101、错误 40301。
+      operationId: reloadAdminConfig
+      parameters:
+        - $ref: '#/components/parameters/InviteCode'
+      responses:
+        '200':
+          description: 重载成功
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminReloadResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/admin/rule-stats:
+    get:
+      tags: [Admin]
+      summary: 规则命中统计
+      description: |
+        只读规则统计（P1 能力，本轮必须可返回）：按日期区间与可选规则码返回聚合统计；
+        无数据时 `items` 为空数组。`from` > `to` 或日期格式非法返回 40001。
+        需管理员邀请码（`X-Invite-Code`）：缺头 40101、错误 40301。
+      operationId: getAdminRuleStats
+      parameters:
+        - $ref: '#/components/parameters/InviteCode'
+        - name: from
+          in: query
+          required: false
+          description: 统计开始日期（含）；缺省由服务端取近 7 天
+          schema:
+            type: string
+            format: date
+            example: '2026-12-09'
+        - name: to
+          in: query
+          required: false
+          description: 统计结束日期（含）；缺省为服务端当天
+          schema:
+            type: string
+            format: date
+            example: '2026-12-15'
+        - name: ruleCode
+          in: query
+          required: false
+          description: 仅统计指定规则码；缺省统计全部规则
+          schema:
+            $ref: '#/components/schemas/RuleCode'
+      responses:
+        '200':
+          description: 查询成功
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleStatsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/trips/{id}/static-map:
+    get:
+      tags: [Maps]
+      summary: 获取某天静态地图（服务端代理）
+      description: |
+        按行程与运行快照中的坐标/bbox 返回某天静态地图 PNG。`runId` 缺省取该行程最近一次报告；
+        只读 `report_snapshot`，不 join 当前行程/知识库，不重算。高德 Key 只在服务端，响应不含 Key 或
+        带 Key 的 URL。成功为统一响应的显式例外：直接返回 `image/png` 字节流；失败走统一错误体。
+        行程/run/天不存在、该天无坐标、上游取图失败（超时/配额/未配置 Key）均返回 40401，
+        由前端降级「地图暂不可用」或演示兜底素材。
+      operationId: getStaticMap
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - name: runId
+          in: query
+          required: false
+          description: 运行 ID；缺省取该行程最近一次运行
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: dayNo
+          in: query
+          required: true
+          description: 天序号（从 1 开始），必须属于该 run 的报告快照
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 7
+            example: 1
+      responses:
+        '200':
+          description: 静态地图图片（统一响应的显式例外）
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/trips/{id}/export:
+    get:
+      tags: [Export]
+      summary: 导出打印视图
+      description: |
+        只读指定 run（缺省最近一次）的快照与 findings，返回独立可打印 HTML
+        （`text/html; charset=UTF-8`，统一响应的显式例外）：打印样式隐藏导航/控件、A4 黑白友好、
+        分页不截断表格行，不依赖前端脚本、不重算、不落盘。本期仅支持 `format=print`；
+        `format=pdf` 为预留占位暂不支持，返回 40001。行程或 run 不存在返回 40401。
+      operationId: exportReport
+      parameters:
+        - $ref: '#/components/parameters/TripId'
+        - name: format
+          in: query
+          required: false
+          description: 导出格式；缺省 print，本期仅支持 print（pdf 为预留占位，不支持）
+          schema:
+            type: string
+            enum: [print]
+            default: print
+            example: print
+        - name: runId
+          in: query
+          required: false
+          description: 运行 ID；缺省取该行程最近一次运行
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        '200':
+          description: 打印视图 HTML（统一响应的显式例外）
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            text/html:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/poi/search:
+    get:
+      tags: [Poi]
+      summary: POI 搜索代理
+      description: |
+        代理高德 POI 搜索（补齐详设 §6 第 9 个必需端点）：前端不持有高德 Key；沿用服务端缓存与
+        限流，搜索失败/配额/限流映射为 50201/42901，不以空列表冒充成功；无匹配返回 `items` 为空数组。
+      operationId: searchPoi
+      parameters:
+        - name: keyword
+          in: query
+          required: true
+          description: 搜索关键词
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+            example: 陈家祠
+        - name: city
+          in: query
+          required: false
+          description: 城市名（可选）
+          schema:
+            type: string
+            maxLength: 64
+            example: 广州
+        - name: types
+          in: query
+          required: false
+          description: 高德 POI 类型码/类型（逗号分隔，可选）
+          schema:
+            type: string
+            example: '140100,140400'
+        - name: radius
+          in: query
+          required: false
+          description: 搜索半径（米）
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50000
+        - name: centerLng
+          in: query
+          required: false
+          description: 中心点经度；必须与 centerLat 成对出现（缺一返回 40001）
+          schema:
+            type: number
+            format: double
+            minimum: -180
+            maximum: 180
+        - name: centerLat
+          in: query
+          required: false
+          description: 中心点纬度；必须与 centerLng 成对出现（缺一返回 40001）
+          schema:
+            type: number
+            format: double
+            minimum: -90
+            maximum: 90
+        - name: page
+          in: query
+          required: false
+          description: 页码，从 1 开始；缺省 1
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: size
+          in: query
+          required: false
+          description: 每页条数；缺省 20，最大 100
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: 搜索成功
+          headers:
+            X-Trace-Id:
+              $ref: '#/components/headers/XTraceId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoiSearchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
+
 components:
   parameters:
     InviteCode:
       name: X-Invite-Code
       in: header
       required: true
-      description: 写接口邀请码。阶段一骨架未配置时默认放行，M10 接入后强制校验。
+      description: |
+        写接口与 /api/admin/**（含 GET）邀请码。服务端未配置 app.invite-code 时仅本地开发放行；
+        配置后缺头返回 40101、错误返回 40301。邀请码不得进入日志或错误信息。
       schema:
         type: string
     TripId:
@@ -1734,12 +2049,19 @@ components:
           type: boolean
           nullable: true
 
+    HealthComponentStatus:
+      type: string
+      description: 依赖组件状态；UNCONFIGURED 表示未配置（不触发 503），DEGRADED 表示可降级
+      enum: [UP, DOWN, DEGRADED, UNCONFIGURED]
+
     HealthData:
       type: object
       required: [status, version, timestamp, components]
       properties:
         status:
           type: string
+          description: 总体状态；db=DOWN 时为 DOWN
+          enum: [UP, DOWN]
           example: UP
         version:
           type: string
@@ -1749,11 +2071,451 @@ components:
           format: date-time
         components:
           type: object
-          description: 各依赖组件状态；阶段一仅含 app，后续补 db/cache/external
-          additionalProperties:
-            type: string
+          description: 各依赖组件状态；固定键 app/db/cache/amap/llm
+          required: [app, db, cache, amap, llm]
+          properties:
+            app:
+              $ref: '#/components/schemas/HealthComponentStatus'
+            db:
+              $ref: '#/components/schemas/HealthComponentStatus'
+            cache:
+              $ref: '#/components/schemas/HealthComponentStatus'
+            amap:
+              $ref: '#/components/schemas/HealthComponentStatus'
+            llm:
+              $ref: '#/components/schemas/HealthComponentStatus'
           example:
             app: UP
+            db: UP
+            cache: UP
+            amap: UNCONFIGURED
+            llm: UNCONFIGURED
+
+    AdminRateLimitConfig:
+      type: object
+      required: [sharedQps, ipPerMinute, globalPerMinute, inboundEnabled, trustProxyHeaders]
+      properties:
+        sharedQps:
+          type: integer
+          minimum: 1
+          example: 3
+        ipPerMinute:
+          type: integer
+          minimum: 1
+          example: 60
+        globalPerMinute:
+          type: integer
+          minimum: 1
+          example: 300
+        inboundEnabled:
+          type: boolean
+          example: true
+        trustProxyHeaders:
+          type: boolean
+          example: false
+
+    AdminAppConfig:
+      type: object
+      required: [inviteConfigured, corsAllowedOrigins, rateLimit]
+      properties:
+        inviteConfigured:
+          type: boolean
+          description: 服务端是否已配置 app.invite-code；不返回邀请码原值
+          example: true
+        corsAllowedOrigins:
+          type: array
+          items:
+            type: string
+          example: ['http://localhost:5173']
+        rateLimit:
+          $ref: '#/components/schemas/AdminRateLimitConfig'
+
+    AdminR11Config:
+      type: object
+      required: [similarityThreshold, topN]
+      properties:
+        similarityThreshold:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          example: 0.6
+        topN:
+          type: integer
+          minimum: 1
+          example: 3
+
+    AdminR21Config:
+      type: object
+      required: [commuteDeviationMin]
+      properties:
+        commuteDeviationMin:
+          type: integer
+          minimum: 0
+          example: 10
+
+    AdminR31Config:
+      type: object
+      required: [detourThreshold]
+      properties:
+        detourThreshold:
+          type: number
+          format: double
+          minimum: 1
+          example: 1.2
+
+    AdminR41Config:
+      type: object
+      required: [coverageThreshold]
+      properties:
+        coverageThreshold:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          example: 0.5
+
+    AdminPaceBudgetHours:
+      type: object
+      required: [EASY, STANDARD, COMPACT]
+      properties:
+        EASY:
+          type: integer
+          minimum: 1
+          example: 7
+        STANDARD:
+          type: integer
+          minimum: 1
+          example: 9
+        COMPACT:
+          type: integer
+          minimum: 1
+          example: 11
+
+    AdminRulesConfig:
+      type: object
+      required:
+        - r1_1
+        - r2_1
+        - r3_1
+        - r4_1
+        - paceBudgetHours
+        - fallbackDurationMin
+        - bufferMin
+        - maxItemsPerDay
+        - maxDays
+        - switches
+      properties:
+        r1_1:
+          $ref: '#/components/schemas/AdminR11Config'
+        r2_1:
+          $ref: '#/components/schemas/AdminR21Config'
+        r3_1:
+          $ref: '#/components/schemas/AdminR31Config'
+        r4_1:
+          $ref: '#/components/schemas/AdminR41Config'
+        paceBudgetHours:
+          $ref: '#/components/schemas/AdminPaceBudgetHours'
+        fallbackDurationMin:
+          type: integer
+          minimum: 1
+          example: 90
+        bufferMin:
+          type: integer
+          minimum: 0
+          example: 10
+        maxItemsPerDay:
+          type: integer
+          minimum: 1
+          example: 10
+        maxDays:
+          type: integer
+          minimum: 1
+          maximum: 7
+          example: 7
+        switches:
+          type: object
+          description: 规则开关；键为规则码（R1.1–R4.2 与 W1），W1 默认 false，其余默认 true
+          additionalProperties:
+            type: boolean
+          example:
+            R1.1: true
+            R1.2: true
+            R2.1: true
+            R2.2: true
+            R2.3: true
+            R2.4: true
+            R3.1: true
+            R3.2: true
+            R4.1: true
+            R4.2: true
+            W1: false
+
+    AdminSchedulingConfig:
+      type: object
+      required: [defaultDayStart, transportMode]
+      properties:
+        defaultDayStart:
+          type: string
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: '09:00'
+        transportMode:
+          $ref: '#/components/schemas/TransportMode'
+
+    AdminValidationConfig:
+      type: object
+      required: [maxRepairIterations, idempotencyWindowSeconds]
+      properties:
+        maxRepairIterations:
+          type: integer
+          minimum: 1
+          maximum: 3
+          example: 3
+        idempotencyWindowSeconds:
+          type: integer
+          minimum: 0
+          example: 10
+
+    AdminCacheConfig:
+      type: object
+      required: [l1TtlMinutes, l1MaxSize, negativeTtlMinutes]
+      properties:
+        l1TtlMinutes:
+          type: integer
+          minimum: 1
+          example: 60
+        l1MaxSize:
+          type: integer
+          minimum: 1
+          example: 2000
+        negativeTtlMinutes:
+          type: integer
+          minimum: 1
+          example: 30
+
+    AdminExternalAmapConfig:
+      type: object
+      required: [configured, timeoutSeconds, retryTotalAttempts]
+      properties:
+        configured:
+          type: boolean
+          description: 服务端是否已配置高德 Key；不返回 Key 原值
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+          example: 5
+        retryTotalAttempts:
+          type: integer
+          minimum: 1
+          example: 3
+
+    AdminExternalLlmConfig:
+      type: object
+      required: [configured, timeoutSeconds, fallbackTemplate]
+      properties:
+        configured:
+          type: boolean
+          description: 服务端是否已配置大模型 Key；不返回 Key 原值
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+          example: 30
+        fallbackTemplate:
+          type: boolean
+          example: true
+
+    AdminExternalConfig:
+      type: object
+      required: [amap, llm]
+      properties:
+        amap:
+          $ref: '#/components/schemas/AdminExternalAmapConfig'
+        llm:
+          $ref: '#/components/schemas/AdminExternalLlmConfig'
+
+    AdminReportConfig:
+      type: object
+      required: [scoreCapDay, scoreCapTrip]
+      properties:
+        scoreCapDay:
+          type: integer
+          minimum: 0
+          example: 2
+        scoreCapTrip:
+          type: integer
+          minimum: 0
+          example: 1
+
+    AdminConfigResp:
+      type: object
+      description: 当前生效配置（七组）；不含邀请码与外部 Key 原值
+      required:
+        - rulesetVersion
+        - configHash
+        - loadedAt
+        - app
+        - rules
+        - scheduling
+        - validation
+        - cache
+        - external
+        - report
+      properties:
+        rulesetVersion:
+          type: string
+          example: 1.0.0
+        configHash:
+          type: string
+          description: 当前生效配置的 SHA-256 十六进制摘要；可调参数变更后随之变化
+          example: 8f3ac27d4b1e4f0a9c2d6e8f1a3b5c7d9e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b
+        loadedAt:
+          type: string
+          format: date-time
+          description: 当前配置加载/重载生效时间
+          example: '2026-12-16T10:00:00+08:00'
+        app:
+          $ref: '#/components/schemas/AdminAppConfig'
+        rules:
+          $ref: '#/components/schemas/AdminRulesConfig'
+        scheduling:
+          $ref: '#/components/schemas/AdminSchedulingConfig'
+        validation:
+          $ref: '#/components/schemas/AdminValidationConfig'
+        cache:
+          $ref: '#/components/schemas/AdminCacheConfig'
+        external:
+          $ref: '#/components/schemas/AdminExternalConfig'
+        report:
+          $ref: '#/components/schemas/AdminReportConfig'
+
+    AdminReloadResp:
+      type: object
+      required: [configHash, rulesetVersion, loadedAt]
+      properties:
+        configHash:
+          type: string
+          description: 重载后的新配置哈希；失败时保留旧配置（不返回此响应）
+          example: 8f3ac27d4b1e4f0a9c2d6e8f1a3b5c7d9e0f2a4b6c8d0e2f4a6b8c0d2e4f6a8b
+        rulesetVersion:
+          type: string
+          example: 1.0.0
+        loadedAt:
+          type: string
+          format: date-time
+          example: '2026-12-16T10:05:00+08:00'
+
+    RuleStatItem:
+      type: object
+      required: [ruleCode, runCount, hitCount, failCount, warnCount]
+      properties:
+        ruleCode:
+          $ref: '#/components/schemas/RuleCode'
+        runCount:
+          type: integer
+          minimum: 0
+          example: 12
+        hitCount:
+          type: integer
+          minimum: 0
+          example: 9
+        failCount:
+          type: integer
+          minimum: 0
+          example: 2
+        warnCount:
+          type: integer
+          minimum: 0
+          example: 7
+        falsePositiveCount:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: 人工标注误报数（可选统计项）
+        avgLatencyMs:
+          type: number
+          format: double
+          minimum: 0
+          nullable: true
+          description: 平均耗时（毫秒，可选统计项）
+
+    RuleStatsResp:
+      type: object
+      required: [from, to, items]
+      properties:
+        from:
+          type: string
+          format: date
+          example: '2026-12-09'
+        to:
+          type: string
+          format: date
+          example: '2026-12-15'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleStatItem'
+
+    PoiSearchItem:
+      type: object
+      required: [amapPoiId, name, lng, lat]
+      properties:
+        amapPoiId:
+          type: string
+          example: B00140B59N
+        name:
+          type: string
+          example: 陈家祠
+        city:
+          type: string
+          nullable: true
+          example: 广州
+        address:
+          type: string
+          nullable: true
+          example: 中山七路恩龙里34号
+        type:
+          type: string
+          nullable: true
+          description: 高德 POI 类型描述
+          example: 科教文化服务;博物馆;博物馆
+        typecode:
+          type: string
+          nullable: true
+          example: '140100'
+        lng:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+          example: 113.2500
+        lat:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+          example: 23.1250
+
+    PoiSearchPage:
+      type: object
+      required: [page, size, total, items]
+      properties:
+        page:
+          type: integer
+          minimum: 1
+          example: 1
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+          example: 20
+        total:
+          type: integer
+          minimum: 0
+          example: 1
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PoiSearchItem'
 
     HealthResponse:
       type: object
@@ -1775,6 +2537,28 @@ components:
         traceId:
           type: string
           example: 6f1c2a9d4b7e4c1f8a3d5e7b9c0f2a4d
+
+    HealthFailureResponse:
+      type: object
+      description: |
+        健康检查 503 响应（统一响应的显式例外：失败时 data 仍带 HealthData，便于定位 db/cache/外部依赖状态）
+      required: [status, message, success, data, traceId]
+      properties:
+        status:
+          type: integer
+          enum: [50301]
+          example: 50301
+        message:
+          type: string
+          example: 依赖不可用
+        success:
+          type: boolean
+          enum: [false]
+          example: false
+        data:
+          $ref: '#/components/schemas/HealthData'
+        traceId:
+          type: string
 
     TripResponse:
       type: object
@@ -1893,6 +2677,86 @@ components:
           enum: [true]
         data:
           $ref: '#/components/schemas/Report'
+        traceId:
+          type: string
+
+    AdminConfigResponse:
+      type: object
+      required: [status, message, success, data, traceId]
+      properties:
+        status:
+          type: integer
+          enum: [0]
+          example: 0
+        message:
+          type: string
+          enum: ['']
+          example: ''
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/AdminConfigResp'
+        traceId:
+          type: string
+
+    AdminReloadResponse:
+      type: object
+      required: [status, message, success, data, traceId]
+      properties:
+        status:
+          type: integer
+          enum: [0]
+          example: 0
+        message:
+          type: string
+          enum: ['']
+          example: ''
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/AdminReloadResp'
+        traceId:
+          type: string
+
+    RuleStatsResponse:
+      type: object
+      required: [status, message, success, data, traceId]
+      properties:
+        status:
+          type: integer
+          enum: [0]
+          example: 0
+        message:
+          type: string
+          enum: ['']
+          example: ''
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/RuleStatsResp'
+        traceId:
+          type: string
+
+    PoiSearchResponse:
+      type: object
+      required: [status, message, success, data, traceId]
+      properties:
+        status:
+          type: integer
+          enum: [0]
+          example: 0
+        message:
+          type: string
+          enum: ['']
+          example: ''
+        success:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: '#/components/schemas/PoiSearchPage'
         traceId:
           type: string
 
