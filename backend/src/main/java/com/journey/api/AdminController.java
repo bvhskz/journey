@@ -6,7 +6,6 @@ import com.journey.api.dto.AdminDtos.AdminReloadResp;
 import com.journey.api.dto.AdminDtos.AdminRuleStatsResp;
 import com.journey.application.AdminService;
 import com.journey.application.ConfigService;
-import com.journey.domain.enums.RuleCode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -95,7 +94,9 @@ public class AdminController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-            @RequestParam(required = false) RuleCode ruleCode) {
+            @RequestParam(required = false) String ruleCode) {
+        // 收 String 再在 Service 里按契约值解析：直接把枚举挂在 @RequestParam 上时，
+        // 前端按契约传 "R2.3" 会被 Spring 按枚举名(R2_3)匹配而失败（500 而非 40001）。
         return ApiResponse.ok(adminService.ruleStats(from, to, ruleCode));
     }
 }

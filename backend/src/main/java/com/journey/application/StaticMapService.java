@@ -36,8 +36,10 @@ public class StaticMapService {
     private static final Logger log = LoggerFactory.getLogger(StaticMapService.class);
 
     /** 与 C 约定的图幅（宽×高），写入交接说明。 */
-    public static final int MAP_WIDTH = 750;
-    public static final int MAP_HEIGHT = 400;
+    /** 画布宽（规划 2026-12-16 确认统一 800×560，与 C 5.4 约定一致）。 */
+    public static final int MAP_WIDTH = 800;
+    /** 画布高。 */
+    public static final int MAP_HEIGHT = 560;
     /** 高德静态图默认缩放级别。 */
     private static final int DEFAULT_ZOOM = 14;
     /** 经纬度跨度 → zoom 的粗略换算步长（每 0.02 度降一级）。 */
@@ -80,7 +82,7 @@ public class StaticMapService {
             throw notFound("地图服务不可用");
         }
         try {
-            byte[] png = adapter.staticMapPng(center[0], center[1], zoom, MAP_WIDTH);
+            byte[] png = renderWithMarkers(adapter, center, zoom, coords);
             if (png == null || png.length == 0) {
                 throw notFound("地图服务返回空图");
             }
@@ -90,6 +92,42 @@ public class StaticMapService {
             log.warn("Static map upstream failed: {} ({})", ex.getClass().getSimpleName(),
                     ex.getMessage());
             throw notFound("地图服务暂时不可用");
+        }
+    }
+
+    // ------------------------------------------------------------ 取图
+
+    /**
+     * 取图：<b>有 markers/path 重载就用它</b>，否则降级到宽高重载。
+     *
+     * <p>为什么用反射探测：B 5.2 的新重载（markers 按 orderNo 编号 + path 按 orderNo 连线）
+     * 尚未合入。规划确认「B 合入前可用 4 参保证可用，5.8 前必须切换」——
+     * 反射探测让 B 一合入就自动生效，不必再改这里。
+     *
+     * <p>坐标与顺序都来自 {@code report_snapshot} 当天 items（已按 orderNo 排好），
+     * <b>不重算、不 join 当前行程</b>。
+     */
+    private byte[] renderWithMarkers(AmapMapAdapter adapter, double[] center, int zoom,
+                                     List<double[]> coords) {
+        try {
+            java.lang.reflect.Method withMarkers = adapter.getClass().getMethod(
+                    "staticMapPng", double.class, double.class, int.class,
+                    int.class, int.class, List.class, List.class);
+            byte[] png = (byte[]) withMarkers.invoke(adapter,
+                    center[0], center[1], zoom, MAP_WIDTH, MAP_HEIGHT,
+                    coords,   // markers：按 orderNo 顺序，B 侧负责编号
+                    coords);  // path：按 orderNo 顺序连线
+            log.debug("static-map: markers/path overload used ({} points)", coords.size());
+            return png;
+        } catch (NoSuchMethodException ex) {
+            // B 重载尚未合入 —— 用宽高重载保证可用
+            log.debug("static-map: markers/path overload absent, falling back to width/height");
+            return adapter.staticMapPng(center[0], center[1], zoom, MAP_WIDTH, MAP_HEIGHT);
+        } catch (ReflectiveOperationException ex) {
+            // 新重载存在但调用失败 → 也降级，不让端点整体失败
+            log.warn("static-map markers/path overload failed, falling back: {}",
+                    ex.getClass().getSimpleName());
+            return adapter.staticMapPng(center[0], center[1], zoom, MAP_WIDTH, MAP_HEIGHT);
         }
     }
 

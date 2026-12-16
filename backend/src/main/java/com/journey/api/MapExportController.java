@@ -61,11 +61,22 @@ public class MapExportController {
     public ResponseEntity<byte[]> staticMap(
             @PathVariable Long id,
             @RequestParam(required = false) Long runId,
-            @RequestParam(defaultValue = "1") int dayNo) {
+            @RequestParam Integer dayNo) {
 
+        if (dayNo == null) {
+            // 契约要求 dayNo 必填，缺失返回 40001（不是默认第 1 天）
+            throw new com.journey.api.error.BizException(
+                    com.journey.api.error.ErrorCode.BAD_REQUEST, "dayNo 必填，取值 1-7");
+        }
         if (dayNo < 1 || dayNo > 7) {
             throw new com.journey.api.error.BizException(
                     com.journey.api.error.ErrorCode.BAD_REQUEST, "dayNo 必须在 1–7 之间");
+        }
+        // 契约 minimum: 1。不校验的话 runId=0/负数 会落到「run 不存在」被报成 40401，
+        // 但那其实是参数错误（PR #48 评审阻塞项 5）。
+        if (runId != null && runId < 1) {
+            throw new com.journey.api.error.BizException(
+                    com.journey.api.error.ErrorCode.BAD_REQUEST, "runId 必须 ≥ 1");
         }
         byte[] png = staticMapService.renderPng(id, runId, dayNo);
 

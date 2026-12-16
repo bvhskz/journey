@@ -60,7 +60,7 @@ public class PoiSearchAppService {
         validate(keyword, centerLng, centerLat, radius, page, size, city);
 
         int p = page == null ? PoiSearchQuery.DEFAULT_PAGE : page;
-        int s = size == null ? 10 : size;
+        int s = size == null ? 20 : size;
 
         PoiSearchQuery query = new PoiSearchQuery(
                 keyword.trim(),

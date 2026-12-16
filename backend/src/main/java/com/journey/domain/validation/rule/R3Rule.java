@@ -42,9 +42,17 @@ public final class R3Rule {
 
     public List<Finding> validate(ScheduleResult schedule) {
         List<Finding> findings = new ArrayList<>();
+        // 阶段五 5.3：两个开关都关 → 不产出任何 finding（与 R1Rule 同一套写法）
+        if (!config.ruleR31Enabled() && !config.ruleR32Enabled()) {
+            return findings;
+        }
         for (DaySchedule day : schedule.days()) {
-            findings.add(r31(day));
-            findings.add(r32(day));
+            if (config.ruleR31Enabled()) {
+                findings.add(r31(day));
+            }
+            if (config.ruleR32Enabled()) {
+                findings.add(r32(day));
+            }
         }
         return findings;
     }

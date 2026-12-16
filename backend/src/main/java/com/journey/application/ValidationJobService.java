@@ -18,6 +18,7 @@ import com.journey.infra.repository.ValidationJobRepository;
 import com.journey.infra.repository.ValidationRunRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -63,12 +64,23 @@ import java.util.Set;
 @Service
 public class ValidationJobService {
 
+    /** 阶段五 5.3：幂等窗等参数从配置读，支持 reload 后热生效。 */
+    private final ConfigService configService;
+
     private static final Logger log = LoggerFactory.getLogger(ValidationJobService.class);
 
     static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
     /** 幂等窗口：10 秒。 */
-    static final long IDEMPOTENCY_WINDOW_SECONDS = 10;
+    /** 默认幂等窗（秒）。实际值由 configService.idempotencyWindowSeconds() 提供。 */
+    static final long DEFAULT_IDEMPOTENCY_WINDOW_SECONDS = 10;
+
+    /** 当前幂等窗（秒），每次调用按当前配置取，支持热生效。 */
+    private long idempotencyWindowSeconds() {
+        return configService == null
+                ? DEFAULT_IDEMPOTENCY_WINDOW_SECONDS
+                : configService.idempotencyWindowSeconds();
+    }
 
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -85,6 +97,7 @@ public class ValidationJobService {
     private final ValidationOrchestrator orchestrator;
     private final ObjectMapper objectMapper;
 
+        /** 测试兼容构造（阶段五 5.3）：不传 ConfigService 时用默认值。 */
     public ValidationJobService(TripRepository tripRepository,
                                 TripDayRepository tripDayRepository,
                                 TripItemRepository tripItemRepository,
@@ -93,6 +106,19 @@ public class ValidationJobService {
                                 ValidationJobRunner jobRunner,
                                 ValidationOrchestrator orchestrator,
                                 ObjectMapper objectMapper) {
+        this(tripRepository, tripDayRepository, tripItemRepository, jobRepository, runRepository, jobRunner, orchestrator, objectMapper, null);
+    }
+
+@Autowired
+public ValidationJobService(TripRepository tripRepository,
+                                TripDayRepository tripDayRepository,
+                                TripItemRepository tripItemRepository,
+                                ValidationJobRepository jobRepository,
+                                ValidationRunRepository runRepository,
+                                ValidationJobRunner jobRunner,
+                                ValidationOrchestrator orchestrator,
+                                ObjectMapper objectMapper,
+                            ConfigService configService) {
         this.tripRepository = tripRepository;
         this.tripDayRepository = tripDayRepository;
         this.tripItemRepository = tripItemRepository;
@@ -101,6 +127,7 @@ public class ValidationJobService {
         this.jobRunner = jobRunner;
         this.orchestrator = orchestrator;
         this.objectMapper = objectMapper;
+        this.configService = configService;
     }
 
     // ------------------------------------------------------------ 提交
@@ -131,13 +158,13 @@ public class ValidationJobService {
         boolean forced = Boolean.TRUE.equals(force);
         if (!forced) {
             LocalDateTime since = LocalDateTime.now(BUSINESS_ZONE)
-                    .minusSeconds(IDEMPOTENCY_WINDOW_SECONDS);
+                    .minusSeconds(idempotencyWindowSeconds());
             ValidationJobEntity reusable = jobRepository
                     .findFirstByTripIdAndInputHashAndCreatedAtAfterOrderByIdDesc(tripId, inputHash, since)
                     .orElse(null);
             if (reusable != null) {
                 log.info("Validation job reused id={} tripId={} (idempotent within {}s)",
-                        reusable.getId(), tripId, IDEMPOTENCY_WINDOW_SECONDS);
+                        reusable.getId(), tripId, idempotencyWindowSeconds());
                 return new JobAcceptedDto(reusable.getId());
             }
         }

@@ -28,10 +28,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 @SpringBootTest
 @TestPropertySource(properties = {
-        // 用假值验证「已配置」布尔，但绝不能泄漏出去
+        // 用假值验证「已配置」布尔，但绝不能泄漏出去。
+        // 注意：键名必须与真实适配器同源（AMAP_KEY / LLM_API_KEY 环境变量），
+        // 之前用 app.amap-key 导致「真实配了 Key 也显示 UNCONFIGURED」（PR #48 阻塞项 4）。
         "app.invite-code=test-invite-xyz",
-        "app.amap-key=test-amap-key-abc",
-        "app.llm-key=test-llm-key-def"
+        "AMAP_KEY=test-amap-key-abc",
+        "LLM_API_KEY=test-llm-key-def"
 })
 class AdminConfigTest {
 
@@ -83,13 +85,15 @@ class AdminConfigTest {
         Map<String, Boolean> switches = adminService.currentConfig().rules().switches();
 
         assertThat(switches).containsOnlyKeys(
-                "R1.1", "R1.2", "R2.1", "R2.2",
+                "R1.1", "R1.2", "R2.1", "R2.2", "R2.3", "R2.4",
                 "R3.1", "R3.2", "R4.1", "R4.2", "W1");
         assertThat(switches.get("W1"))
                 .as("W1（LLM 文案增强）默认关闭")
                 .isFalse();
         assertThat(switches.get("R1.1")).isTrue();
         assertThat(switches.get("R4.2")).isTrue();
+        assertThat(switches.get("R2.3")).as("本地规则恒 true").isTrue();
+        assertThat(switches.get("R2.4")).as("本地规则恒 true").isTrue();
     }
 
     @Test
@@ -98,13 +102,13 @@ class AdminConfigTest {
         var engine = configService.effective();
 
         // 「AdminConfigResp 返回的必须是实际生效值」
-        assertThat(resp.rules().r11().similarityThreshold())
+        assertThat(resp.rules().r1_1().similarityThreshold())
                 .isEqualTo(engine.similarityThreshold());
-        assertThat(resp.rules().r21().commuteDeviationMin())
+        assertThat(resp.rules().r2_1().commuteDeviationMin())
                 .isEqualTo(engine.commuteDeviationThreshold());
-        assertThat(resp.rules().r31().detourThreshold())
+        assertThat(resp.rules().r3_1().detourThreshold())
                 .isEqualTo(engine.detourThreshold());
-        assertThat(resp.rules().r41().coverageThreshold())
+        assertThat(resp.rules().r4_1().coverageThreshold())
                 .isEqualTo(engine.coverageThreshold());
         assertThat(resp.rules().fallbackDurationMin())
                 .isEqualTo(engine.fallbackDurationMin());

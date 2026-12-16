@@ -41,7 +41,19 @@ public class ScoringPolicyProvider {
      */
     @org.springframework.context.annotation.Bean
     public ScoringPolicy scoringPolicy() {
-        return new ScoringPolicy();
+        // 阶段五 5.3：封顶条数从配置读，report.score-cap-day / score-cap-trip 真正生效。
+        // 注意这是【单例】——reload 后封顶不会自动变。为支持热生效，
+        // 消费方应改用 scoringPolicyNow()（每次按当前配置新建）。
+        return new ScoringPolicy(configService.scoreCapDay(), configService.scoreCapTrip());
+    }
+
+    /**
+     * 按<b>当前</b>配置新建评分策略（热生效入口）。
+     *
+     * <p>普通校验与修正任务在每次执行时调用它，reload 后下一次运行即用新封顶。
+     */
+    public ScoringPolicy scoringPolicyNow() {
+        return new ScoringPolicy(configService.scoreCapDay(), configService.scoreCapTrip());
     }
 
     /** 替换候选库（A 的 4.4，读 classpath:/demo/replacement_candidates.json）。 */

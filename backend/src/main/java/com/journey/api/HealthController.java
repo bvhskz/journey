@@ -39,6 +39,10 @@ import java.util.Map;
  * 无 DataSource 的切片测试（如某些 {@code @WebMvcTest}）里 db 报 {@code UNCONFIGURED}，
  * 上下文不会因为缺 Bean 起不来。
  *
+ * <h2>密钥来源</h2>
+ * <p><b>与真实适配器同源</b>：读 {@code AMAP_KEY} / {@code LLM_API_KEY} 环境变量，
+ * 不是 {@code app.*} 属性——之前读错来源会导致「真实配了 Key 也显示 UNCONFIGURED」。
+ *
  * <h2>安全</h2>
  * <p>不暴露密钥、DB 连接串、密码；只给状态枚举。
  */
@@ -56,8 +60,8 @@ public class HealthController {
 
     public HealthController(@Value("${app.version:0.1.0}") String version,
                             ObjectProvider<JdbcTemplate> jdbcProvider,
-                            @Value("${app.amap-key:}") String amapKey,
-                            @Value("${app.llm-key:}") String llmKey,
+                            @Value("${AMAP_KEY:}") String amapKey,
+                            @Value("${LLM_API_KEY:}") String llmKey,
                             ObjectProvider<HealthCacheProbe> cacheProbeProvider) {
         this.version = version;
         this.jdbcProvider = jdbcProvider;

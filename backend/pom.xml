@@ -49,6 +49,13 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-flyway</artifactId>
         </dependency>
+        <!-- 阶段五 5.3：配置源是 YAML。Spring 的 YamlPropertySourceLoader 会把
+             属性名按点号扁平化（rules.switches.R1.1 被拆成 R1→1），无法还原带点的
+             规则码键；这里用 Jackson 3 的 YAML 工厂直接读成树，保留原始键名。 -->
+        <dependency>
+            <groupId>tools.jackson.dataformat</groupId>
+            <artifactId>jackson-dataformat-yaml</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>

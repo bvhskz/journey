@@ -14,6 +14,7 @@ import com.journey.infra.repository.TripRepository;
 import com.journey.infra.repository.ValidationJobRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,8 +54,19 @@ import java.util.Set;
 @Service
 public class TripItemAppService {
 
+    /** 阶段五 5.3：单日上限等参数从配置读。 */
+    /** 当前生效的单日项目上限（热生效）。 */
+    private int maxItemsPerDay() {
+        return configService == null
+                ? MAX_ITEMS_PER_DAY
+                : configService.effective().maxItemsPerDay();
+    }
+
+    private final ConfigService configService;
+
     private static final Logger log = LoggerFactory.getLogger(TripItemAppService.class);
 
+    /** 单日项目数上限的<b>默认值</b>；实际值由配置 rules.max-items-per-day 提供。 */
     static final int MAX_ITEMS_PER_DAY = 10;
 
     static final String STATUS_DRAFT = "DRAFT";
@@ -86,12 +98,24 @@ public class TripItemAppService {
     private final TripAppService tripAppService;
     private final ItemResolver itemResolver;
 
+        /** 测试兼容构造（阶段五 5.3）：不传 ConfigService 时用默认值。 */
     public TripItemAppService(TripRepository tripRepository,
                               TripDayRepository tripDayRepository,
                               TripItemRepository tripItemRepository,
                               ValidationJobRepository validationJobRepository,
                               TripAppService tripAppService,
                               ItemResolver itemResolver) {
+        this(tripRepository, tripDayRepository, tripItemRepository, validationJobRepository, tripAppService, itemResolver, null);
+    }
+
+@Autowired
+public TripItemAppService(TripRepository tripRepository,
+                              TripDayRepository tripDayRepository,
+                              TripItemRepository tripItemRepository,
+                              ValidationJobRepository validationJobRepository,
+                              TripAppService tripAppService,
+                              ItemResolver itemResolver,
+                            ConfigService configService) {
         this.tripRepository = tripRepository;
         this.tripDayRepository = tripDayRepository;
         this.tripItemRepository = tripItemRepository;
@@ -99,6 +123,7 @@ public class TripItemAppService {
         this.tripAppService = tripAppService;
         // 2.7：由 Spring 注入真实实现（ScheduleEngineItemResolver），不再硬编码兜底
         this.itemResolver = itemResolver;
+        this.configService = configService;
     }
 
     /**
@@ -248,9 +273,10 @@ public class TripItemAppService {
     private void validateItemLimits(Map<Integer, List<TripItemsUpdateReq.ItemInput>> itemsByDayNo) {
         for (Map.Entry<Integer, List<TripItemsUpdateReq.ItemInput>> entry : itemsByDayNo.entrySet()) {
             List<TripItemsUpdateReq.ItemInput> items = entry.getValue();
-            if (items.size() > MAX_ITEMS_PER_DAY) {
+            int maxItemsPerDay = maxItemsPerDay();
+            if (items.size() > maxItemsPerDay) {
                 throw new BizException(ErrorCode.UNPROCESSABLE,
-                        "第 " + entry.getKey() + " 天超过 " + MAX_ITEMS_PER_DAY + " 项");
+                        "第 " + entry.getKey() + " 天超过 " + maxItemsPerDay + " 项");
             }
             // 当天 orderNo 不得重复（补号后已无 null）
             long distinct = items.stream().map(TripItemsUpdateReq.ItemInput::orderNo).distinct().count();

@@ -3,6 +3,7 @@ package com.journey.infra.cache;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.journey.application.CacheProperties;
+import com.journey.application.ConfigService;
 import com.journey.domain.map.PoiCandidate;
 import com.journey.domain.map.RouteResult;
 import org.springframework.stereotype.Component;
@@ -24,6 +25,9 @@ import java.util.List;
 @Component
 public class L1Cache {
 
+    private static final org.slf4j.Logger log =
+            org.slf4j.LoggerFactory.getLogger(L1Cache.class);
+
     /**
      * 一个缓存条目：{@code payload} 为空表示负缓存命中。
      *
@@ -41,21 +45,87 @@ public class L1Cache {
         }
     }
 
-    private final Cache<String, Entry> store;
+    /**
+     * 阶段五 5.3：{@code cache.*} 必须真正生效（PR #48 评审阻塞项 1）。
+     *
+     * <p>Caffeine 的 TTL/容量<b>在构建时固定、不能改</b>。所以不做「运行时刷 TTL」，
+     * 而是记住构建时用的值：一旦 {@link ConfigService} 的快照里 TTL/容量变了，
+     * 就<b>整体重建</b>缓存实例。缓存是纯性能组件，重建只丢命中率、不影响正确性。
+     *
+     * <p>{@code configService} 为 null（老单测/切片）时退回 {@link CacheProperties}。
+     */
+    private final ConfigService configService;
+    /** 兜底来源：configService 为 null 时用它的值。 */
+    private final CacheProperties properties;
+
+    private volatile Cache<String, Entry> current;
+    private volatile int builtTtlMinutes;
+    private volatile int builtMaxSize;
 
     public L1Cache(CacheProperties properties) {
-        Duration ttl = Duration.ofMinutes(Math.max(1, properties.getL1TtlMinutes()));
-        this.store = Caffeine.newBuilder()
-                .expireAfterWrite(ttl)
-                .maximumSize(Math.max(16, properties.getL1MaxSize()))
+        this(properties, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public L1Cache(CacheProperties properties, ConfigService configService) {
+        this.configService = configService;
+        this.properties = properties;
+        this.builtTtlMinutes = ttlFrom(properties);
+        this.builtMaxSize = sizeFrom(properties);
+        this.current = build(builtTtlMinutes, builtMaxSize);
+    }
+
+    private int ttlFrom(CacheProperties properties) {
+        if (configService != null) {
+            return Math.max(1, configService.l1TtlMinutes());
+        }
+        return (int) Math.max(1L, properties.getL1TtlMinutes());
+    }
+
+    private int sizeFrom(CacheProperties properties) {
+        if (configService != null) {
+            return Math.max(16, configService.l1MaxSize());
+        }
+        return (int) Math.max(16L, properties.getL1MaxSize());
+    }
+
+    private static Cache<String, Entry> build(int ttlMinutes, int maxSize) {
+        return Caffeine.newBuilder()
+                .expireAfterWrite(Duration.ofMinutes(ttlMinutes))
+                .maximumSize(maxSize)
                 .build();
+    }
+
+    /**
+     * 取当前缓存实例；配置里的 TTL/容量变了就重建。
+     *
+     * <p>每次读写都会调用一次——只是一次 volatile 读与两次 int 比较，开销可忽略。
+     */
+    private Cache<String, Entry> live() {
+        if (configService == null) {
+            return current;
+        }
+        int ttl = ttlFrom(properties);
+        int size = sizeFrom(properties);
+        if (ttl != builtTtlMinutes || size != builtMaxSize) {
+            synchronized (this) {
+                if (ttl != builtTtlMinutes || size != builtMaxSize) {
+                    log.info("L1 cache rebuilt: ttl {}->{} min, size {}->{}",
+                            builtTtlMinutes, ttl, builtMaxSize, size);
+                    this.builtTtlMinutes = ttl;
+                    this.builtMaxSize = size;
+                    this.current = build(ttl, size);
+                }
+            }
+        }
+        return current;
     }
 
     // ---------------------------------------------------------------- 检索结果
 
     /** 读检索结果；null 表示未命中，空列表表示负缓存命中。 */
     public List<PoiCandidate> getSearch(String key) {
-        Entry entry = store.getIfPresent(key);
+        Entry entry = live().getIfPresent(key);
         if (entry == null) {
             return null;
         }
@@ -68,12 +138,12 @@ public class L1Cache {
     /** 写检索结果；空列表写负缓存。 */
     public void putSearch(String key, List<PoiCandidate> results) {
         if (results == null || results.isEmpty()) {
-            store.put(key, Entry.ofNegative());
+            live().put(key, Entry.ofNegative());
             return;
         }
         String json = L2CacheRepository.serializeCandidates(results);
         if (json != null) {
-            store.put(key, Entry.of(json));
+            live().put(key, Entry.of(json));
         }
     }
 
@@ -81,7 +151,7 @@ public class L1Cache {
 
     /** 读 POI 详情；三态区分。 */
     public DetailHit getPoi(String key) {
-        Entry entry = store.getIfPresent(key);
+        Entry entry = live().getIfPresent(key);
         if (entry == null) {
             return DetailHit.miss();
         }
@@ -94,19 +164,19 @@ public class L1Cache {
 
     public void putPoi(String key, PoiCandidate candidate) {
         if (candidate == null) {
-            store.put(key, Entry.ofNegative());
+            live().put(key, Entry.ofNegative());
             return;
         }
         String json = L2CacheRepository.serializeCandidate(candidate);
         if (json != null) {
-            store.put(key, Entry.of(json));
+            live().put(key, Entry.of(json));
         }
     }
 
     // ---------------------------------------------------------------- 路径
 
     public RouteHit getRoute(String key) {
-        Entry entry = store.getIfPresent(key);
+        Entry entry = live().getIfPresent(key);
         if (entry == null) {
             return RouteHit.miss();
         }
@@ -119,12 +189,12 @@ public class L1Cache {
 
     public void putRoute(String key, RouteResult result) {
         if (result == null) {
-            store.put(key, Entry.ofNegative());
+            live().put(key, Entry.ofNegative());
             return;
         }
         String json = L2CacheRepository.serializeRoute(result);
         if (json != null) {
-            store.put(key, Entry.of(json));
+            live().put(key, Entry.of(json));
         }
     }
 
@@ -132,12 +202,12 @@ public class L1Cache {
 
     /** 清空（单测与排障用）。 */
     public void clear() {
-        store.invalidateAll();
+        live().invalidateAll();
     }
 
     /** 当前条目数（测试断言用）。 */
     public long size() {
-        return store.estimatedSize();
+        return live().estimatedSize();
     }
 
     // ---------------------------------------------------------------- 结果类型

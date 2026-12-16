@@ -45,15 +45,23 @@ public final class R4Rule {
 
     public List<Finding> validate(TripInput trip, ScheduleResult schedule, RuleDataProvider data) {
         List<Finding> findings = new ArrayList<>();
-        List<PlanItem> allItems = new ArrayList<>();
-        for (DaySchedule day : schedule.days()) {
-            for (ItemSchedule item : day.items()) {
-                allItems.add(item.item());
-            }
+        // 阶段五 5.3：两个开关都关 → 不产出任何 finding（与 R1Rule 同一套写法）
+        if (!config.ruleR41Enabled() && !config.ruleR42Enabled()) {
+            return findings;
         }
-        findings.add(preferenceCoverage(trip, allItems, data));
-        for (DaySchedule day : schedule.days()) {
-            findings.add(dayBudget(trip, day, data));
+        if (config.ruleR41Enabled()) {
+            List<PlanItem> allItems = new ArrayList<>();
+            for (DaySchedule day : schedule.days()) {
+                for (ItemSchedule item : day.items()) {
+                    allItems.add(item.item());
+                }
+            }
+            findings.add(preferenceCoverage(trip, allItems, data));
+        }
+        if (config.ruleR42Enabled()) {
+            for (DaySchedule day : schedule.days()) {
+                findings.add(dayBudget(trip, day, data));
+            }
         }
         return findings;
     }

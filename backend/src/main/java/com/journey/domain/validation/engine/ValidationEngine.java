@@ -74,8 +74,16 @@ public final class ValidationEngine {
         List<Finding> findings = new ArrayList<>(schedule.auxiliaryFindings());
         findings.addAll(new R1Rule(config).validate(trip, data));
         findings.addAll(new R2Rule(config).validate(trip, schedule, data));
-        findings.addAll(new R3Rule(config).validate(schedule));
-        findings.addAll(new R4Rule(config).validate(trip, schedule, data));
+
+        // 阶段五 5.3：R3/R4 的开关在这里门控（评审 PR #48 阻塞项 2）。
+        // 关闭后整条规则不执行、不产出任何 finding，而不是「执行了但不计入」——
+        // 后者仍会在报告里留下痕迹，与「关闭即不产出」的语义不符。
+        if (config.ruleR31Enabled() || config.ruleR32Enabled()) {
+            findings.addAll(new R3Rule(config).validate(schedule));
+        }
+        if (config.ruleR41Enabled() || config.ruleR42Enabled()) {
+            findings.addAll(new R4Rule(config).validate(trip, schedule, data));
+        }
         return findings;
     }
 

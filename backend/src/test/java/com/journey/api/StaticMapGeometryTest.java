@@ -66,8 +66,9 @@ class StaticMapGeometryTest {
 
     @Test
     void mapSizeIsStable() {
-        // 与 C 约定的图幅：改动必须同步通知前端
-        assertThat(StaticMapService.MAP_WIDTH).isEqualTo(750);
-        assertThat(StaticMapService.MAP_HEIGHT).isEqualTo(400);
+        // 与 C 5.4 约定的画布：800×560（规划 2026-12-16 确认，不再写 750×400）
+        // 改动必须同步通知前端
+        assertThat(StaticMapService.MAP_WIDTH).isEqualTo(800);
+        assertThat(StaticMapService.MAP_HEIGHT).isEqualTo(560);
     }
 }

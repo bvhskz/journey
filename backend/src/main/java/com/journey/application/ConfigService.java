@@ -96,18 +96,62 @@ public interface ConfigService {
     }
 
 
+
+    // ------------------------------------------------------------ 阶段五 5.3：非 EngineConfig 生效值
+
+    /*
+     * 这些值同样来自配置文件，且【必须被真实消费点读取】——
+     * AdminConfigResp 展示的就是这里返回的值，不允许「只展示不生效」。
+     */
+
+    /** 修正引擎最大迭代轮数（RepairEngine 消费）。 */
+    int maxRepairIterations();
+
+    /** 修正任务幂等窗口秒数（RepairJobService / ValidationJobService 消费）。 */
+    int idempotencyWindowSeconds();
+
+    /** L1 缓存 TTL（分钟）。 */
+    int l1TtlMinutes();
+
+    /** L1 缓存容量。 */
+    int l1MaxSize();
+
+    /** 负结果缓存 TTL（分钟）。 */
+    int negativeTtlMinutes();
+
+    /** 高德请求超时（秒）。 */
+    int amapTimeoutSeconds();
+
+    /** 高德请求总尝试次数（含首次）。 */
+    int amapRetryTotalAttempts();
+
+    /** 大模型请求超时（秒）。 */
+    int llmTimeoutSeconds();
+
+    /** 大模型失败时是否回退模板文案。 */
+    boolean llmFallbackTemplate();
+
+    /** 同规则同日计分封顶条数（ScoringPolicy 消费）。 */
+    int scoreCapDay();
+
+    /** 同规则整程计分封顶条数（ScoringPolicy 消费）。 */
+    int scoreCapTrip();
+
+    /** 缺省交通方式（WALKING / DRIVING / TRANSIT）。 */
+    String defaultTransportMode();
+
+    /** R1.1 候选 TopN（NetworkRuleDataProvider 消费）。 */
+    int r11TopN();
+
     // ------------------------------------------------------------ 阶段五 5.3：热重载
 
     /**
      * 重新读取配置源并原子切换生效。
      *
-     * <p><b>失败必须保留旧配置与旧 configHash</b>：读取或校验异常直接向上抛，
-     * 调用方（{@code POST /api/admin/config/reload}）映射为 50001。
+     * <p><b>失败必须保留旧配置与旧 configHash</b>。
      *
      * <p>生效时机：下一次 validate / repair 开始时取 {@link #effective()} 快照；
-     * 已开始的任务用开始时的快照，不会中途换配置。
-     *
-     * @return 重载结果（新 hash / 版本 / 时间 / 是否真的变了）
+     * 已开始的任务用开始时的快照。
      */
     ReloadResult reload();
 
