@@ -192,7 +192,7 @@ public class RuleSetOrchestrator implements ValidationOrchestrator {
     public RuleDataProvider buildScopedDataProvider() {
         RuleDataProvider local = dataSource.snapshotProvider();
         return supportsNetworkNow()
-                ? new NetworkRuleDataProvider(local, poiSearch, routeProvider)
+                ? new NetworkRuleDataProvider(local, poiSearch, routeProvider, configService)
                 : local;
     }
 

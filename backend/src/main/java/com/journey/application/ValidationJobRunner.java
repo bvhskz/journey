@@ -65,7 +65,12 @@ public class ValidationJobRunner {
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
     /** 评分口径（A 的 4.5），与修正引擎共用，保证两次运行可比。 */
-    private final ScoringPolicy scoringPolicy;
+    /**
+     * 用 Provider 而不是注入 ScoringPolicy 单例：
+     * 单例在 Spring 启动时就固定了封顶值，reload 后不生效
+     * （PR #48 二次复审阻塞项 2）。
+     */
+    private final ScoringPolicyProvider scoringPolicyProvider;
 
     public ValidationJobRunner(ValidationJobRepository jobRepository,
                                ValidationRunRepository runRepository,
@@ -73,14 +78,14 @@ public class ValidationJobRunner {
                                ValidationOrchestrator orchestrator,
                                ObjectMapper objectMapper,
                                TransactionTemplate transactionTemplate,
-                               ScoringPolicy scoringPolicy) {
+                               ScoringPolicyProvider scoringPolicyProvider) {
         this.jobRepository = jobRepository;
         this.runRepository = runRepository;
         this.findingRepository = findingRepository;
         this.orchestrator = orchestrator;
         this.objectMapper = objectMapper;
         this.transactionTemplate = transactionTemplate;
-        this.scoringPolicy = scoringPolicy;
+        this.scoringPolicyProvider = scoringPolicyProvider;
     }
 
     /**
@@ -163,11 +168,11 @@ public class ValidationJobRunner {
             //
             // 为什么必须在 4.3 接入：C 的 4.7 要在报告页展示「修正前后对比」，
             // 没有基线 run 的 score/status 就无法对比，不能留成无主项。
-            List<Finding> domainFindings = scoringPolicy.applyCaps(
+            List<Finding> domainFindings = scoringPolicyProvider.scoringPolicyNow().applyCaps(
                     outcome.findings().stream()
                             .map(ValidationJobRunner::toDomainFinding)
                             .toList());
-            RepairMetrics metrics = scoringPolicy.metrics(domainFindings);
+            RepairMetrics metrics = scoringPolicyProvider.scoringPolicyNow().metrics(domainFindings);
             run.setScore(metrics.score());
             run.setStatus(metrics.failCount() == 0
                     ? RunStatus.CONVERGED : RunStatus.NOT_CONVERGED);

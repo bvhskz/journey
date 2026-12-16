@@ -93,11 +93,13 @@ public class AdminService {
                         !isBlank(inviteCode),
                         corsAllowedOrigins,
                         new AdminConfigResp.AdminRateLimitConfig(
-                                sharedQps(),
+                                // 全部取自 RateLimitProperties，不再硬编码
+                                // （PR #48 二次复审次阻塞项 5：RATE_LIMIT_* 覆盖后 Admin 返回的应是实际值）
+                                (int) Math.round(rateLimitProperties.getSharedQps()),
                                 rateLimitProperties.getIpPerMinute(),
                                 rateLimitProperties.getGlobalPerMinute(),
-                                true,
-                                false)),
+                                rateLimitProperties.isInboundEnabled(),
+                                rateLimitProperties.isTrustProxyHeaders())),
                 new AdminConfigResp.AdminRulesConfig(
                         new AdminConfigResp.AdminR11Config(
                                 c.similarityThreshold(), configService.r11TopN()),
@@ -151,11 +153,6 @@ public class AdminService {
             }
         }
         return !isBlank(amapKey);
-    }
-
-    private int sharedQps() {
-        // 出站共享 QPS 沿用阶段三配置；RateLimitProperties 没有该字段时取契约默认 3
-        return 3;
     }
 
     /** 重载配置；失败原样上抛，旧配置与旧 hash 保留。 */

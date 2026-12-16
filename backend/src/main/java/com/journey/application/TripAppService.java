@@ -53,6 +53,8 @@ import java.util.Set;
  */
 @Service
 public class TripAppService {
+    /** 阶段五 5.3：默认开始时刻 / 交通方式从配置读。 */
+    private final ConfigService configService;
 
     private static final Logger log = LoggerFactory.getLogger(TripAppService.class);
 
@@ -98,10 +100,23 @@ public class TripAppService {
                           TripItemRepository tripItemRepository,
                           ObjectMapper objectMapper,
                           org.springframework.beans.factory.ObjectProvider<java.time.Clock> clockProvider,
+                          ValidationJobRepository validationJobRepository,
+                          ConfigService configService) {
+        this(tripRepository, tripDayRepository, tripItemRepository, objectMapper,
+                clockProvider.getIfAvailable(() -> java.time.Clock.system(BUSINESS_ZONE)),
+                validationJobRepository, configService);
+    }
+
+    /** 测试兼容：不传 ConfigService 的 ObjectProvider 版。 */
+    public TripAppService(TripRepository tripRepository,
+                          TripDayRepository tripDayRepository,
+                          TripItemRepository tripItemRepository,
+                          ObjectMapper objectMapper,
+                          org.springframework.beans.factory.ObjectProvider<java.time.Clock> clockProvider,
                           ValidationJobRepository validationJobRepository) {
         this(tripRepository, tripDayRepository, tripItemRepository, objectMapper,
                 clockProvider.getIfAvailable(() -> java.time.Clock.system(BUSINESS_ZONE)),
-                validationJobRepository);
+                validationJobRepository, null);
     }
 
     /** 供测试注入固定时钟（例如把「今天」固定到样本数据所在的日期）。 */
@@ -110,7 +125,18 @@ public class TripAppService {
                           TripItemRepository tripItemRepository,
                           ObjectMapper objectMapper,
                           java.time.Clock clock) {
-        this(tripRepository, tripDayRepository, tripItemRepository, objectMapper, clock, null);
+        this(tripRepository, tripDayRepository, tripItemRepository, objectMapper, clock, null, null);
+    }
+
+    /** 测试兼容构造：固定时钟 + job 仓储（不传 ConfigService）。 */
+    public TripAppService(TripRepository tripRepository,
+                          TripDayRepository tripDayRepository,
+                          TripItemRepository tripItemRepository,
+                          ObjectMapper objectMapper,
+                          java.time.Clock clock,
+                          ValidationJobRepository validationJobRepository) {
+        this(tripRepository, tripDayRepository, tripItemRepository, objectMapper, clock,
+                validationJobRepository, null);
     }
 
     /** 供写回偏好测试注入 job 仓储。 */
@@ -119,13 +145,15 @@ public class TripAppService {
                           TripItemRepository tripItemRepository,
                           ObjectMapper objectMapper,
                           java.time.Clock clock,
-                          ValidationJobRepository validationJobRepository) {
+                          ValidationJobRepository validationJobRepository,
+                          ConfigService configService) {
         this.tripRepository = tripRepository;
         this.tripDayRepository = tripDayRepository;
         this.tripItemRepository = tripItemRepository;
         this.objectMapper = objectMapper;
         this.clock = clock;
         this.validationJobRepository = validationJobRepository;
+        this.configService = configService;
     }
 
     /**
@@ -136,7 +164,7 @@ public class TripAppService {
         validateBusinessRules(req);
 
         List<String> tags = req.tags() == null ? List.of() : req.tags();
-        String transportMode = isBlank(req.transportMode()) ? DEFAULT_TRANSPORT_MODE : req.transportMode();
+        String transportMode = isBlank(req.transportMode()) ? defaultTransportMode() : req.transportMode();
 
         TripEntity trip = new TripEntity();
         trip.setDestination(req.destinationCity().trim());
@@ -153,7 +181,7 @@ public class TripAppService {
 
         for (int dayNo = 1; dayNo <= req.days(); dayNo++) {
             LocalDate date = req.startDate().plusDays(dayNo - 1L);
-            trip.addDayPlan(new TripDayEntity(date, DEFAULT_DAY_START_TIME, dayNo));
+            trip.addDayPlan(new TripDayEntity(date, defaultDayStart(), dayNo));
         }
 
         TripEntity saved = tripRepository.save(trip);
@@ -398,4 +426,21 @@ public class TripAppService {
     private static boolean isBlank(String value) {
         return Objects.isNull(value) || value.isBlank();
     }
+    /** 当前生效的默认交通方式（热生效，来自 scheduling.transport-mode）。 */
+    private String defaultTransportMode() {
+        return configService == null ? DEFAULT_TRANSPORT_MODE : configService.defaultTransportMode();
+    }
+
+    /** 当前生效的默认开始时刻（热生效，来自 scheduling.default-day-start）。 */
+    private LocalTime defaultDayStart() {
+        if (configService == null) {
+            return DEFAULT_DAY_START_TIME;
+        }
+        try {
+            return LocalTime.parse(configService.effective().defaultDayStart());
+        } catch (RuntimeException ex) {
+            return DEFAULT_DAY_START_TIME;
+        }
+    }
+
 }

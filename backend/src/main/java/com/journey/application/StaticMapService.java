@@ -3,6 +3,7 @@ package com.journey.application;
 import com.journey.api.error.BizException;
 import com.journey.api.error.ErrorCode;
 import com.journey.domain.map.MapServiceException;
+import com.journey.domain.map.MapPoint;
 import com.journey.infra.map.AmapMapAdapter;
 import com.journey.infra.entity.ValidationRunEntity;
 import com.journey.infra.repository.ValidationRunRepository;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -82,7 +84,7 @@ public class StaticMapService {
             throw notFound("地图服务不可用");
         }
         try {
-            byte[] png = renderWithMarkers(adapter, center, zoom, coords);
+            byte[] png = renderWithMarkers(adapter, center, zoom, coords, dayNo);
             if (png == null || png.length == 0) {
                 throw notFound("地图服务返回空图");
             }
@@ -98,37 +100,30 @@ public class StaticMapService {
     // ------------------------------------------------------------ 取图
 
     /**
-     * 取图：<b>有 markers/path 重载就用它</b>，否则降级到宽高重载。
+     * 取图：调用 B 5.2 的 <b>7 参重载</b>（markers + 连线）。
      *
-     * <p>为什么用反射探测：B 5.2 的新重载（markers 按 orderNo 编号 + path 按 orderNo 连线）
-     * 尚未合入。规划确认「B 合入前可用 4 参保证可用，5.8 前必须切换」——
-     * 反射探测让 B 一合入就自动生效，不必再改这里。
+     * <p>签名（B PR #49 最终版，已合入 main）：
+     * {@code staticMapPng(lng, lat, zoom, width, height, List<MapPoint>, boolean drawPath)}。
+     * 之前用反射猜签名（{@code List, List}）永远匹配不上，markers/path 实际从未生效
+     * （PR #48 二次复审阻塞项 4）。现在直接静态调用，编译器保证签名正确。
      *
      * <p>坐标与顺序都来自 {@code report_snapshot} 当天 items（已按 orderNo 排好），
-     * <b>不重算、不 join 当前行程</b>。
+     * <b>不重算、不 join 当前行程</b>。单点时不发 paths（B 侧按 {@code drawPath && size>=2} 处理），
+     * 避免高德对单点折线报错。
+     *
+     * @param coords 按 orderNo 顺序的 {@code [lng, lat]} 列表
+     * @param dayNo  第几天，仅用于 MapPoint 的可读标签
      */
     private byte[] renderWithMarkers(AmapMapAdapter adapter, double[] center, int zoom,
-                                     List<double[]> coords) {
-        try {
-            java.lang.reflect.Method withMarkers = adapter.getClass().getMethod(
-                    "staticMapPng", double.class, double.class, int.class,
-                    int.class, int.class, List.class, List.class);
-            byte[] png = (byte[]) withMarkers.invoke(adapter,
-                    center[0], center[1], zoom, MAP_WIDTH, MAP_HEIGHT,
-                    coords,   // markers：按 orderNo 顺序，B 侧负责编号
-                    coords);  // path：按 orderNo 顺序连线
-            log.debug("static-map: markers/path overload used ({} points)", coords.size());
-            return png;
-        } catch (NoSuchMethodException ex) {
-            // B 重载尚未合入 —— 用宽高重载保证可用
-            log.debug("static-map: markers/path overload absent, falling back to width/height");
-            return adapter.staticMapPng(center[0], center[1], zoom, MAP_WIDTH, MAP_HEIGHT);
-        } catch (ReflectiveOperationException ex) {
-            // 新重载存在但调用失败 → 也降级，不让端点整体失败
-            log.warn("static-map markers/path overload failed, falling back: {}",
-                    ex.getClass().getSimpleName());
-            return adapter.staticMapPng(center[0], center[1], zoom, MAP_WIDTH, MAP_HEIGHT);
+                                     List<double[]> coords, int dayNo) {
+        List<MapPoint> points = new ArrayList<>(coords.size());
+        // MapPoint 只有 (lng, lat)；顺序即 orderNo（report_snapshot 当天 items 已排好序）
+        for (double[] xy : coords) {
+            points.add(new MapPoint(xy[0], xy[1]));
         }
+        // drawPath = true：B 侧按「≥2 点才连线」处理，单点自动跳过 paths
+        return adapter.staticMapPng(center[0], center[1], zoom,
+                MAP_WIDTH, MAP_HEIGHT, points, true);
     }
 
     // ------------------------------------------------------------ 数据解析

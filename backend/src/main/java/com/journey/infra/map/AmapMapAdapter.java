@@ -372,28 +372,6 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
         return requestBytes("/v3/staticmap", params, "staticMapPng");
     }
 
-    /**
-     * 静态地图（<b>指定宽高</b>）。
-     *
-     * <p>高德静态图的 {@code size} 参数是 {@code 宽x高}，可以非正方形。
-     * 之前的单 {@code size} 重载实际发的是 {@code size x size}（正方形），
-     * 与「800×560」的约定不符（PR #48 评审阻塞项 5；规划 2026-12-16 确认画布为 800×560）。
-     *
-     * @param width  宽（px），1–1024
-     * @param height 高（px），1–1024
-     */
-    public byte[] staticMapPng(double lng, double lat, int zoom, int width, int height) {
-        requireKey("staticMapPng");
-        validateStaticMap(zoom, width);
-        validateStaticMap(zoom, height);
-        Map<String, String> params = new LinkedHashMap<>();
-        params.put("location", String.format(Locale.ROOT, "%.6f,%.6f", lng, lat));
-        params.put("zoom", String.valueOf(zoom));
-        params.put("size", width + "x" + height);
-        params.put("key", apiKey);
-        return requestBytes("/v3/staticmap", params, "staticMapPng");
-    }
-
     private static void validateStaticMap(int zoom, int size) {
         validateStaticMap(zoom, size, size);
     }

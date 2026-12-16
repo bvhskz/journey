@@ -24,6 +24,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -244,9 +245,9 @@ public class DefaultConfigService implements ConfigService {
                 transportMode,
                 integer(root, "validation.max-repair-iterations", 3, 1, 3),
                 integer(root, "validation.idempotency-window-seconds", 10, 1, 3600),
-                integer(root, "cache.l1-ttl-minutes", 10, 1, 1440),
-                integer(root, "cache.l1-max-size", 1000, 1, 100000),
-                integer(root, "cache.negative-ttl-minutes", 2, 1, 1440),
+                integer(root, "cache.l1-ttl-minutes", 60, 1, 1440),
+                integer(root, "cache.l1-max-size", 2000, 1, 100000),
+                integer(root, "cache.negative-ttl-minutes", 30, 1, 1440),
                 integer(root, "external.amap.timeout-seconds", 5, 1, 60),
                 integer(root, "external.amap.retry-total-attempts", 3, 1, 10),
                 integer(root, "external.llm.timeout-seconds", 30, 1, 300),
@@ -310,10 +311,46 @@ public class DefaultConfigService implements ConfigService {
      * <p>R2.3 / R2.4 是阶段二本地规则，契约虽列为开关，但关掉它们会让整个校验失去意义，
      * 这里 <b>恒定 true</b> 且不接受 YAML 覆盖（写了也会被日志提示忽略）。
      */
+    /** 11 个规则码（含恒定的 R2.3/R2.4）。 */
+    private static final List<String> SWITCH_CODES = List.of(
+            "R1.1", "R1.2", "R2.1", "R2.2", "R2.3", "R2.4",
+            "R3.1", "R3.2", "R4.1", "R4.2", "W1");
+
+    /**
+     * 读取 11 个规则开关。
+     *
+     * <h3>优先级（很重要，改之前先看 PR #48 二次复审阻塞项 1）</h3>
+     * <pre>
+     *   ① application.yml 的 rules.switches（经 RuleProperties 绑定）= 基线
+     *   ② YAML 里【显式写出】的键                                 = 覆盖基线
+     *   ③ 代码默认值                                              = 兜底
+     * </pre>
+     *
+     * <p><b>为什么 YAML 必须压过 RuleProperties</b>：{@code application.yml} 固定写了
+     * {@code rules.switches.R1.1=true} 等 4 项。若让 RuleProperties 覆盖 YAML，
+     * 生产上通过 {@code config/journey.yml} 把 R1.1 设 false 会<b>完全不生效</b>
+     * （上一版就是这个 bug）。反过来的代价只是「测试里不能用
+     * {@code @TestPropertySource} 关开关」，用独立 profile 即可。
+     *
+     * <p>YAML 未写某键时沿用 {@code application.yml} 的值，所以
+     * <b>不建外部配置文件时行为与改造前完全一致</b>。
+     *
+     * <p>R2.3 / R2.4 是阶段二本地规则，契约列为开关但恒定 true，YAML 写 false 会被忽略并告警。
+     */
     Map<String, Boolean> switchesFrom(JsonNode root) {
         Map<String, Boolean> result = new LinkedHashMap<>();
 
-        // ① 先铺 YAML 的值（配置文件是主要来源）
+        // ① 基线：application.yml 绑定的值（保持既有行为）
+        if (ruleProperties != null && ruleProperties.getSwitches() != null) {
+            for (String code : SWITCH_CODES) {
+                Boolean v = ruleProperties.getSwitches().get(code);
+                if (v != null) {
+                    result.put(code, v);
+                }
+            }
+        }
+
+        // ② 外部 YAML 覆盖：只取显式写出的布尔值
         JsonNode node = root == null ? null : root.path("rules").path("switches");
         if (node != null && node.isObject()) {
             for (String name : node.propertyNames()) {
@@ -329,17 +366,7 @@ public class DefaultConfigService implements ConfigService {
             }
         }
 
-        // ② Spring 属性【覆盖】YAML。
-        //
-        // 为什么这个方向：@TestPropertySource / 命令行 -D / 环境变量都是
-        // 「显式覆盖」，必须能压过配置文件，否则测试没法关掉联网规则
-        //（集成测试依赖 rules.switches.R1.1=false 走本地快照）。
-        // 生产环境这些属性通常为空，等价于 YAML 生效。
-        if (ruleProperties != null && ruleProperties.getSwitches() != null) {
-            result.putAll(ruleProperties.getSwitches());
-        }
-
-        // ③ R2.3 / R2.4 恒 true（阶段二本地规则，关掉校验就没意义了）
+        // ③ R2.3 / R2.4 恒 true
         result.put("R2.3", true);
         result.put("R2.4", true);
         return result;

@@ -36,9 +36,13 @@ import java.util.Set;
  */
 @Service
 public class TripGenerateService {
+    /** 阶段五 5.3：天数上限从配置读。 */
+    private final ConfigService configService;
+
 
     private static final Logger log = LoggerFactory.getLogger(TripGenerateService.class);
 
+    /** 天数上限的默认值；实际值由配置 rules.max-days 提供。 */
     static final int MAX_DAYS = 7;
     static final int MAX_ITEMS_PER_DAY = 10;
     static final int MAX_ITEMS_TOTAL = 70;
@@ -86,12 +90,22 @@ public class TripGenerateService {
     private final TripAppService tripAppService;
     private final ObjectMapper objectMapper;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public TripGenerateService(LlmService llmService,
                                TripAppService tripAppService,
-                               ObjectMapper objectMapper) {
+                               ObjectMapper objectMapper,
+                                ConfigService configService) {
         this.llmService = llmService;
         this.tripAppService = tripAppService;
         this.objectMapper = objectMapper;
+        this.configService = configService;
+    }
+
+    /** 测试兼容构造（阶段五 5.3）：不传 ConfigService 时用默认天数上限。 */
+    public TripGenerateService(LlmService llmService,
+                               TripAppService tripAppService,
+                               ObjectMapper objectMapper) {
+        this(llmService, tripAppService, objectMapper, null);
     }
 
     /**
@@ -108,7 +122,7 @@ public class TripGenerateService {
         }
 
         PreferencesDto merged = mergePreferences(trip, req == null ? null : req.preferences());
-        int days = trip.days() == null || trip.days() < 1 ? 1 : Math.min(trip.days(), MAX_DAYS);
+        int days = trip.days() == null || trip.days() < 1 ? 1 : Math.min(trip.days(), maxDays());
 
         if (!llmService.available()) {
             log.info("Generate degraded: LLM not configured, using template");
@@ -347,4 +361,10 @@ public class TripGenerateService {
             return null;
         }
     }
+    /** 当前生效的天数上限（热生效）。 */
+    private int maxDays() {
+        return configService == null ? MAX_DAYS
+                : configService.effective().maxDays();
+    }
+
 }

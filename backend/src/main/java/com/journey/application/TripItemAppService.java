@@ -157,7 +157,7 @@ public TripItemAppService(TripRepository tripRepository,
         tripDayRepository.flush();
 
         for (TripItemsUpdateReq.DayInput dayInput : sortDays(dayByNo)) {
-            LocalTime dayStart = parseTime(dayInput.dayStartTime(), DEFAULT_DAY_START_TIME);
+            LocalTime dayStart = parseTime(dayInput.dayStartTime(), defaultDayStart());
             LocalDate date = trip.getStartDate().plusDays(dayInput.dayNo() - 1L);
             TripDayEntity day = new TripDayEntity(date, dayStart, dayInput.dayNo());
 
@@ -408,4 +408,16 @@ public TripItemAppService(TripRepository tripRepository,
     private static String blankToNull(String value) {
         return Objects.isNull(value) || value.isBlank() ? null : value.trim();
     }
+    /** 当前生效的默认开始时刻（热生效，来自 scheduling.default-day-start）。 */
+    private LocalTime defaultDayStart() {
+        if (configService == null) {
+            return DEFAULT_DAY_START_TIME;
+        }
+        try {
+            return LocalTime.parse(configService.effective().defaultDayStart());
+        } catch (RuntimeException ex) {
+            return DEFAULT_DAY_START_TIME;
+        }
+    }
+
 }

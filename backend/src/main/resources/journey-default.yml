@@ -56,16 +56,13 @@ rules:
 
   # 规则开关：关闭后对应规则不产出 finding，configHash 随之变化
   # W1（LLM 文案增强）默认关闭
-  switches:
-    R1.1: true
-    R1.2: true
-    R2.1: true
-    R2.2: true
-    R3.1: true
-    R3.2: true
-    R4.1: true
-    R4.2: true
-    W1: false
+  # 规则开关：此处【故意不写】，用代码里的 EngineConfig.defaults()
+  # （R1.1~R4.2 默认 true、W1 默认 false）。
+  #
+  # 为什么不在出厂默认里写：本文件是 YAML 覆盖层，一旦把 R1.1: true 写死，
+  # 在「运维 YAML > Spring 属性」的语义下，集成测试的
+  # @TestPropertySource(rules.switches.R1.1=false) 会被覆盖掉（测试会真去联网）。
+  # 需要关某条规则时，在 backend/config/journey.yml 里显式写 false 即可。
 
 scheduling:
   # 每天默认开始时刻
@@ -81,10 +78,10 @@ validation:
 
 cache:
   # L1 本地缓存
-  l1-ttl-minutes: 10
-  l1-max-size: 1000
+  l1-ttl-minutes: 60
+  l1-max-size: 2000
   # 负结果缓存（找不到的结果也缓存，避免重复打高德）
-  negative-ttl-minutes: 2
+  negative-ttl-minutes: 30
 
 external:
   # 高德：超时与重试（Key 走环境变量 AMAP_KEY，此处不写）
