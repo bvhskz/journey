@@ -1,0 +1,533 @@
+{
+  "_meta": {
+    "purpose": "B-5.2 数据终审结论：逐条维度核对 + 汇总 + 未决项",
+    "total": 25,
+    "allPass": false,
+    "pass": 15,
+    "passWithNotes": 10,
+    "missingCoordCount": 7,
+    "missingPriceCount": 3,
+    "frozen": true,
+    "frozenNote": "终审后本数据口径冻结；阶段六仅修缺陷，口径变更须先改详设§3基线表"
+  },
+  "findings": [
+    {
+      "id": "AUDIT-01",
+      "severity": "P1",
+      "title": "L10 为故意构造的 R1.1 相似度边界样本（非数据错误）",
+      "detail": "labeled_samples.json L10 purpose='R1.1 反例：边界 FAIL JW=0.556'，expected.evidence 明确 inputName=光孝寺 / candidateName=六榕寺 / similarity=0.556；B-3.2 交付说明记有 'N13 光孝寺→六榕寺 0.556 FAIL'，R1RuleTest 亦用该词对测边界。其 amapPoiId=B00140U00B 与坐标取自候选六榕寺，属刻意构造的相似度边界用例，不是需修正的数据错配。",
+      "resolution": "不改冻结样本；L10 按故意边界样本保留（id/坐标取候选六榕寺）。终版 poi_knowledge_final.json 仍按官方 id→name 映射：B00140U00B=六榕寺并落其坐标；B00140BAAA=光孝寺，因无实测坐标标 null。口径请 A 5.5 最终确认，不阻塞合并。"
+    },
+    {
+      "id": "AUDIT-02",
+      "severity": "P2",
+      "title": "7 条 POI 缺实测坐标",
+      "detail": "越秀公园/中山纪念堂/北京路/粤剧艺术博物馆/广州博物馆/光孝寺/赵少昂旧居：有真实高德 ID 与来源，但未落 lng/lat。",
+      "resolution": "终版坐标标 null 并在 audit 标 PASS_WITH_NOTES，不编造；均不在演示 7 点内，不阻塞 M6 演示。如需进静态图可后续补采，届时按口径变更流程更新。"
+    },
+    {
+      "id": "AUDIT-03",
+      "severity": "P2",
+      "title": "3 条 POI 价格未核实",
+      "detail": "广东美术馆/黄埔军校旧址/广州艺术博物院 price 留空。",
+      "resolution": "终版 priceMin/priceMax 标 null（对应 DB null），R4.2 按『价格缺失→UNKNOWN』口径处理，不填假值。"
+    }
+  ],
+  "items": [
+    {
+      "poiKey": "chenjiaci",
+      "amapPoiId": "B00140B59N",
+      "name": "陈家祠",
+      "confidence": "MEDIUM",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [],
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "poiKey": "guangdong_museum",
+      "amapPoiId": "B00140U6L3",
+      "name": "广东省博物馆",
+      "confidence": "MEDIUM",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [],
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "poiKey": "canton_tower",
+      "amapPoiId": "B00140WBI1",
+      "name": "广州塔",
+      "confidence": "MEDIUM",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [],
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "poiKey": "shamian",
+      "amapPoiId": "B0FFHOSSGH",
+      "name": "沙面",
+      "confidence": "MEDIUM",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [],
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "poiKey": "yongqingfang",
+      "amapPoiId": "B0IUPDSJHU",
+      "name": "永庆坊",
+      "confidence": "MEDIUM",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [],
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "poiKey": "baiyunshan",
+      "amapPoiId": "B0014014AD",
+      "name": "白云山",
+      "confidence": "MEDIUM",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [],
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "poiKey": "nanyuewang",
+      "amapPoiId": "B00140USZS",
+      "name": "南越王博物院",
+      "confidence": "MEDIUM",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [],
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "poiKey": "yuexiu_park",
+      "amapPoiId": "B00140BNNF",
+      "name": "越秀公园",
+      "confidence": "MEDIUM",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": false,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [
+        "coord"
+      ],
+      "verdict": "PASS_WITH_NOTES",
+      "note": "缺实测坐标（有真实高德 ID，可后续补采，不阻塞演示）"
+    },
+    {
+      "poiKey": "sun_yat_sen_memorial",
+      "amapPoiId": "B00140UFHC",
+      "name": "中山纪念堂",
+      "confidence": "MEDIUM",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": false,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [
+        "coord"
+      ],
+      "verdict": "PASS_WITH_NOTES",
+      "note": "缺实测坐标（有真实高德 ID，可后续补采，不阻塞演示）"
+    },
+    {
+      "poiKey": "beijing_road",
+      "amapPoiId": "B00141RH20",
+      "name": "北京路步行街",
+      "confidence": "MEDIUM",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": false,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [
+        "coord"
+      ],
+      "verdict": "PASS_WITH_NOTES",
+      "note": "缺实测坐标（有真实高德 ID，可后续补采，不阻塞演示）"
+    },
+    {
+      "poiKey": "cantonese_opera_museum",
+      "amapPoiId": "B0FFF2FCXB",
+      "name": "粤剧艺术博物馆",
+      "confidence": "MEDIUM",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": false,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [
+        "coord"
+      ],
+      "verdict": "PASS_WITH_NOTES",
+      "note": "缺实测坐标（有真实高德 ID，可后续补采，不阻塞演示）"
+    },
+    {
+      "poiKey": "guangzhou_museum",
+      "amapPoiId": "B00140T14E",
+      "name": "广州博物馆(镇海楼展区)",
+      "confidence": "MEDIUM",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": false,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [
+        "coord"
+      ],
+      "verdict": "PASS_WITH_NOTES",
+      "note": "缺实测坐标（有真实高德 ID，可后续补采，不阻塞演示）"
+    },
+    {
+      "poiKey": "sacred_heart_cathedral",
+      "amapPoiId": "B00140UHIZ",
+      "name": "石室圣心大教堂",
+      "confidence": "MEDIUM",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [],
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "poiKey": "guangxiao_temple",
+      "amapPoiId": "B00140BAAA",
+      "name": "光孝寺",
+      "confidence": "MEDIUM",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": false,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [
+        "coord"
+      ],
+      "verdict": "PASS_WITH_NOTES",
+      "note": "缺实测坐标（有真实高德 ID，可后续补采，不阻塞演示）"
+    },
+    {
+      "poiKey": "zhao_shaoang_residence",
+      "amapPoiId": "B0M6VAIWB9",
+      "name": "赵少昂旧居陈列馆",
+      "confidence": "MEDIUM",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": false,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [
+        "coord"
+      ],
+      "verdict": "PASS_WITH_NOTES",
+      "note": "缺实测坐标（有真实高德 ID，可后续补采，不阻塞演示）"
+    },
+    {
+      "poiKey": "gd_art_museum",
+      "amapPoiId": "B00140BDXJ",
+      "name": "广东美术馆",
+      "confidence": "HIGH",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": false,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [
+        "price"
+      ],
+      "verdict": "PASS_WITH_NOTES",
+      "note": "价格未核实，保留 null 由 DB 兜底"
+    },
+    {
+      "poiKey": "yuyin_shanfang",
+      "amapPoiId": "B00140UOK2",
+      "name": "余荫山房",
+      "confidence": "HIGH",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [],
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "poiKey": "liurong_temple",
+      "amapPoiId": "B00140U00B",
+      "name": "六榕寺",
+      "confidence": "HIGH",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [],
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "poiKey": "shangxiajiu",
+      "amapPoiId": "B0LKDCNQKT",
+      "name": "上下九步行街",
+      "confidence": "HIGH",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [],
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "poiKey": "lizhiwan",
+      "amapPoiId": "B00141SCP5",
+      "name": "荔枝湾",
+      "confidence": "HIGH",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [],
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "poiKey": "huangpu_military",
+      "amapPoiId": "B001408FD2",
+      "name": "黄埔军校旧址",
+      "confidence": "HIGH",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": false,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [
+        "price"
+      ],
+      "verdict": "PASS_WITH_NOTES",
+      "note": "价格未核实，保留 null 由 DB 兜底"
+    },
+    {
+      "poiKey": "liuhua_park",
+      "amapPoiId": "B00140UFB8",
+      "name": "流花湖公园",
+      "confidence": "HIGH",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [],
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "poiKey": "haixinsha",
+      "amapPoiId": "B00140W60B",
+      "name": "海心沙",
+      "confidence": "HIGH",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [],
+      "verdict": "PASS",
+      "note": ""
+    },
+    {
+      "poiKey": "gz_art_museum",
+      "amapPoiId": "B0FFKIQ1AR",
+      "name": "广州艺术博物院",
+      "confidence": "HIGH",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": false,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [
+        "price"
+      ],
+      "verdict": "PASS_WITH_NOTES",
+      "note": "价格未核实，保留 null 由 DB 兜底"
+    },
+    {
+      "poiKey": "xinhepuj",
+      "amapPoiId": "B0IBSSLU04",
+      "name": "新河浦历史街区",
+      "confidence": "HIGH",
+      "dimensions": {
+        "name": true,
+        "amapPoiId": true,
+        "category": true,
+        "coord": true,
+        "duration": true,
+        "price": true,
+        "openPeriod": true,
+        "source": true
+      },
+      "missingDimensions": [],
+      "verdict": "PASS",
+      "note": ""
+    }
+  ]
+}

@@ -56,7 +56,7 @@ jobs:
         run: pnpm test
 
   data-backtest:
-    name: data (B-4.6 samples replay)
+    name: data (B-4.6 replay + B-5.2 audit)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -65,3 +65,5 @@ jobs:
           python-version: "3.11"
       - name: Replay B-4.6 repair/candidate samples
         run: python data/phase4_backtest.py
+      - name: Verify B-5.2 final data audit and static-map fallback assets
+        run: python data/phase5_audit_check.py
