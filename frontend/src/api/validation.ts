@@ -42,3 +42,13 @@ export function getReport(tripId: number, runId?: number): Promise<Report> {
     const query = runId == null ? '' : `?runId=${runId}`
     return request<Report>(`/api/trips/${tripId}/report${query}`)
 }
+
+// 静态地图：成功 200 image/png（非 envelope）；失败 40401 等由调用方按兜底降级处理。
+// 用 fetch 直取 blob，不区分 envelope；只把 URL 返回给 <img>，读接口无需邀请码。
+export function loadStaticMap(tripId: number, dayNo: number, runId?: number): Promise<string> {
+    const q = new URLSearchParams({ dayNo: String(dayNo) })
+    if (runId != null) q.set('runId', String(runId))
+    return request<Blob>(`/api/trips/${tripId}/static-map?${q}`, {
+        headers: { Accept: 'image/png' },
+    }).then(blob => URL.createObjectURL(blob))
+}

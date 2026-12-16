@@ -7,12 +7,13 @@ import { useTripStore } from '@/store/trip'
 
 vi.mock('@/api/validation', () => ({
     getReport: vi.fn(),
+    loadStaticMap: vi.fn(),
     updateTripItems: vi.fn(),
     submitValidation: vi.fn(),
     getValidationJob: vi.fn(),
 }))
 
-import { getReport } from '@/api/validation'
+import { getReport, loadStaticMap } from '@/api/validation'
 const getReportMock = vi.mocked(getReport)
 
 const REPORT: Record<string, unknown> = {
@@ -151,6 +152,153 @@ describe('ReportView', () => {
         const wrapper = await mountReport()
         expect(wrapper.text()).toContain('Run #201')
         expect(getReportMock).toHaveBeenCalled()
+        wrapper.unmount()
+    })
+
+    // ------------------------------------------------------------ 5.4 新增
+
+    it('5.4 信息卡八项摘要：预算/交通/出发地/标签缺失时显示 —', async () => {
+        const { state } = useTripStore()
+        state.tripId = 1
+        state.report = JSON.parse(JSON.stringify(REPORT))
+        const wrapper = await mountReport()
+        const labels = wrapper.findAll('.meta-label').map(n => n.text())
+        for (const label of ['目的地', '开始日期', '天数', '节奏', '预算（人均）', '交通方式', '出发地', '偏好标签']) {
+            expect(labels).toContain(label)
+        }
+        const values = wrapper.findAll('.meta-value').map(n => n.text())
+        // REPORT.inputSnapshot 无 budget/transport/origin/tags → 对应项为 —
+        expect(values).toContain('—')
+        wrapper.unmount()
+    })
+
+    it('5.4 信息卡八项：inputSnapshot 带 budget/transport/origin/tags 时正确展示', async () => {
+        const { state } = useTripStore()
+        state.tripId = 1
+        const rep = JSON.parse(JSON.stringify(REPORT))
+        rep.inputSnapshot = {
+            ...rep.inputSnapshot,
+            budgetMin: 100, budgetMax: 300,
+            transportMode: 'TRANSIT',
+            origin: { name: '广州南站' },
+            tags: ['博物馆', '美食'],
+        }
+        state.report = rep
+        const wrapper = await mountReport()
+        const pairs = wrapper.findAll('.meta-item').map(n => n.text())
+        expect(pairs.some(t => t.includes('预算') && t.includes('100 ~ 300'))).toBe(true)
+        expect(pairs.some(t => t.includes('交通方式') && t.includes('公共交通'))).toBe(true)
+        expect(pairs.some(t => t.includes('出发地') && t.includes('广州南站'))).toBe(true)
+        expect(pairs.some(t => t.includes('偏好标签') && t.includes('博物馆、美食'))).toBe(true)
+        wrapper.unmount()
+    })
+
+    it('5.4 扣分明细表：原始/实际扣分与封顶标记、合计', async () => {
+        const { state } = useTripStore()
+        state.tripId = 1
+        state.report = JSON.parse(JSON.stringify(REPORT))
+        const wrapper = await mountReport()
+        expect(wrapper.text()).toContain('扣分明细')
+        expect(wrapper.text()).toContain('原始扣分合计 11')
+        expect(wrapper.text()).toContain('实际扣分合计 7')
+        expect(wrapper.text()).toContain('部分规则封顶')
+        wrapper.unmount()
+    })
+
+    it('5.4 筛选：按规则筛选后仅显示匹配判定，筛选为空显示空态', async () => {
+        const { state } = useTripStore()
+        state.tripId = 1
+        state.report = JSON.parse(JSON.stringify(REPORT))
+        const wrapper = await mountReport()
+
+        // 设置筛选器值并触发更新
+        const vm = wrapper.vm as unknown as { filterRule: string; filterLevel: string }
+        vm.filterRule = 'R2.1'
+        await flushPromises()
+        let text = wrapper.text()
+        expect(text).toContain('R2.1')
+        expect(text).not.toContain('行程级判定') // R4.1 被过滤
+
+        vm.filterRule = 'R4.1'
+        vm.filterLevel = 'FAIL'
+        await flushPromises()
+        text = wrapper.text()
+        expect(text).toContain('当前筛选条件下无判定')
+        wrapper.unmount()
+    })
+
+    it('5.4 证据默认折叠、展开后显示 evidence JSON', async () => {
+        const { state } = useTripStore()
+        state.tripId = 1
+        state.report = JSON.parse(JSON.stringify(REPORT))
+        const wrapper = await mountReport()
+        expect(wrapper.text()).not.toContain('unknownReason')
+        const btn = wrapper.findAll('button').find(b => b.text() === '展开证据')
+        expect(btn).toBeTruthy()
+        await btn!.trigger('click')
+        await flushPromises()
+        expect(wrapper.text()).toContain('证据：')
+        expect(wrapper.text()).toContain('AMAP_TIMEOUT')
+        wrapper.unmount()
+    })
+
+    it('5.4 打印按钮调用 window.print()', async () => {
+        const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {})
+        const { state } = useTripStore()
+        state.tripId = 1
+        state.report = JSON.parse(JSON.stringify(REPORT))
+        const wrapper = await mountReport()
+        const btn = wrapper.find('.print-btn')
+        expect(btn.exists()).toBe(true)
+        await btn.trigger('click')
+        expect(printSpy).toHaveBeenCalledTimes(1)
+        printSpy.mockRestore()
+        wrapper.unmount()
+    })
+
+    it('5.4 静态地图开关打开后按当前 run 请求地图，失败降级兜底 SVG', async () => {
+        const loadStaticMapMock = vi.mocked(loadStaticMap)
+        loadStaticMapMock.mockRejectedValue(new Error('40401'))
+        const { state } = useTripStore()
+        state.tripId = 1
+        const rep = JSON.parse(JSON.stringify(REPORT))
+        rep.reportSnapshot = { days: [{ dayNo: 1 }, { dayNo: 2 }] }
+        state.report = rep
+        const wrapper = await mountReport()
+
+        const vm = wrapper.vm as unknown as { showMaps: boolean; mapDays: Record<number, { status: string; src: string | null }> }
+        vm.showMaps = true
+        await flushPromises()
+        expect(loadStaticMapMock).toHaveBeenCalledWith(1, 1, 201)
+        expect(vm.mapDays[1].status).toBe('fallback')
+        expect(vm.mapDays[1].src).toBe('/demo/static-map-day1.svg')
+        expect(wrapper.text()).toContain('示意地图')
+        wrapper.unmount()
+    })
+
+    it('5.4 run 切换时地图状态重置并按新 run 重新请求', async () => {
+        const loadStaticMapMock = vi.mocked(loadStaticMap)
+        loadStaticMapMock.mockResolvedValue('blob:map')
+        const { state } = useTripStore()
+        state.tripId = 1
+        const rep = JSON.parse(JSON.stringify(REPORT))
+        rep.reportSnapshot = { days: [{ dayNo: 1 }] }
+        state.report = rep
+        const wrapper = await mountReport()
+
+        const vm = wrapper.vm as unknown as { showMaps: boolean; mapDays: Record<number, { status: string; src: string | null }> }
+        vm.showMaps = true
+        await flushPromises()
+        expect(loadStaticMapMock).toHaveBeenCalledWith(1, 1, 201)
+
+        // 切到旧 run（queryReport 变化触发 watcher）
+        const old = { ...JSON.parse(JSON.stringify(rep)), runId: 199 }
+        getReportMock.mockResolvedValueOnce(JSON.parse(JSON.stringify(old)))
+        loadStaticMapMock.mockClear()
+        const qvm = wrapper.vm as unknown as { queryReport: unknown }
+        qvm.queryReport = old
+        await flushPromises()
+        expect(loadStaticMapMock).toHaveBeenCalledWith(1, 1, 199)
         wrapper.unmount()
     })
 })

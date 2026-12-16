@@ -1,4 +1,5 @@
 import { ElMessage } from 'element-plus'
+import { clearInviteCode, getInviteCode } from './invite'
 
 interface ApiEnvelope<T> {
     status: number
@@ -36,13 +37,35 @@ function toast(msg: string, traceId?: string) {
 
 const TIMEOUT_MS = 15000
 
+// 邀请码错误事件：邀请码 UI 组件监听并弹输入引导（不把错误细节打日志/URL）
+export const INVITE_EVENTS = {
+    required: 'journey:invite-required',
+    invalid: 'journey:invite-invalid',
+} as const
+
+function emitInviteEvent(type: string) {
+    window.dispatchEvent(new CustomEvent(type))
+}
+
+// 写请求（POST/PUT/PATCH/DELETE /api/**）与 /api/admin/** 需 X-Invite-Code；读接口不带
+function needsInviteHeader(url: string, method: string): boolean {
+    if (!url.includes('/api/')) return false
+    if (url.includes('/api/admin/')) return true
+    return ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method.toUpperCase())
+}
+
 export async function request<T>(
     url: string,
     init: RequestInit = {}
 ): Promise<T> {
+    const method = (init.method ?? 'GET').toUpperCase()
     const headers: Record<string, string> = {
         'Content-Type': 'application/json',
         ...(init.headers as Record<string, string> | undefined),
+    }
+    if (needsInviteHeader(url, method)) {
+        const code = getInviteCode()
+        if (code) headers['X-Invite-Code'] = code
     }
 
     const controller = new AbortController()
@@ -103,7 +126,17 @@ export async function request<T>(
 
     const bizMsg = body.message || '请求失败'
     const bizTraceId = body.traceId || responseTraceId
-    toast(bizMsg, bizTraceId)
+    if (body.status === 40101) {
+        // 会话失效：清会话并触发邀请码输入引导（不只弹通用 toast）
+        clearInviteCode()
+        emitInviteEvent(INVITE_EVENTS.required)
+        toast('会话已失效，请输入邀请码', bizTraceId)
+    } else if (body.status === 40301) {
+        emitInviteEvent(INVITE_EVENTS.invalid)
+        toast('邀请码错误，请重新输入', bizTraceId)
+    } else {
+        toast(bizMsg, bizTraceId)
+    }
     console.error(`[API] traceId=${bizTraceId}`, body)
     throw new BizError(`BIZ_${body.status}`, bizMsg, bizTraceId, body.data)
 }
