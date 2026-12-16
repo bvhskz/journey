@@ -125,8 +125,7 @@ public class TripGenerateService {
         int days = trip.days() == null || trip.days() < 1 ? 1 : Math.min(trip.days(), maxDays());
 
         if (!llmService.available()) {
-            log.info("Generate degraded: LLM not configured, using template");
-            return new GenerateRespDto(merged, templateCandidates(trip, days), true);
+            return degradedOrThrow(merged, trip, days, LlmService.LlmResult.NOT_CONFIGURED);
         }
 
         LlmService.LlmResult result = llmService.completeJson(
@@ -136,21 +135,41 @@ public class TripGenerateService {
                         merged.pace(),
                         merged.tags().isEmpty() ? "无" : String.join("、", merged.tags()),
                         merged.budgetMin(), merged.budgetMax(),
-                        days, MAX_ITEMS_PER_DAY),
+                        days, maxItemsPerDay()),
                 0.2);
 
         if (result.degraded()) {
-            log.warn("Generate degraded: {}", result.reason());
-            return new GenerateRespDto(merged, templateCandidates(trip, days), true);
+            return degradedOrThrow(merged, trip, days, result.reason());
         }
 
         List<CandidateItemDto> candidates = parseAndFilter(result.json(), days,
                 trip.destinationCity());
         if (candidates.isEmpty()) {
-            log.warn("Generate degraded: LLM_BAD_OUTPUT (no valid candidates)");
-            return new GenerateRespDto(merged, templateCandidates(trip, days), true);
+            return degradedOrThrow(merged, trip, days, LlmService.LlmResult.BAD_OUTPUT);
         }
         return new GenerateRespDto(merged, candidates, false);
+    }
+
+    /**
+     * LLM 不可用/失败时的降级口径（阶段五 5.3 {@code external.llm.fallback-template}）。
+     *
+     * <ul>
+     *   <li>{@code fallbackTemplate=true}（默认，兼容既有行为）：返回模板候选 +
+     *       {@code degraded=true}，HTTP 200；</li>
+     *   <li>{@code fallbackTemplate=false}：不降级到模板，走不可降级错误路径
+     *       （50201 BadGateway，契约 v3 的 generate 已声明 502）。</li>
+     * </ul>
+     */
+    private GenerateRespDto degradedOrThrow(PreferencesDto merged, TripDto trip, int days,
+                                            String reason) {
+        boolean fallbackTemplate = configService == null || configService.llmFallbackTemplate();
+        if (fallbackTemplate) {
+            log.warn("Generate degraded ({}), using template", reason);
+            return new GenerateRespDto(merged, templateCandidates(trip, days), true);
+        }
+        log.warn("Generate degraded ({}), fallbackTemplate=false -> 50201", reason);
+        throw new BizException(ErrorCode.BAD_GATEWAY,
+                "大模型不可用或输出异常，且未启用模板降级");
     }
 
     // ------------------------------------------------------------ 偏好合并
@@ -251,7 +270,8 @@ public class TripGenerateService {
             }
 
             // orderNo 缺失或越界时由服务端按序补
-            if (orderNo == null || orderNo < 1 || orderNo > MAX_ITEMS_PER_DAY) {
+            int maxItemsPerDay = maxItemsPerDay();
+            if (orderNo == null || orderNo < 1 || orderNo > maxItemsPerDay) {
                 orderNo = nextOrderNo(accepted, dayNo);
             }
             String key = dayNo + "#" + orderNo;
@@ -266,7 +286,7 @@ public class TripGenerateService {
             if (!seenPerDay.add(dayNo + ":" + trimmedName)) {
                 continue;
             }
-            if (accepted.size() >= MAX_ITEMS_TOTAL) {
+            if (accepted.size() >= maxItemsTotal()) {
                 break;
             }
             accepted.add(new CandidateItemDto(dayNo, orderNo, trimmedName, cityHint));
@@ -274,21 +294,22 @@ public class TripGenerateService {
 
         accepted.sort(Comparator.comparing(CandidateItemDto::dayNo)
                 .thenComparing(CandidateItemDto::orderNo));
-        // 每天最多 10 项
+        // 每天最多 max-items-per-day 项
         return trimPerDay(accepted);
     }
 
-    private static int nextOrderNo(List<CandidateItemDto> accepted, int dayNo) {
+    private int nextOrderNo(List<CandidateItemDto> accepted, int dayNo) {
         int max = 0;
         for (CandidateItemDto dto : accepted) {
             if (dto.dayNo() == dayNo) {
                 max = Math.max(max, dto.orderNo());
             }
         }
-        return Math.min(max + 1, MAX_ITEMS_PER_DAY);
+        return Math.min(max + 1, maxItemsPerDay());
     }
 
-    private static List<CandidateItemDto> trimPerDay(List<CandidateItemDto> sorted) {
+    private List<CandidateItemDto> trimPerDay(List<CandidateItemDto> sorted) {
+        int maxItemsPerDay = maxItemsPerDay();
         List<CandidateItemDto> result = new ArrayList<>();
         int currentDay = -1;
         int count = 0;
@@ -298,7 +319,7 @@ public class TripGenerateService {
                 count = 0;
             }
             count++;
-            if (count > MAX_ITEMS_PER_DAY) {
+            if (count > maxItemsPerDay) {
                 continue;
             }
             result.add(dto);
@@ -318,13 +339,15 @@ public class TripGenerateService {
         String[] pool = pickPool(city);
         List<CandidateItemDto> result = new ArrayList<>();
         int index = 0;
+        int maxItemsPerDay = maxItemsPerDay();
+        int maxItemsTotal = maxItemsTotal();
         for (int day = 1; day <= days; day++) {
-            int perDay = Math.min(pool.length, MAX_ITEMS_PER_DAY);
+            int perDay = Math.min(pool.length, maxItemsPerDay);
             for (int order = 1; order <= perDay; order++) {
                 String name = pool[index % pool.length];
                 index++;
                 result.add(new CandidateItemDto(day, order, name, city));
-                if (result.size() >= MAX_ITEMS_TOTAL) {
+                if (result.size() >= maxItemsTotal) {
                     return List.copyOf(result);
                 }
             }
@@ -365,6 +388,17 @@ public class TripGenerateService {
     private int maxDays() {
         return configService == null ? MAX_DAYS
                 : configService.effective().maxDays();
+    }
+
+    /** 当前生效的单日项目上限（热生效；默认 10）。 */
+    private int maxItemsPerDay() {
+        return configService == null ? MAX_ITEMS_PER_DAY
+                : Math.max(1, configService.effective().maxItemsPerDay());
+    }
+
+    /** 全程项目上限：默认 7×10=70；随调度/单日上限配置变化。 */
+    private int maxItemsTotal() {
+        return Math.max(1, maxDays() * maxItemsPerDay());
     }
 
 }

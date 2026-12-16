@@ -302,4 +302,36 @@ class RepairEngineTest {
         assertThat(planner.plan(ActionCode.SWAP_FOR_WEATHER, trip,
                 List.of(r21), java.util.Set.of())).isEmpty();
     }
+
+    @Test
+    void engineUsesInjectedScoringCapsForRepairOutcome() {
+        TripInput trip = ValidationFixtures.trip(item(1, "A", "A", 113.0, 23.0));
+        List<Finding> warns = List.of(
+                new Finding(new ItemRef(1, 1), RuleCode.R2_3, "1.0.0", FindingLevel.WARN,
+                        Map.of(), null, 12, false, null),
+                new Finding(new ItemRef(1, 2), RuleCode.R2_3, "1.0.0", FindingLevel.WARN,
+                        Map.of(), null, 12, false, null),
+                new Finding(new ItemRef(1, 3), RuleCode.R2_3, "1.0.0", FindingLevel.WARN,
+                        Map.of(), null, 12, false, null),
+                new Finding(new ItemRef(1, 4), RuleCode.R2_3, "1.0.0", FindingLevel.WARN,
+                        Map.of(), null, 12, false, null));
+
+        RepairOutcome defaults = new RepairEngine(RepairTestSupport.config(),
+                ValidationFixtures.data(), RepairCandidateSource.empty())
+                .repair(trip, warns);
+        assertThat(defaults.finalMetrics().cappedPenalty()).isEqualTo(24);
+        assertThat(defaults.finalMetrics().score()).isEqualTo(76);
+        assertThat(defaults.finalFindings().stream().filter(f -> Boolean.TRUE.equals(f.capped())))
+                .hasSize(2);
+
+        RepairOutcome configured = new RepairEngine(RepairTestSupport.config(),
+                ValidationFixtures.data(), RepairCandidateSource.empty(),
+                3, new ScoringPolicy(5, 1))
+                .repair(trip, warns);
+        assertThat(configured.finalMetrics().cappedPenalty())
+                .as("配置 capDay=5 时 4 条 WARN 全部计分")
+                .isEqualTo(48);
+        assertThat(configured.finalMetrics().score()).isEqualTo(52);
+        assertThat(configured.finalFindings()).noneMatch(f -> Boolean.TRUE.equals(f.capped()));
+    }
 }

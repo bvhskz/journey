@@ -90,7 +90,13 @@ public interface ConfigService {
             case "R1.2" -> c.ruleR12Enabled();
             case "R2.1" -> c.ruleR21Enabled();
             case "R2.2" -> c.ruleR22Enabled();
-            // 阶段二的六条本地规则始终开启
+            case "R2.3" -> c.ruleR23Enabled();
+            case "R2.4" -> c.ruleR24Enabled();
+            case "R3.1" -> c.ruleR31Enabled();
+            case "R3.2" -> c.ruleR32Enabled();
+            case "R4.1" -> c.ruleR41Enabled();
+            case "R4.2" -> c.ruleR42Enabled();
+            case "W1" -> c.ruleW1Enabled();
             default -> true;
         };
     }

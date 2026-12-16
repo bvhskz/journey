@@ -74,9 +74,13 @@ public final class R2Rule {
                         findings.add(r22);
                     }
                 }
-                findings.add(r23(day, item, data));
+                if (config.ruleR23Enabled()) {
+                    findings.add(r23(day, item, data));
+                }
             }
-            findings.add(r24(trip, day));
+            if (config.ruleR24Enabled()) {
+                findings.add(r24(trip, day));
+            }
         }
         return findings;
     }
@@ -344,10 +348,19 @@ public final class R2Rule {
         return result;
     }
 
-    private static String dayStartText(DaySchedule day) {
-        return day.day().dayStartTime() == null
-                ? TimeUtil.formatHm(ScheduleEngine.DEFAULT_DAY_START_MIN)
-                : TimeUtil.formatHm(day.day().dayStartTime());
+    private String dayStartText(DaySchedule day) {
+        if (day.day().dayStartTime() != null) {
+            return TimeUtil.formatHm(day.day().dayStartTime());
+        }
+        String configured = config.defaultDayStart();
+        if (configured != null && !configured.isBlank()) {
+            try {
+                return TimeUtil.formatHm(java.time.LocalTime.parse(configured.trim()));
+            } catch (java.time.format.DateTimeParseException ignored) {
+                // fall through
+            }
+        }
+        return TimeUtil.formatHm(ScheduleEngine.DEFAULT_DAY_START_MIN);
     }
 
     private static String lastEndText(DaySchedule day) {

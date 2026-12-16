@@ -67,7 +67,7 @@ public class DefaultConfigService implements ConfigService {
     private static final String DEFAULTS_LOCATION = "/journey-default.yml";
     private static final String LOCAL_FILE = "config/journey.yml";
 
-    /** 契约要求的 11 个开关（R2.3/R2.4 是阶段二本地规则，默认恒 true 且不可关）。 */
+    /** 契约要求的 11 个开关（R1.1–R4.2 默认 true 且均可关；W1 默认 false，仅配置项）。 */
     private static final Set<String> ALL_SWITCHES = Set.of(
             "R1.1", "R1.2", "R2.1", "R2.2", "R2.3", "R2.4",
             "R3.1", "R3.2", "R4.1", "R4.2", "W1");
@@ -298,20 +298,12 @@ public class DefaultConfigService implements ConfigService {
                 switchValue(switches, "W1", d.ruleW1Enabled()),
                 integer(root, "rules.max-items-per-day", d.maxItemsPerDay(), 1, 50),
                 integer(root, "rules.max-days", d.maxDays(), 1, 7),
-                text(root, "scheduling.default-day-start", d.defaultDayStart()));
+                text(root, "scheduling.default-day-start", d.defaultDayStart()),
+                switchValue(switches, "R2.3", d.ruleR23Enabled()),
+                switchValue(switches, "R2.4", d.ruleR24Enabled()));
     }
 
-    /**
-     * 读取 11 个规则开关。
-     *
-     * <p>优先级：YAML {@code rules.switches} &gt; Spring {@code rules.switches}（RuleProperties）&gt; 默认。
-     * <b>YAML 里用 {@link YAMLMapper} 读成树，{@code R1.1} 这类带点的键名完整保留</b>
-     * （改用属性源会被拆成 R1→1，见类注释）。
-     *
-     * <p>R2.3 / R2.4 是阶段二本地规则，契约虽列为开关，但关掉它们会让整个校验失去意义，
-     * 这里 <b>恒定 true</b> 且不接受 YAML 覆盖（写了也会被日志提示忽略）。
-     */
-    /** 11 个规则码（含恒定的 R2.3/R2.4）。 */
+    /** 11 个规则码（R1.1–R4.2 真实门控 + W1 仅配置项）。 */
     private static final List<String> SWITCH_CODES = List.of(
             "R1.1", "R1.2", "R2.1", "R2.2", "R2.3", "R2.4",
             "R3.1", "R3.2", "R4.1", "R4.2", "W1");
@@ -326,16 +318,15 @@ public class DefaultConfigService implements ConfigService {
      *   ③ 代码默认值                                              = 兜底
      * </pre>
      *
-     * <p><b>为什么 YAML 必须压过 RuleProperties</b>：{@code application.yml} 固定写了
-     * {@code rules.switches.R1.1=true} 等 4 项。若让 RuleProperties 覆盖 YAML，
+     * <p><b>为什么 YAML 必须压过 RuleProperties</b>：历史上 application.yml 固定写了
+     * {@code rules.switches.R1.1=true} 等 4 项，若让 RuleProperties 覆盖 YAML，
      * 生产上通过 {@code config/journey.yml} 把 R1.1 设 false 会<b>完全不生效</b>
-     * （上一版就是这个 bug）。反过来的代价只是「测试里不能用
-     * {@code @TestPropertySource} 关开关」，用独立 profile 即可。
+     * （上一版就是这个 bug）。现在 application.yml 与 journey-default.yml 均不再
+     * 写死开关，开关由 YAML 显式覆盖、代码默认兜底；只有显式 Spring 属性
+     * （-D / 环境变量 / 测试 profile）才进入 RuleProperties 基线。
      *
-     * <p>YAML 未写某键时沿用 {@code application.yml} 的值，所以
-     * <b>不建外部配置文件时行为与改造前完全一致</b>。
-     *
-     * <p>R2.3 / R2.4 是阶段二本地规则，契约列为开关但恒定 true，YAML 写 false 会被忽略并告警。
+     * <p>R2.3 / R2.4 同样可通过 YAML 关闭（规划 2026-12-16 口径：R1.1–R4.2 共 10 条
+     * 已实现规则都必须真门控 finding，默认 true）。
      */
     Map<String, Boolean> switchesFrom(JsonNode root) {
         Map<String, Boolean> result = new LinkedHashMap<>();
@@ -358,17 +349,9 @@ public class DefaultConfigService implements ConfigService {
                 if (!v.isBoolean()) {
                     continue;
                 }
-                if ("R2.3".equals(name) || "R2.4".equals(name)) {
-                    log.warn("Switch {} is fixed-on for local rules, ignoring YAML value", name);
-                    continue;
-                }
                 result.put(name, v.booleanValue());
             }
         }
-
-        // ③ R2.3 / R2.4 恒 true
-        result.put("R2.3", true);
-        result.put("R2.4", true);
         return result;
     }
 
@@ -572,7 +555,8 @@ public class DefaultConfigService implements ConfigService {
             case "R1.2" -> c.ruleR12Enabled();
             case "R2.1" -> c.ruleR21Enabled();
             case "R2.2" -> c.ruleR22Enabled();
-            case "R2.3", "R2.4" -> true;
+            case "R2.3" -> c.ruleR23Enabled();
+            case "R2.4" -> c.ruleR24Enabled();
             case "R3.1" -> c.ruleR31Enabled();
             case "R3.2" -> c.ruleR32Enabled();
             case "R4.1" -> c.ruleR41Enabled();

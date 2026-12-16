@@ -27,22 +27,38 @@ public final class RepairEngine {
     public static final int DEFAULT_MAX_ITERATIONS = 3;
 
     private final RepairActionPlanner planner;
-    private final ScoringPolicy scoring = new ScoringPolicy();
+    private final ScoringPolicy scoring;
     private final ConvergenceGuard guard = new ConvergenceGuard();
     private final int maxIterations;
 
     public RepairEngine(EngineConfig config, RuleDataProvider data, RepairCandidateSource candidates) {
-        this(config, data, candidates, DEFAULT_MAX_ITERATIONS);
+        this(config, data, candidates, DEFAULT_MAX_ITERATIONS, new ScoringPolicy());
     }
 
     public RepairEngine(EngineConfig config, RuleDataProvider data, RepairCandidateSource candidates,
                         int maxIterations) {
-        this(createPlanner(config, data, candidates), maxIterations);
+        this(config, data, candidates, maxIterations, new ScoringPolicy());
+    }
+
+    /**
+     * 阶段五 5.3：评分封顶由配置注入（默认 2/1）。
+     *
+     * <p>{@code RepairJobRunner} 每次任务从 {@code ScoringPolicyProvider.scoringPolicyNow()}
+     * 取当前配置封顶，保证 reload 后普通校验与修正链路使用同一口径。
+     */
+    public RepairEngine(EngineConfig config, RuleDataProvider data, RepairCandidateSource candidates,
+                        int maxIterations, ScoringPolicy scoringPolicy) {
+        this(createPlanner(config, data, candidates), maxIterations, scoringPolicy);
     }
 
     RepairEngine(RepairActionPlanner planner, int maxIterations) {
+        this(planner, maxIterations, new ScoringPolicy());
+    }
+
+    RepairEngine(RepairActionPlanner planner, int maxIterations, ScoringPolicy scoringPolicy) {
         this.planner = Objects.requireNonNull(planner, "planner");
         this.maxIterations = Math.max(1, maxIterations);
+        this.scoring = scoringPolicy == null ? new ScoringPolicy() : scoringPolicy;
     }
 
     private static RepairPlanner createPlanner(EngineConfig config, RuleDataProvider data,

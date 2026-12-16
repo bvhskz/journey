@@ -17,14 +17,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p><b>语义（5.3 之后）</b>：开关优先级 YAML {@code rules.switches} &gt;
  * Spring {@code rules.switches}（{@link RuleProperties}）&gt; 默认值。
- * 因为出厂 {@code journey-default.yml} 里 9 个开关都写了显式值，
- * 用 {@link RuleProperties} 传值<b>会被 YAML 覆盖</b>——所以本测试改用
+ * 出厂 {@code journey-default.yml} 不再写死开关；本测试用
  * <b>临时 YAML 配置文件</b>验证开关，这才是真实使用路径。
  *
  * <p>核心断言：
  * <ul>
  *   <li>YAML 里关掉某开关 → {@code effective()} 对应字段 false，{@code configHash} 变化</li>
- *   <li>11 个开关全部出现在哈希里（R2.3/R2.4 恒定 true）</li>
+ *   <li>11 个开关全部出现在哈希里；R1.1–R4.2 均可关，W1 仅配置开关（默认 false）</li>
  *   <li>配置项缺失时用默认（W1=false，其余 true）</li>
  * </ul>
  */
@@ -138,18 +137,30 @@ class ConfigServiceSwitchTest {
     }
 
     @Test
-    void localRuleSwitchesAreAlwaysOn(@TempDir Path dir) throws Exception {
-        // R2.3/R2.4 是阶段二本地规则，YAML 写了 false 也应被忽略
-        DefaultConfigService service = withYaml(dir, """
+    void r23AndR24AreConfigurableAndDefaultOn(@TempDir Path dir) throws Exception {
+        // 规划 2026-12-16：R1.1–R4.2 共 10 条已实现规则都必须真门控 finding（含 R2.3/R2.4）
+        DefaultConfigService defaults = withYaml(dir, "rules:\n  ruleset-version: 1.0.0\n");
+        assertThat(defaults.effective().ruleR23Enabled()).isTrue();
+        assertThat(defaults.effective().ruleR24Enabled()).isTrue();
+        String defaultHash = defaults.configHash();
+
+        Files.writeString(dir.resolve("journey.yml"), """
                 rules:
                   switches:
                     R2.3: false
                     R2.4: false
-                """);
+                """, StandardCharsets.UTF_8);
+        DefaultConfigService off = new DefaultConfigService(
+                new ObjectMapper(), new RuleProperties(),
+                dir.resolve("journey.yml").toString());
+        off.init();
 
-        Map<String, Object> spec = service.hashSpec();
-        assertThat(spec.get("switch.R2.3")).as("R2.3 恒为 true").isEqualTo(true);
-        assertThat(spec.get("switch.R2.4")).as("R2.4 恒为 true").isEqualTo(true);
+        assertThat(off.effective().ruleR23Enabled()).isFalse();
+        assertThat(off.effective().ruleR24Enabled()).isFalse();
+        Map<String, Object> spec = off.hashSpec();
+        assertThat(spec.get("switch.R2.3")).isEqualTo(false);
+        assertThat(spec.get("switch.R2.4")).isEqualTo(false);
+        assertThat(off.configHash()).isNotEqualTo(defaultHash);
     }
 
     @Test

@@ -4,8 +4,13 @@ import com.journey.application.ConfigService;
 import com.journey.application.ScoringPolicyProvider;
 import com.journey.domain.enums.FindingLevel;
 import com.journey.domain.enums.RuleCode;
+import com.journey.domain.llm.LlmService;
+import com.journey.domain.validation.data.RuleDataProvider;
 import com.journey.domain.validation.model.Finding;
 import com.journey.domain.validation.model.ItemRef;
+import com.journey.domain.validation.model.TripInput;
+import com.journey.domain.validation.repair.RepairEngine;
+import com.journey.domain.validation.repair.RepairOutcome;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -22,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 
 /**
  * <b>真实 Spring 上下文</b>下验证「配置真的生效」（PR #48 二次复审阻塞项 1/2）。
@@ -69,6 +75,9 @@ class ConfigEffectiveInContextIT {
     @Autowired
     private ScoringPolicyProvider scoringPolicyProvider;
 
+    @Autowired
+    private LlmService llmService;
+
     @AfterEach
     void restore() throws IOException {
         Files.writeString(configFile, BASE, StandardCharsets.UTF_8);
@@ -103,8 +112,6 @@ class ConfigEffectiveInContextIT {
 
     @Test
     void disablingR31InYamlTakesEffect() throws IOException {
-        Files.writeString(configFile, BASE + "  \n", StandardCharsets.UTF_8);
-        // 用新的完整内容（带 R3.1: false）
         Files.writeString(configFile, """
                 rules:
                   switches:
@@ -116,6 +123,41 @@ class ConfigEffectiveInContextIT {
         assertThat(configService.effective().ruleR31Enabled())
                 .as("带点键名 R3.1 在真实上下文里也必须能关")
                 .isFalse();
+    }
+
+    @Test
+    void disablingR23AndR24InYamlTakesEffect() throws IOException {
+        String before = configService.configHash();
+        Files.writeString(configFile, """
+                rules:
+                  switches:
+                    R2.3: false
+                    R2.4: false
+                """, StandardCharsets.UTF_8);
+        configService.reload();
+
+        assertThat(configService.effective().ruleR23Enabled()).isFalse();
+        assertThat(configService.effective().ruleR24Enabled()).isFalse();
+        assertThat(configService.configHash()).isNotEqualTo(before);
+    }
+
+    // ------------------------------------------------------------ LLM 配置热生效
+
+    @Test
+    void llmTimeoutAndFallbackTemplateFollowConfigAfterReload() throws IOException {
+        Files.writeString(configFile, BASE + """
+                external:
+                  llm:
+                    timeout-seconds: 12
+                    fallback-template: false
+                """, StandardCharsets.UTF_8);
+        configService.reload();
+
+        assertThat(configService.llmTimeoutSeconds()).isEqualTo(12);
+        assertThat(configService.llmFallbackTemplate()).isFalse();
+        assertThat(llmService.timeout().toSeconds())
+                .as("适配器 timeout() 每次读当前配置，reload 后立即生效")
+                .isEqualTo(12);
     }
 
     // ------------------------------------------------------------ 评分封顶热生效
@@ -139,6 +181,34 @@ class ConfigEffectiveInContextIT {
         assertThat(scoringPolicyProvider.scoringPolicyNow().metrics(fourWarns).cappedPenalty())
                 .as("reload 后下一次取用必须读到新封顶（上一版注入的是启动期单例，永远不变）")
                 .isEqualTo(48);
+    }
+
+    @Test
+    void scoringCapsAffectRepairEngineAfterReload() throws IOException {
+        List<Finding> fourWarns = List.of(
+                warnFinding(1), warnFinding(2), warnFinding(3), warnFinding(4));
+
+        RepairOutcome before = repairOutcomeFor(fourWarns);
+        assertThat(before.finalMetrics().cappedPenalty())
+                .as("初始 score-cap-day=2：修正引擎也应按 2/1 封顶")
+                .isEqualTo(24);
+
+        Files.writeString(configFile, BASE.replace("score-cap-day: 2", "score-cap-day: 5"),
+                StandardCharsets.UTF_8);
+        configService.reload();
+
+        RepairOutcome after = repairOutcomeFor(fourWarns);
+        assertThat(after.finalMetrics().cappedPenalty())
+                .as("reload 后修正引擎必须使用新封顶（4 条 WARN 全部计分）")
+                .isEqualTo(48);
+        assertThat(after.finalFindings()).noneMatch(f -> Boolean.TRUE.equals(f.capped()));
+    }
+
+    private RepairOutcome repairOutcomeFor(List<Finding> findings) {
+        RepairEngine engine = new RepairEngine(
+                configService.effective(), mock(RuleDataProvider.class),
+                it -> List.of(), 3, scoringPolicyProvider.scoringPolicyNow());
+        return engine.repair(mock(TripInput.class), findings);
     }
 
     // ------------------------------------------------------------ 缓存与 admin 一致

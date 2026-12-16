@@ -263,15 +263,15 @@ public class AdminService {
 
     // ------------------------------------------------------------ 工具
 
-    /** 11 个开关（契约要求全集）。R2.3/R2.4 恒 true。 */
+    /** 11 个开关（契约要求全集），均来自当前 EngineConfig。 */
     private static Map<String, Boolean> switchesOf(EngineConfig c) {
         Map<String, Boolean> m = new LinkedHashMap<>();
         m.put("R1.1", c.ruleR11Enabled());
         m.put("R1.2", c.ruleR12Enabled());
         m.put("R2.1", c.ruleR21Enabled());
         m.put("R2.2", c.ruleR22Enabled());
-        m.put("R2.3", true);
-        m.put("R2.4", true);
+        m.put("R2.3", c.ruleR23Enabled());
+        m.put("R2.4", c.ruleR24Enabled());
         m.put("R3.1", c.ruleR31Enabled());
         m.put("R3.2", c.ruleR32Enabled());
         m.put("R4.1", c.ruleR41Enabled());

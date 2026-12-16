@@ -52,8 +52,44 @@ public record EngineConfig(
         /** 行程天数上限。 */
         int maxDays,
         /** 缺省每日开始时刻（HH:mm）。 */
-        String defaultDayStart
+        String defaultDayStart,
+        /** R2.3 开关（开放时间窗）。默认 true。 */
+        boolean ruleR23Enabled,
+        /** R2.4 开关（单日总时长）。默认 true。 */
+        boolean ruleR24Enabled
 ) {
+
+    /** 兼容旧构造（阶段五 5.3 返修前调用方）：R2.3/R2.4 默认开启。 */
+    public EngineConfig(
+            int easyBudgetMinutes,
+            int standardBudgetMinutes,
+            int compactBudgetMinutes,
+            int defaultBufferMin,
+            int fallbackDurationMin,
+            double detourThreshold,
+            double coverageThreshold,
+            String rulesetVersion,
+            String ruleVersion,
+            double similarityThreshold,
+            int commuteDeviationThreshold,
+            boolean ruleR11Enabled,
+            boolean ruleR12Enabled,
+            boolean ruleR21Enabled,
+            boolean ruleR22Enabled,
+            boolean ruleR31Enabled,
+            boolean ruleR32Enabled,
+            boolean ruleR41Enabled,
+            boolean ruleR42Enabled,
+            boolean ruleW1Enabled,
+            int maxItemsPerDay,
+            int maxDays,
+            String defaultDayStart) {
+        this(easyBudgetMinutes, standardBudgetMinutes, compactBudgetMinutes, defaultBufferMin,
+                fallbackDurationMin, detourThreshold, coverageThreshold, rulesetVersion, ruleVersion,
+                similarityThreshold, commuteDeviationThreshold, ruleR11Enabled, ruleR12Enabled,
+                ruleR21Enabled, ruleR22Enabled, ruleR31Enabled, ruleR32Enabled, ruleR41Enabled,
+                ruleR42Enabled, ruleW1Enabled, maxItemsPerDay, maxDays, defaultDayStart, true, true);
+    }
 
     public static EngineConfig defaults() {
         return new EngineConfig(
@@ -81,7 +117,9 @@ public record EngineConfig(
                 false,  // ruleW1Enabled（W1 默认关闭）
                 10,     // maxItemsPerDay
                 7,      // maxDays
-                "09:00");
+                "09:00",
+                true,   // ruleR23Enabled
+                true);  // ruleR24Enabled
     }
 
     /** 节奏对应的单日预算分钟；未知节奏按 STANDARD 处理。 */
@@ -113,7 +151,8 @@ public record EngineConfig(
                     cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
                     cfg.ruleR22Enabled(), cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
                     cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), cfg.ruleW1Enabled(),
-                    cfg.maxItemsPerDay(), cfg.maxDays(), cfg.defaultDayStart());
+                    cfg.maxItemsPerDay(), cfg.maxDays(), cfg.defaultDayStart(),
+                    cfg.ruleR23Enabled(), cfg.ruleR24Enabled());
             return this;
         }
 
@@ -125,61 +164,85 @@ public record EngineConfig(
                     cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
                     cfg.ruleR22Enabled(), cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
                     cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), cfg.ruleW1Enabled(),
-                    cfg.maxItemsPerDay(), cfg.maxDays(), cfg.defaultDayStart());
+                    cfg.maxItemsPerDay(), cfg.maxDays(), cfg.defaultDayStart(),
+                    cfg.ruleR23Enabled(), cfg.ruleR24Enabled());
             return this;
         }
 
         public Builder ruleR11Enabled(boolean v) {
             return withSwitches(v, cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
-                    cfg.ruleR22Enabled(), cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
+                    cfg.ruleR22Enabled(), cfg.ruleR23Enabled(), cfg.ruleR24Enabled(),
+                    cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
                     cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), cfg.ruleW1Enabled());
         }
 
         public Builder ruleR12Enabled(boolean v) {
             return withSwitches(cfg.ruleR11Enabled(), v, cfg.ruleR21Enabled(),
-                    cfg.ruleR22Enabled(), cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
+                    cfg.ruleR22Enabled(), cfg.ruleR23Enabled(), cfg.ruleR24Enabled(),
+                    cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
                     cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), cfg.ruleW1Enabled());
         }
 
         public Builder ruleR21Enabled(boolean v) {
             return withSwitches(cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), v,
-                    cfg.ruleR22Enabled(), cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
+                    cfg.ruleR22Enabled(), cfg.ruleR23Enabled(), cfg.ruleR24Enabled(),
+                    cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
                     cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), cfg.ruleW1Enabled());
         }
 
         public Builder ruleR22Enabled(boolean v) {
             return withSwitches(cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
-                    v, cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
+                    v, cfg.ruleR23Enabled(), cfg.ruleR24Enabled(),
+                    cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
+                    cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), cfg.ruleW1Enabled());
+        }
+
+        public Builder ruleR23Enabled(boolean v) {
+            return withSwitches(cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
+                    cfg.ruleR22Enabled(), v, cfg.ruleR24Enabled(),
+                    cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
+                    cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), cfg.ruleW1Enabled());
+        }
+
+        public Builder ruleR24Enabled(boolean v) {
+            return withSwitches(cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
+                    cfg.ruleR22Enabled(), cfg.ruleR23Enabled(), v,
+                    cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
                     cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), cfg.ruleW1Enabled());
         }
 
         public Builder ruleR31Enabled(boolean v) {
             return withSwitches(cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
-                    cfg.ruleR22Enabled(), v, cfg.ruleR32Enabled(),
+                    cfg.ruleR22Enabled(), cfg.ruleR23Enabled(), cfg.ruleR24Enabled(),
+                    v, cfg.ruleR32Enabled(),
                     cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), cfg.ruleW1Enabled());
         }
 
         public Builder ruleR32Enabled(boolean v) {
             return withSwitches(cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
-                    cfg.ruleR22Enabled(), cfg.ruleR31Enabled(), v,
+                    cfg.ruleR22Enabled(), cfg.ruleR23Enabled(), cfg.ruleR24Enabled(),
+                    cfg.ruleR31Enabled(), v,
                     cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), cfg.ruleW1Enabled());
         }
 
         public Builder ruleR41Enabled(boolean v) {
             return withSwitches(cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
-                    cfg.ruleR22Enabled(), cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
+                    cfg.ruleR22Enabled(), cfg.ruleR23Enabled(), cfg.ruleR24Enabled(),
+                    cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
                     v, cfg.ruleR42Enabled(), cfg.ruleW1Enabled());
         }
 
         public Builder ruleR42Enabled(boolean v) {
             return withSwitches(cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
-                    cfg.ruleR22Enabled(), cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
+                    cfg.ruleR22Enabled(), cfg.ruleR23Enabled(), cfg.ruleR24Enabled(),
+                    cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
                     cfg.ruleR41Enabled(), v, cfg.ruleW1Enabled());
         }
 
         public Builder ruleW1Enabled(boolean v) {
             return withSwitches(cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
-                    cfg.ruleR22Enabled(), cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
+                    cfg.ruleR22Enabled(), cfg.ruleR23Enabled(), cfg.ruleR24Enabled(),
+                    cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
                     cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), v);
         }
 
@@ -191,7 +254,8 @@ public record EngineConfig(
                     cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
                     cfg.ruleR22Enabled(), cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
                     cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), cfg.ruleW1Enabled(),
-                    cfg.maxItemsPerDay(), cfg.maxDays(), cfg.defaultDayStart());
+                    cfg.maxItemsPerDay(), cfg.maxDays(), cfg.defaultDayStart(),
+                    cfg.ruleR23Enabled(), cfg.ruleR24Enabled());
             return this;
         }
 
@@ -203,7 +267,8 @@ public record EngineConfig(
                     cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
                     cfg.ruleR22Enabled(), cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
                     cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), cfg.ruleW1Enabled(),
-                    cfg.maxItemsPerDay(), cfg.maxDays(), cfg.defaultDayStart());
+                    cfg.maxItemsPerDay(), cfg.maxDays(), cfg.defaultDayStart(),
+                    cfg.ruleR23Enabled(), cfg.ruleR24Enabled());
             return this;
         }
 
@@ -215,7 +280,8 @@ public record EngineConfig(
                     cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
                     cfg.ruleR22Enabled(), cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
                     cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), cfg.ruleW1Enabled(),
-                    v, cfg.maxDays(), cfg.defaultDayStart());
+                    v, cfg.maxDays(), cfg.defaultDayStart(),
+                    cfg.ruleR23Enabled(), cfg.ruleR24Enabled());
             return this;
         }
 
@@ -227,11 +293,26 @@ public record EngineConfig(
                     cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
                     cfg.ruleR22Enabled(), cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
                     cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), cfg.ruleW1Enabled(),
-                    cfg.maxItemsPerDay(), v, cfg.defaultDayStart());
+                    cfg.maxItemsPerDay(), v, cfg.defaultDayStart(),
+                    cfg.ruleR23Enabled(), cfg.ruleR24Enabled());
+            return this;
+        }
+
+        public Builder defaultDayStart(String v) {
+            cfg = new EngineConfig(cfg.easyBudgetMinutes(), cfg.standardBudgetMinutes(),
+                    cfg.compactBudgetMinutes(), cfg.defaultBufferMin(), cfg.fallbackDurationMin(),
+                    cfg.detourThreshold(), cfg.coverageThreshold(), cfg.rulesetVersion(),
+                    cfg.ruleVersion(), cfg.similarityThreshold(), cfg.commuteDeviationThreshold(),
+                    cfg.ruleR11Enabled(), cfg.ruleR12Enabled(), cfg.ruleR21Enabled(),
+                    cfg.ruleR22Enabled(), cfg.ruleR31Enabled(), cfg.ruleR32Enabled(),
+                    cfg.ruleR41Enabled(), cfg.ruleR42Enabled(), cfg.ruleW1Enabled(),
+                    cfg.maxItemsPerDay(), cfg.maxDays(), v,
+                    cfg.ruleR23Enabled(), cfg.ruleR24Enabled());
             return this;
         }
 
         private Builder withSwitches(boolean r11, boolean r12, boolean r21, boolean r22,
+                                     boolean r23, boolean r24,
                                      boolean r31, boolean r32, boolean r41, boolean r42,
                                      boolean w1) {
             cfg = new EngineConfig(cfg.easyBudgetMinutes(), cfg.standardBudgetMinutes(),
@@ -239,7 +320,8 @@ public record EngineConfig(
                     cfg.detourThreshold(), cfg.coverageThreshold(), cfg.rulesetVersion(),
                     cfg.ruleVersion(), cfg.similarityThreshold(), cfg.commuteDeviationThreshold(),
                     r11, r12, r21, r22, r31, r32, r41, r42, w1,
-                    cfg.maxItemsPerDay(), cfg.maxDays(), cfg.defaultDayStart());
+                    cfg.maxItemsPerDay(), cfg.maxDays(), cfg.defaultDayStart(),
+                    r23, r24);
             return this;
         }
 

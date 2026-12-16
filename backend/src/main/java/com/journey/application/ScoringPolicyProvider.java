@@ -34,23 +34,11 @@ public class ScoringPolicyProvider {
     }
 
     /**
-     * 评分策略单例。
-     *
-     * <p>作为 {@code @Bean} 暴露，让普通校验（ValidationJobRunner）与修正引擎
-     * （RepairJobRunner）注入同一个实例，保证两次运行的评分口径完全一致。
-     */
-    @org.springframework.context.annotation.Bean
-    public ScoringPolicy scoringPolicy() {
-        // 阶段五 5.3：封顶条数从配置读，report.score-cap-day / score-cap-trip 真正生效。
-        // 注意这是【单例】——reload 后封顶不会自动变。为支持热生效，
-        // 消费方应改用 scoringPolicyNow()（每次按当前配置新建）。
-        return new ScoringPolicy(configService.scoreCapDay(), configService.scoreCapTrip());
-    }
-
-    /**
      * 按<b>当前</b>配置新建评分策略（热生效入口）。
      *
-     * <p>普通校验与修正任务在每次执行时调用它，reload 后下一次运行即用新封顶。
+     * <p>普通校验（{@code ValidationJobRunner}）与修正任务（{@code RepairJobRunner}）
+     * 在每次执行时调用它并传入 {@code RepairEngine}，reload 后下一次运行即用新封顶；
+     * 不再暴露启动期固定封顶的单例 Bean，避免「展示新值、实际用旧封顶」。
      */
     public ScoringPolicy scoringPolicyNow() {
         return new ScoringPolicy(configService.scoreCapDay(), configService.scoreCapTrip());
