@@ -80,10 +80,6 @@ function switchMode(mode: 'list' | 'map') {
   viewMode.value = mode
 }
 
-function hasPoint(i: ReportItemVm) {
-  return typeof i.lng === 'number' && typeof i.lat === 'number'
-}
-
 // ---------------------------------------------------------------- 静态地图（真实 /static-map + 兜底）
 
 interface MapDayState {
@@ -163,7 +159,7 @@ watch(viewMode, (mode) => {
         <div v-else-if="mapDays[d.dayNo]?.status === 'ready' || mapDays[d.dayNo]?.status === 'fallback'" class="map-frame">
           <img
             v-if="mapDays[d.dayNo]?.src"
-            :src="mapDays[d.dayNo]?.src"
+            :src="mapDays[d.dayNo]?.src ?? undefined"
             :alt="`Day ${d.dayNo} 静态地图`"
             @error="onMapImgError(d.dayNo)"
           >

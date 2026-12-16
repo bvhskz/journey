@@ -390,7 +390,7 @@ watch(showMaps, (v) => {
           <el-table :data="penaltyRows" size="small">
             <el-table-column prop="ruleCode" label="规则" width="90" />
             <el-table-column label="级别" width="90">
-              <template #default="{ row }">
+              <template #default="{ row }: { row: PenaltyRow }">
                 <el-tag :type="LEVEL_TAG[row.level]" size="small">{{ LEVEL_LABEL[row.level] }}</el-tag>
               </template>
             </el-table-column>
@@ -426,7 +426,7 @@ watch(showMaps, (v) => {
             <div v-else-if="mapDays[d.dayNo]?.status === 'ready' || mapDays[d.dayNo]?.status === 'fallback'" class="map-frame">
               <img
                 v-if="mapDays[d.dayNo]?.src"
-                :src="mapDays[d.dayNo]?.src"
+                :src="mapDays[d.dayNo]?.src ?? undefined"
                 :alt="`Day ${d.dayNo} 静态地图`"
                 @error="onMapImgError(d.dayNo)"
               >
