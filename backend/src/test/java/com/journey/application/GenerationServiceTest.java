@@ -7,7 +7,9 @@ import com.journey.api.dto.PreferencesOverrideDto;
 import com.journey.api.dto.PreferencesParseResultDto;
 import com.journey.api.dto.TripDto;
 import com.journey.api.error.BizException;
+import com.journey.api.error.ErrorCode;
 import com.journey.domain.llm.LlmService;
+import com.journey.domain.validation.engine.EngineConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
@@ -274,7 +276,50 @@ class GenerationServiceTest {
         assertThat(resp.candidates().get(0).name()).isEqualTo("A");
     }
 
+    @Test
+    void generateWithoutTemplateFallbackReturns502WhenLlmUnavailable() {
+        ConfigService cfg = mock(ConfigService.class);
+        given(cfg.effective()).willReturn(EngineConfig.defaults());
+        given(cfg.llmFallbackTemplate()).willReturn(false);
+        TripGenerateService service = new TripGenerateService(
+                FakeLlm.notConfigured(), mockTrips(1, "广州", "STANDARD"), mapper, cfg);
+
+        assertThatThrownBy(() -> service.generate(1L, null))
+                .isInstanceOf(BizException.class)
+                .extracting(e -> ((BizException) e).getErrorCode())
+                .isEqualTo(ErrorCode.BAD_GATEWAY);
+    }
+
+    @Test
+    void generateHonorsConfiguredMaxItemsPerDay() {
+        StringBuilder sb = new StringBuilder("{\"candidates\":[");
+        for (int i = 1; i <= 5; i++) {
+            if (i > 1) {
+                sb.append(",");
+            }
+            sb.append("{\"dayNo\":1,\"orderNo\":").append(i)
+                    .append(",\"name\":\"景点").append(i).append("\"}");
+        }
+        sb.append("]}");
+        ConfigService cfg = mock(ConfigService.class);
+        given(cfg.effective()).willReturn(EngineConfig.builder().maxItemsPerDay(2).build());
+        given(cfg.llmFallbackTemplate()).willReturn(true);
+        TripGenerateService service = new TripGenerateService(
+                FakeLlm.returning(sb.toString()), mockTrips(1, "广州", "STANDARD"), mapper, cfg);
+
+        GenerateRespDto resp = service.generate(1L, null);
+
+        assertThat(resp.candidates()).hasSize(2);
+    }
+
     // ---------------------------------------------------------------- 导入
+
+    @Test
+    void pasteParserHonorsConfiguredMaxItemsPerDay() {
+        assertThatThrownBy(() -> PasteTripParser.parse("Day 1：A → B → C", 2))
+                .isInstanceOf(BizException.class)
+                .hasMessageContaining("超过 2 项");
+    }
 
     @Test
     void importParsesDaysAndKeepsUserFields() {

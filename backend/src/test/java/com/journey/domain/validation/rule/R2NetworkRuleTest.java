@@ -168,7 +168,11 @@ class R2NetworkRuleTest {
                 d.detourThreshold(), d.coverageThreshold(),
                 d.rulesetVersion(), d.ruleVersion(),
                 d.similarityThreshold(), d.commuteDeviationThreshold(),
-                d.ruleR11Enabled(), d.ruleR12Enabled(), r21, r22);
+                d.ruleR11Enabled(), d.ruleR12Enabled(), r21, r22,
+                // 阶段五 5.3 新增字段，一律沿用默认值
+                d.ruleR31Enabled(), d.ruleR32Enabled(), d.ruleR41Enabled(),
+                d.ruleR42Enabled(), d.ruleW1Enabled(), d.maxItemsPerDay(),
+                d.maxDays(), d.defaultDayStart());
     }
 
     private static TripInput trip(Integer declared, LocalTime requested) {

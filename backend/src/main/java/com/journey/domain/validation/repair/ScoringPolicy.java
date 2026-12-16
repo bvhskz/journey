@@ -24,8 +24,31 @@ import java.util.Map;
 public final class ScoringPolicy {
 
     public static final int SCORE_BASE = 100;
+    /** 同规则同日计分封顶条数的<b>默认值</b>；实际值由配置注入（阶段五 5.3）。 */
     public static final int CAP_PER_DAY = 2;
+    /** 同规则整程计分封顶条数的<b>默认值</b>；实际值由配置注入（阶段五 5.3）。 */
     public static final int CAP_TRIP = 1;
+
+    /** 实际生效的同日封顶条数。 */
+    private final int capPerDay;
+    /** 实际生效的整程封顶条数。 */
+    private final int capTrip;
+
+    /** 默认封顶（2 / 1）——保持既有行为不变。 */
+    public ScoringPolicy() {
+        this(CAP_PER_DAY, CAP_TRIP);
+    }
+
+    /**
+     * 指定封顶条数。
+     *
+     * <p>由 {@code ScoringPolicyProvider} 从 {@code ConfigService} 读取后传入，
+     * 使 {@code report.score-cap-day} / {@code report.score-cap-trip} 真正生效。
+     */
+    public ScoringPolicy(int capPerDay, int capTrip) {
+        this.capPerDay = Math.max(1, capPerDay);
+        this.capTrip = Math.max(1, capTrip);
+    }
 
     public RepairMetrics metrics(List<Finding> findings) {
         List<Finding> list = findings == null ? List.of() : findings;
@@ -114,7 +137,7 @@ public final class ScoringPolicy {
         return rule + "|D" + ref.dayNo();
     }
 
-    static int capOf(Finding finding) {
-        return finding.itemRef() == null ? CAP_TRIP : CAP_PER_DAY;
+    int capOf(Finding finding) {
+        return finding.itemRef() == null ? capTrip : capPerDay;
     }
 }

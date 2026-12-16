@@ -46,18 +46,31 @@ public class NetworkRuleDataProvider implements RuleDataProvider {
     private static final Logger log = LoggerFactory.getLogger(NetworkRuleDataProvider.class);
 
     /** R1.1 只要 Top3 作证据。 */
+    /** TopN 的默认值；实际值由配置 rules.r1_1.top-n 提供。 */
     static final int TOP_N = 3;
 
     private final RuleDataProvider local;
     private final PoiSearchService poiSearch;
+    /** 阶段五 5.3：R1.1 候选 TopN 从配置读。 */
+    private final ConfigService configService;
     private final RouteProvider routeProvider;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public NetworkRuleDataProvider(RuleDataProvider local,
                                    PoiSearchService poiSearch,
-                                   RouteProvider routeProvider) {
+                                   RouteProvider routeProvider,
+                                       ConfigService configService) {
         this.local = local;
         this.poiSearch = poiSearch;
         this.routeProvider = routeProvider;
+        this.configService = configService;
+    }
+
+    /** 测试兼容构造（阶段五 5.3）：不传 ConfigService 时用默认 TopN。 */
+    public NetworkRuleDataProvider(RuleDataProvider local,
+                                   PoiSearchService poiSearch,
+                                   RouteProvider routeProvider) {
+        this(local, poiSearch, routeProvider, null);
     }
 
     // ---------------------------------------------------------------- 联网开关
@@ -100,7 +113,7 @@ public class NetworkRuleDataProvider implements RuleDataProvider {
                     null,
                     null,
                     PoiSearchQuery.DEFAULT_PAGE,
-                    TOP_N);
+                    topN());
             List<PoiCandidate> candidates = poiSearch.searchPoi(query);
             return PoiLookup.found(candidates == null ? List.of() : candidates);
         } catch (MapServiceException ex) {
@@ -223,4 +236,9 @@ public class NetworkRuleDataProvider implements RuleDataProvider {
     public java.util.Set<String> tagsOf(PlanItem item) {
         return local.tagsOf(item);
     }
+    /** 当前生效的 R1.1 候选 TopN（热生效）。 */
+    private int topN() {
+        return configService == null ? TOP_N : configService.r11TopN();
+    }
+
 }

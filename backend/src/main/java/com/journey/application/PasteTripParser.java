@@ -96,13 +96,21 @@ public final class PasteTripParser {
     }
 
     /**
-     * 解析粘贴文本。
+     * 解析粘贴文本（默认单日上限 10 项）。
      *
      * @param text 粘贴文本，≤5000 字
      * @return 按天分组的行程项
      * @throws BizException 40001（超长/空）或 42201（语法错误，message 含行号与字段）
      */
     public static ParsedTrip parse(String text) {
+        return parse(text, MAX_ITEMS_PER_DAY);
+    }
+
+    /**
+     * 解析粘贴文本，单日项目上限由调用方按当前配置传入（阶段五 5.3
+     * {@code rules.max-items-per-day}；默认 10）。
+     */
+    public static ParsedTrip parse(String text, int maxItemsPerDay) {
         if (text == null || text.isBlank()) {
             throw new BizException(ErrorCode.BAD_REQUEST, "第 1 行：文本为空");
         }
@@ -115,6 +123,7 @@ public final class PasteTripParser {
         List<ParsedDay> days = new ArrayList<>();
         ParsedDay current = null;
         int total = 0;
+        int maxPerDay = Math.max(1, maxItemsPerDay);
 
         for (int i = 0; i < lines.length; i++) {
             int lineNo = i + 1;
@@ -155,7 +164,7 @@ public final class PasteTripParser {
                 current = new ParsedDay(dayNo);
                 days.add(current);
                 if (rest != null && !rest.isBlank()) {
-                    total = addItems(current, rest, lineNo, total);
+                    total = addItems(current, rest, lineNo, total, maxPerDay);
                 }
                 continue;
             }
@@ -166,7 +175,7 @@ public final class PasteTripParser {
                         "第 " + lineNo + " 行：无法识别字段「" + abbreviate(raw)
                                 + "」（缺少 Day 标记，示例：Day 1：陈家祠 → 沙面）");
             }
-            total = addItems(current, raw, lineNo, total);
+            total = addItems(current, raw, lineNo, total, maxPerDay);
         }
 
         if (days.isEmpty()) {
@@ -184,7 +193,8 @@ public final class PasteTripParser {
 
     // ------------------------------------------------------------ 内部
 
-    private static int addItems(ParsedDay day, String segment, int lineNo, int total) {
+    private static int addItems(ParsedDay day, String segment, int lineNo, int total,
+                                int maxPerDay) {
         String[] parts = SEPARATOR.split(segment);
         int runningTotal = total;
         for (String part : parts) {
@@ -202,10 +212,10 @@ public final class PasteTripParser {
                         "第 " + lineNo + " 行：无法识别字段「景点名称」（超过 "
                                 + MAX_NAME_LENGTH + " 字）");
             }
-            if (day.items().size() >= MAX_ITEMS_PER_DAY) {
+            if (day.items().size() >= maxPerDay) {
                 throw new BizException(ErrorCode.UNPROCESSABLE,
                         "第 " + lineNo + " 行：第 " + day.dayNo() + " 天超过 "
-                                + MAX_ITEMS_PER_DAY + " 项");
+                                + maxPerDay + " 项");
             }
             runningTotal++;
             if (runningTotal > MAX_ITEMS_TOTAL) {

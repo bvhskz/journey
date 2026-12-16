@@ -1,8 +1,11 @@
 package com.journey.infra.llm;
 
+import com.journey.application.ConfigService;
 import com.journey.domain.llm.LlmService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -24,8 +27,11 @@ import tools.jackson.databind.ObjectMapper;
  * <b>不写入仓库、不写入 application.yml 默认值、不打印到日志</b>。
  * 未配置 Key 时 {@link #available()} 返回 false，调用方直接走降级，不发请求。
  *
- * <p><b>超时</b>：默认 30 秒，可由 {@code LLM_TIMEOUT_SECONDS} 覆盖。
- * 超时或任何异常都返回 {@link LlmResult#degraded}，<b>不抛异常、不重试</b>。
+ * <p><b>超时</b>：默认 30 秒，可由 {@code LLM_TIMEOUT_SECONDS} 作为兜底；
+ * 阶段五 5.3 起优先从 {@code ConfigService.llmTimeoutSeconds()} 读取（每次请求取当前值，
+ * 支持 reload 热生效）。超时或任何异常都返回 {@link LlmResult#degraded}，
+ * <b>不抛异常、不重试</b>；是否允许模板降级由调用方按
+ * {@code ConfigService.llmFallbackTemplate()} 决定。
  */
 @Component
 public class OpenAiCompatibleLlmAdapter implements LlmService {
@@ -35,25 +41,45 @@ public class OpenAiCompatibleLlmAdapter implements LlmService {
     private final String apiKey;
     private final String baseUrl;
     private final String model;
-    private final Duration timeout;
+    /** 兜底超时（配置服务不可用时使用，来自 LLM_TIMEOUT_SECONDS）。 */
+    private final Duration fallbackTimeout;
+    /** 配置服务可用时优先读 llm.timeout-seconds（热生效）。 */
+    private final ConfigService configService;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
 
+    @Autowired
     public OpenAiCompatibleLlmAdapter(
             @Value("${LLM_API_KEY:}") String apiKey,
             @Value("${LLM_BASE_URL:https://api.deepseek.com}") String baseUrl,
             @Value("${LLM_MODEL:deepseek-chat}") String model,
             @Value("${LLM_TIMEOUT_SECONDS:30}") long timeoutSeconds,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            ObjectProvider<ConfigService> configServiceProvider) {
+        this(apiKey, baseUrl, model, timeoutSeconds, objectMapper,
+                configServiceProvider == null ? null : configServiceProvider.getIfAvailable());
+    }
+
+    /** 兼容旧调用/测试（无 ConfigService，使用 LLM_TIMEOUT_SECONDS 兜底）。 */
+    public OpenAiCompatibleLlmAdapter(String apiKey, String baseUrl, String model,
+                                      long timeoutSeconds, ObjectMapper objectMapper) {
+        this(apiKey, baseUrl, model, timeoutSeconds, objectMapper, (ConfigService) null);
+    }
+
+    /** 测试用：直接注入 ConfigService 验证超时热生效。 */
+    OpenAiCompatibleLlmAdapter(String apiKey, String baseUrl, String model,
+                               long timeoutSeconds, ObjectMapper objectMapper,
+                               ConfigService configService) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.baseUrl = normalizeBase(baseUrl);
         this.model = model == null || model.isBlank() ? "deepseek-chat" : model.trim();
-        this.timeout = Duration.ofSeconds(Math.max(1, timeoutSeconds));
+        this.fallbackTimeout = Duration.ofSeconds(Math.max(1, timeoutSeconds));
+        this.configService = configService;
         this.objectMapper = objectMapper;
-        this.httpClient = HttpClient.newBuilder().connectTimeout(this.timeout).build();
+        this.httpClient = HttpClient.newBuilder().connectTimeout(this.fallbackTimeout).build();
         // 只记录是否配置，绝不记录 Key 内容
-        log.info("LLM adapter ready: configured={}, model={}, timeout={}s",
-                available(), this.model, this.timeout.toSeconds());
+        log.info("LLM adapter ready: configured={}, model={}, fallbackTimeout={}s",
+                available(), this.model, this.fallbackTimeout.toSeconds());
     }
 
     @Override
@@ -61,10 +87,11 @@ public class OpenAiCompatibleLlmAdapter implements LlmService {
         if (!available()) {
             return LlmResult.degraded(LlmResult.NOT_CONFIGURED);
         }
+        Duration requestTimeout = timeout();
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(baseUrl + "/chat/completions"))
-                    .timeout(timeout)
+                    .timeout(requestTimeout)
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + apiKey)
                     .POST(HttpRequest.BodyPublishers.ofString(buildRequestBody(prompt, temperature)))
@@ -84,7 +111,7 @@ public class OpenAiCompatibleLlmAdapter implements LlmService {
             }
             return LlmResult.ok(content);
         } catch (java.net.http.HttpTimeoutException ex) {
-            log.warn("LLM timeout after {}s", timeout.toSeconds());
+            log.warn("LLM timeout after {}s", requestTimeout.toSeconds());
             return LlmResult.degraded(LlmResult.TIMEOUT);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
@@ -108,7 +135,10 @@ public class OpenAiCompatibleLlmAdapter implements LlmService {
 
     @Override
     public Duration timeout() {
-        return timeout;
+        if (configService != null) {
+            return Duration.ofSeconds(Math.max(1, configService.llmTimeoutSeconds()));
+        }
+        return fallbackTimeout;
     }
 
     // ------------------------------------------------------------ 内部

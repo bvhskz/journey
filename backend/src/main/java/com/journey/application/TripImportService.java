@@ -30,9 +30,17 @@ public class TripImportService {
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
 
     private final TripItemAppService tripItemAppService;
+    private final ConfigService configService;
 
-    public TripImportService(TripItemAppService tripItemAppService) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public TripImportService(TripItemAppService tripItemAppService, ConfigService configService) {
         this.tripItemAppService = tripItemAppService;
+        this.configService = configService;
+    }
+
+    /** 测试兼容构造：不传 ConfigService 时单日上限用默认 10。 */
+    public TripImportService(TripItemAppService tripItemAppService) {
+        this(tripItemAppService, null);
     }
 
     /**
@@ -45,7 +53,10 @@ public class TripImportService {
      *                                            40401（不存在）/ 40901（运行中任务）
      */
     public TripDto importText(Long tripId, String text) {
-        PasteTripParser.ParsedTrip parsed = PasteTripParser.parse(text);
+        int maxItemsPerDay = configService == null
+                ? PasteTripParser.MAX_ITEMS_PER_DAY
+                : Math.max(1, configService.effective().maxItemsPerDay());
+        PasteTripParser.ParsedTrip parsed = PasteTripParser.parse(text, maxItemsPerDay);
         TripItemsUpdateReq req = toUpdateReq(parsed);
         log.info("Import parsed: tripId={}, days={}, items={}",
                 tripId, parsed.days().size(), parsed.flatItems().size());

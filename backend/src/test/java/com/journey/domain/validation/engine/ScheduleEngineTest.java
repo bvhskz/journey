@@ -33,6 +33,18 @@ class ScheduleEngineTest {
     }
 
     @Test
+    void defaultDayStartUsesEngineConfigWhenDayHasNoStartTime() {
+        TripInput input = trip().day(1, ValidationFixtures.DATE, null,
+                List.of(item(1, "陈家祠", 113.0, 23.0).durationMin(60).build())).build();
+        EngineConfig eight = EngineConfig.builder().defaultDayStart("08:00").build();
+        ScheduleResult result = new ScheduleEngine(eight, data()).schedule(input);
+
+        ItemSchedule item = result.days().get(0).items().get(0);
+        assertThat(item.earliestStartMin()).isEqualTo(8 * 60 + 20);
+        assertThat(item.plannedStartText()).isEqualTo("08:20");
+    }
+
+    @Test
     void requestedTimeLaterThanEarliestWins() {
         TripInput input = trip(item(1, "陈家祠", 113.0, 23.0)
                 .durationMin(60).requestedStartTime("10:00").build());

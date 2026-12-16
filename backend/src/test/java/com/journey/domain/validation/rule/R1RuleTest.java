@@ -212,7 +212,10 @@ class R1RuleTest {
                 d.detourThreshold(), d.coverageThreshold(),
                 d.rulesetVersion(), d.ruleVersion(),
                 d.similarityThreshold(), d.commuteDeviationThreshold(),
-                r11, r12, d.ruleR21Enabled(), d.ruleR22Enabled());
+                r11, r12, d.ruleR21Enabled(), d.ruleR22Enabled(),
+                d.ruleR31Enabled(), d.ruleR32Enabled(), d.ruleR41Enabled(),
+                d.ruleR42Enabled(), d.ruleW1Enabled(), d.maxItemsPerDay(),
+                d.maxDays(), d.defaultDayStart());
     }
 
     private static TripInput trip(PlanItem item) {

@@ -93,7 +93,8 @@ class NetworkSwitchIndependenceTest {
                         b.detourThreshold(), b.coverageThreshold(),
                         b.rulesetVersion(), b.ruleVersion(),
                         b.similarityThreshold(), b.commuteDeviationThreshold(),
-                        r11, r12, r21, r22);
+                        r11, r12, r21, r22,
+                        true, true, true, true, false, 10, 7, "09:00");
             }
         };
         return new RuleSetOrchestrator(

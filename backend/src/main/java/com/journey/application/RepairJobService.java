@@ -55,12 +55,23 @@ import java.util.Set;
 @Service
 public class RepairJobService {
 
+    /** 阶段五 5.3：幂等窗等参数从配置读，支持 reload 后热生效。 */
+    private final ConfigService configService;
+
     private static final Logger log = LoggerFactory.getLogger(RepairJobService.class);
 
     static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
 
     /** 幂等窗口：10 秒（与校验任务一致）。 */
-    static final long IDEMPOTENCY_WINDOW_SECONDS = 10;
+    /** 默认幂等窗（秒）。实际值由 configService.idempotencyWindowSeconds() 提供。 */
+    static final long DEFAULT_IDEMPOTENCY_WINDOW_SECONDS = 10;
+
+    /** 当前幂等窗（秒），每次调用按当前配置取，支持热生效。 */
+    private long idempotencyWindowSeconds() {
+        return configService == null
+                ? DEFAULT_IDEMPOTENCY_WINDOW_SECONDS
+                : configService.idempotencyWindowSeconds();
+    }
 
     /** 视为「运行中」的状态，用于 40901 判定。 */
     private static final Set<JobStatus> ACTIVE_STATUSES =
@@ -77,12 +88,14 @@ public class RepairJobService {
                             ValidationRunRepository runRepository,
                             ValidationJobRepository jobRepository,
                             RepairJobRunner repairRunner,
-                            RepairJobCreator repairJobCreator) {
+                            RepairJobCreator repairJobCreator,
+                            ConfigService configService) {
         this.tripRepository = tripRepository;
         this.runRepository = runRepository;
         this.jobRepository = jobRepository;
         this.repairRunner = repairRunner;
         this.repairJobCreator = repairJobCreator;
+        this.configService = configService;
     }
 
     /**
@@ -108,14 +121,14 @@ public class RepairJobService {
         // 同一 run 在窗口内重复提交（即使上一次任务仍在 RUNNING）返回原 jobId，
         // 而不是 409——这是前端重复点击的正常场景。
         LocalDateTime since = LocalDateTime.now(BUSINESS_ZONE)
-                .minusSeconds(IDEMPOTENCY_WINDOW_SECONDS);
+                .minusSeconds(idempotencyWindowSeconds());
         ValidationJobEntity reusable = jobRepository
                 .findFirstByTripIdAndTypeAndInputHashAndCreatedAtAfterOrderByIdDesc(
                         tripId, JobType.REPAIR, inputHash, since)
                 .orElse(null);
         if (reusable != null) {
             log.info("Repair job reused id={} tripId={} runId={} (idempotent within {}s)",
-                    reusable.getId(), tripId, runId, IDEMPOTENCY_WINDOW_SECONDS);
+                    reusable.getId(), tripId, runId, idempotencyWindowSeconds());
             return new JobAcceptedDto(reusable.getId());
         }
 

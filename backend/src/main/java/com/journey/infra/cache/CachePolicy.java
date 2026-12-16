@@ -59,6 +59,11 @@ public final class CachePolicy {
     /** key: prefix 或 "route:MODE" → Entry。 */
     private final Map<String, Entry> byPrefix;
     private final long negativeMinutes;
+    /**
+     * 阶段五 5.3：负缓存 TTL 优先取配置（cache.negative-ttl-minutes），
+     * 使 admin 展示值与运行时行为一致（PR #48 二次复审阻塞项 3）。
+     */
+    private volatile com.journey.application.ConfigService configService;
 
     private CachePolicy(Map<String, Entry> byPrefix, long negativeMinutes) {
         this.byPrefix = Map.copyOf(byPrefix);
@@ -141,9 +146,19 @@ public final class CachePolicy {
         return Duration.ofMinutes(60);
     }
 
-    /** 负缓存 TTL（全局统一）。 */
+    /** 负缓存 TTL（全局统一）：配置优先，其次 cache_policy.json。 */
     public Duration negativeTtl() {
+        com.journey.application.ConfigService cs = this.configService;
+        if (cs != null) {
+            return Duration.ofMinutes(Math.max(1, cs.negativeTtlMinutes()));
+        }
         return Duration.ofMinutes(Math.max(1, negativeMinutes));
+    }
+
+    /** 由 Spring 在装配后注入；不注入时退回 cache_policy.json 的值。 */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setConfigService(com.journey.application.ConfigService configService) {
+        this.configService = configService;
     }
 
     /** 取条目；route 先按 mode 精确匹配，再退前缀。 */

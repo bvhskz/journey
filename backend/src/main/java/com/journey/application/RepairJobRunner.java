@@ -59,6 +59,9 @@ import java.util.Map;
 @Component
 public class RepairJobRunner {
 
+    /** 阶段五 5.3：迭代上限等参数从配置读。 */
+    private final ConfigService configService;
+
     private static final Logger log = LoggerFactory.getLogger(RepairJobRunner.class);
 
     static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
@@ -88,7 +91,8 @@ public class RepairJobRunner {
                            SnapshotTripInputParser inputParser,
                            ScoringPolicyProvider scoringPolicyProvider,
                            ObjectMapper objectMapper,
-                           TransactionTemplate transactionTemplate) {
+                           TransactionTemplate transactionTemplate,
+                         ConfigService configService) {
         this.jobRepository = jobRepository;
         this.runRepository = runRepository;
         this.findingRepository = findingRepository;
@@ -99,6 +103,7 @@ public class RepairJobRunner {
         this.scoringPolicyProvider = scoringPolicyProvider;
         this.objectMapper = objectMapper;
         this.transactionTemplate = transactionTemplate;
+        this.configService = configService;
     }
 
     // ------------------------------------------------------------ 供 Service 预检
@@ -111,7 +116,7 @@ public class RepairJobRunner {
      */
     public boolean hasRepairableFails(Long runId) {
         List<Finding> findings = loadBaselineFindings(runId);
-        return scoringPolicyProvider.scoringPolicy().failCount(findings) > 0;
+        return scoringPolicyProvider.scoringPolicyNow().failCount(findings) > 0;
     }
 
     /**
@@ -197,9 +202,12 @@ public class RepairJobRunner {
         com.journey.domain.validation.data.RuleDataProvider scoped =
                 ruleSetOrchestrator.buildScopedDataProvider();
 
+        // 阶段五 5.3：迭代上限与评分封顶均从当前配置读取（reload 后下一次修正立即生效）
         RepairEngine engine = new RepairEngine(
                 scoringPolicyProvider.engineConfig(), scoped,
-                scoringPolicyProvider.replacementCandidateLibrary());
+                scoringPolicyProvider.replacementCandidateLibrary(),
+                configService.maxRepairIterations(),
+                scoringPolicyProvider.scoringPolicyNow());
         RepairOutcome outcome = engine.repair(baselineTrip, baselineFindings);
 
         log.info("Repair job {}: engine done, status={}, stopReason={}, iterations={}, "

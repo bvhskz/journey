@@ -34,14 +34,14 @@ public class ScoringPolicyProvider {
     }
 
     /**
-     * 评分策略单例。
+     * 按<b>当前</b>配置新建评分策略（热生效入口）。
      *
-     * <p>作为 {@code @Bean} 暴露，让普通校验（ValidationJobRunner）与修正引擎
-     * （RepairJobRunner）注入同一个实例，保证两次运行的评分口径完全一致。
+     * <p>普通校验（{@code ValidationJobRunner}）与修正任务（{@code RepairJobRunner}）
+     * 在每次执行时调用它并传入 {@code RepairEngine}，reload 后下一次运行即用新封顶；
+     * 不再暴露启动期固定封顶的单例 Bean，避免「展示新值、实际用旧封顶」。
      */
-    @org.springframework.context.annotation.Bean
-    public ScoringPolicy scoringPolicy() {
-        return new ScoringPolicy();
+    public ScoringPolicy scoringPolicyNow() {
+        return new ScoringPolicy(configService.scoreCapDay(), configService.scoreCapTrip());
     }
 
     /** 替换候选库（A 的 4.4，读 classpath:/demo/replacement_candidates.json）。 */

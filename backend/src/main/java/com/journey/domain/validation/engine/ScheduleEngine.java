@@ -16,6 +16,7 @@ import com.journey.domain.validation.model.PlanItem;
 import com.journey.domain.validation.model.TripInput;
 import com.journey.domain.validation.util.TimeUtil;
 
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -46,6 +47,19 @@ public final class ScheduleEngine {
         this.data = data;
     }
 
+    /** 缺省每日开始时刻（HH:mm，来自配置；非法/缺失回退 09:00）。 */
+    private int defaultDayStartMin() {
+        String raw = config.defaultDayStart();
+        if (raw == null || raw.isBlank()) {
+            return DEFAULT_DAY_START_MIN;
+        }
+        try {
+            return TimeUtil.minutesOf(LocalTime.parse(raw.trim()));
+        } catch (java.time.format.DateTimeParseException ex) {
+            return DEFAULT_DAY_START_MIN;
+        }
+    }
+
     public ScheduleResult schedule(TripInput trip) {
         List<Finding> auxiliary = new ArrayList<>();
         List<DaySchedule> days = new ArrayList<>(trip.days().size());
@@ -61,7 +75,7 @@ public final class ScheduleEngine {
                 item.orderNo() == null ? Integer.MAX_VALUE : item.orderNo()));
 
         int dayStart = day.dayStartTime() == null
-                ? DEFAULT_DAY_START_MIN
+                ? defaultDayStartMin()
                 : TimeUtil.minutesOf(day.dayStartTime());
         int cursor = dayStart;
         PlanItem previous = null;

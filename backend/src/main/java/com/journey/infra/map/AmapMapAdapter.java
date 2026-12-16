@@ -60,6 +60,23 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
     private static final String DEFAULT_BASE_URL = "https://restapi.amap.com";
     private static final int DEFAULT_TIMEOUT_SECONDS = 5;
     private static final int DEFAULT_ATTEMPTS = 3;
+
+    /** 当前生效的超时：配置服务优先，否则兜底。 */
+    private Duration timeout() {
+        if (configService != null) {
+            return Duration.ofSeconds(Math.max(1, configService.amapTimeoutSeconds()));
+        }
+        return fallbackTimeout;
+    }
+
+    /** 当前生效的总尝试次数（含首次）。 */
+    private int attempts() {
+        if (configService != null) {
+            return Math.max(1, configService.amapRetryTotalAttempts());
+        }
+        return fallbackAttempts;
+    }
+
     private static final String OK_STATUS = "1";
     private static final String OK_INFOCODE = "10000";
     /** 高德文字检索单页最多 25 条；R1.1 默认只要 Top3。 */
@@ -67,8 +84,12 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
 
     private final String apiKey;
     private final String baseUrl;
-    private final Duration timeout;
-    private final int attempts;
+    /** 兜底超时（配置服务不可用时使用）。 */
+    private final Duration fallbackTimeout;
+    /** 兜底总尝试次数。 */
+    private final int fallbackAttempts;
+    /** 阶段五 5.3：超时/重试从配置读，支持 reload 后热生效。 */
+    private final com.journey.application.ConfigService configService;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
 
@@ -81,27 +102,34 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
             @Value("${AMAP_BASE_URL:https://restapi.amap.com}") String baseUrl,
             @Value("${AMAP_TIMEOUT_SECONDS:5}") long timeoutSeconds,
             @Value("${AMAP_RETRY_ATTEMPTS:3}") int retryAttempts,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            org.springframework.beans.factory.ObjectProvider<com.journey.application.ConfigService>
+                    configServiceProvider) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.baseUrl = normalizeBase(baseUrl);
-        this.timeout = Duration.ofSeconds(Math.max(1, timeoutSeconds));
-        this.attempts = Math.max(1, retryAttempts);
+        // 兜底值（环境变量 / application.yml）；配置服务可用时以它为准，见 timeout()/attempts()
+        this.fallbackTimeout = Duration.ofSeconds(Math.max(1, timeoutSeconds));
+        this.fallbackAttempts = Math.max(1, retryAttempts);
+        this.configService = configServiceProvider.getIfAvailable();
         this.objectMapper = objectMapper;
+        // HttpClient 保持单例；每次请求用 per-request timeout，见 send()
         this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(this.timeout)
+                .connectTimeout(this.fallbackTimeout)
                 .build();
         // 只记录是否配置，绝不记录 Key 内容
-        log.info("AMAP adapter ready: configured={}, base={}, timeout={}s, attempts={}",
-                available(), this.baseUrl, this.timeout.toSeconds(), this.attempts);
+        log.info("AMAP adapter ready: configured={}, base={}, fallbackTimeout={}s, fallbackAttempts={}",
+                available(), this.baseUrl, this.fallbackTimeout.toSeconds(), this.fallbackAttempts);
     }
 
     /** 仅用于单测：可替换 baseUrl / HTTP 客户端，避免真实外网调用。 */
-    AmapMapAdapter(String apiKey, String baseUrl, Duration timeout, int attempts,
+    AmapMapAdapter(String apiKey, String baseUrl, Duration timeout, int maxAttempts,
                    ObjectMapper objectMapper, HttpClient httpClient) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.baseUrl = normalizeBase(baseUrl);
-        this.timeout = timeout == null ? Duration.ofSeconds(DEFAULT_TIMEOUT_SECONDS) : timeout;
-        this.attempts = Math.max(1, attempts);
+        this.fallbackTimeout = timeout == null
+                ? Duration.ofSeconds(DEFAULT_TIMEOUT_SECONDS) : timeout;
+        this.fallbackAttempts = Math.max(1, maxAttempts);
+        this.configService = null;
         this.objectMapper = objectMapper;
         this.httpClient = httpClient == null ? HttpClient.newHttpClient() : httpClient;
     }
@@ -362,10 +390,11 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
         URI uri = URI.create(baseUrl + path + "?" + encodeParams(params));
         MapServiceException last = null;
 
-        for (int attempt = 1; attempt <= attempts; attempt++) {
+        int maxAttempts = attempts();
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
                 HttpRequest request = HttpRequest.newBuilder(uri)
-                        .timeout(timeout)
+                        .timeout(timeout())
                         .GET()
                         .build();
                 HttpResponse<String> response = httpClient.send(request,
@@ -404,13 +433,13 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
                 if (ex.reason == UnknownReason.RATE_LIMITED) {
                     throw last;
                 }
-                if (attempt < attempts) {
+                if (attempt < maxAttempts) {
                     backoff(attempt);
                 }
             } catch (java.net.http.HttpTimeoutException ex) {
                 last = new MapServiceException(UnknownReason.AMAP_TIMEOUT,
-                        operation + " timeout after " + timeout.toSeconds() + "s", ex);
-                if (attempt < attempts) {
+                        operation + " timeout after " + timeout().toSeconds() + "s", ex);
+                if (attempt < maxAttempts) {
                     backoff(attempt);
                 }
             } catch (InterruptedException ex) {
@@ -420,7 +449,7 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
             } catch (java.io.IOException ex) {
                 last = new MapServiceException(UnknownReason.AMAP_TIMEOUT,
                         operation + " io error: " + ex.getClass().getSimpleName(), ex);
-                if (attempt < attempts) {
+                if (attempt < maxAttempts) {
                     backoff(attempt);
                 }
             }
@@ -434,9 +463,10 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
     private byte[] requestBytes(String path, Map<String, String> params, String operation) {
         URI uri = URI.create(baseUrl + path + "?" + encodeParams(params));
         MapServiceException last = null;
-        for (int attempt = 1; attempt <= attempts; attempt++) {
+        int maxAttempts = attempts();
+        for (int attempt = 1; attempt <= maxAttempts; attempt++) {
             try {
-                HttpRequest request = HttpRequest.newBuilder(uri).timeout(timeout).GET().build();
+                HttpRequest request = HttpRequest.newBuilder(uri).timeout(timeout()).GET().build();
                 HttpResponse<byte[]> response = httpClient.send(request,
                         HttpResponse.BodyHandlers.ofByteArray());
                 int statusCode = response.statusCode();
@@ -453,13 +483,13 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
                 if (ex.reason == UnknownReason.RATE_LIMITED) {
                     throw last;
                 }
-                if (attempt < attempts) {
+                if (attempt < maxAttempts) {
                     backoff(attempt);
                 }
             } catch (java.net.http.HttpTimeoutException ex) {
                 last = new MapServiceException(UnknownReason.AMAP_TIMEOUT,
-                        operation + " timeout after " + timeout.toSeconds() + "s", ex);
-                if (attempt < attempts) {
+                        operation + " timeout after " + timeout().toSeconds() + "s", ex);
+                if (attempt < maxAttempts) {
                     backoff(attempt);
                 }
             } catch (InterruptedException ex) {
@@ -469,7 +499,7 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
             } catch (java.io.IOException ex) {
                 last = new MapServiceException(UnknownReason.AMAP_TIMEOUT,
                         operation + " io error: " + ex.getClass().getSimpleName(), ex);
-                if (attempt < attempts) {
+                if (attempt < maxAttempts) {
                     backoff(attempt);
                 }
             }
