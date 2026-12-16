@@ -356,4 +356,46 @@ class AmapMapAdapterTest {
                 .isEqualTo(UnknownReason.AMAP_TIMEOUT);
         assertThat(hits.get()).isEqualTo(3);
     }
+
+    @Test
+    void staticMapPngWithMarkersAndPathUses800x560AndOrderNo() {
+        // B-5.2 返修：800×560 + markers 按 orderNo 编号 + path 顺序连线
+        rawBytes = new byte[]{(byte) 0x89, 'P', 'N', 'G'};
+        List<MapPoint> markers = List.of(
+                new MapPoint(113.251000, 23.118000),
+                new MapPoint(113.260000, 23.127000),
+                new MapPoint(113.270000, 23.130000));
+        byte[] png = adapter("secret").staticMapPng(113.26, 23.12, 15, 800, 560, markers, true);
+
+        assertThat(png).containsExactly(rawBytes);
+        assertThat(receivedPaths).containsExactly("/v3/staticmap");
+        Map<String, String> q = receivedQueries.get(0);
+        assertThat(q)
+                .containsEntry("size", "800x560")
+                .containsEntry("markers",
+                        "large,1:113.251000,23.118000|large,2:113.260000,23.127000|large,3:113.270000,23.130000")
+                .containsEntry("path",
+                        "113.251000,23.118000;113.260000,23.127000;113.270000,23.130000")
+                .containsEntry("key", "secret");
+        // Key 只在服务端请求；返回图片字节不含 Key
+        assertThat(png).doesNotContain("secret".getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void staticMapPngWithMarkersWithoutPathOmitsPathParam() {
+        rawBytes = new byte[]{1, 2, 3};
+        adapter("k").staticMapPng(113.26, 23.12, 15, 800, 560,
+                List.of(new MapPoint(113.251000, 23.118000)), false);
+        Map<String, String> q = receivedQueries.get(0);
+        assertThat(q).containsEntry("size", "800x560").containsEntry("markers", "large,1:113.251000,23.118000");
+        assertThat(q).doesNotContainKey("path");
+    }
+
+    @Test
+    void staticMapPngValidatesWidthAndHeight() {
+        assertThatThrownBy(() -> adapter("k").staticMapPng(113.2, 23.1, 15, 0, 560, List.of(), false))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> adapter("k").staticMapPng(113.2, 23.1, 15, 800, 2000, List.of(), false))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

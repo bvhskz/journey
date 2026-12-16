@@ -18,16 +18,16 @@
 <text x="195.0" y="353.0" text-anchor="start" font-size="11" fill="#666">10:30 必去</text>
 <circle cx="122.6" cy="400.1" r="13" fill="#111" stroke="#fff" stroke-width="2"/>
 <text x="122.6" y="405.1" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">2</text>
-<text x="102.6" y="388.1" text-anchor="end" font-size="14" fill="#111">2. 永庆坊</text>
-<text x="102.6" y="404.1" text-anchor="end" font-size="11" fill="#666"> </text>
+<text x="142.6" y="388.1" text-anchor="start" font-size="14" fill="#111">2. 永庆坊</text>
+<text x="142.6" y="404.1" text-anchor="start" font-size="11" fill="#666"> </text>
 <circle cx="169.5" cy="428.3" r="13" fill="#111" stroke="#fff" stroke-width="2"/>
 <text x="169.5" y="433.3" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">3</text>
 <text x="189.5" y="416.3" text-anchor="start" font-size="14" fill="#111">3. 沙面</text>
 <text x="189.5" y="432.3" text-anchor="start" font-size="11" fill="#666"> </text>
 <circle cx="695.2" cy="434.9" r="13" fill="#111" stroke="#fff" stroke-width="2"/>
 <text x="695.2" y="439.9" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">4</text>
-<text x="675.2" y="422.9" text-anchor="end" font-size="14" fill="#111">4. 广州塔</text>
-<text x="675.2" y="438.9" text-anchor="end" font-size="11" fill="#666">16:00 必去 / 固定预约</text>
+<text x="715.2" y="422.9" text-anchor="start" font-size="14" fill="#111">4. 广州塔</text>
+<text x="715.2" y="438.9" text-anchor="start" font-size="11" fill="#666">16:00 必去 / 固定预约</text>
 <text x="70" y="520" font-size="12" fill="#555">序号=行程顺序；虚线=游览顺序；★必去项；本图仅作接口失败时的演示兜底。</text>
 <text x="70" y="540" font-size="11" fill="#888">bbox: lng [113.2295,113.3344] lat [23.0984,23.1882] · B-5.2</text>
 </svg>

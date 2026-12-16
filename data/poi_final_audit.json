@@ -14,9 +14,9 @@
     {
       "id": "AUDIT-01",
       "severity": "P1",
-      "title": "样本里 B00140U00B 的历史名称错配",
-      "detail": "labeled_samples.json 的 L10 把 amapPoiId=B00140U00B 标为「光孝寺」，但阶段三高德实测样本与官方 poi_knowledge_25条.csv 均确认该 ID 为「六榕寺」（光孝寺为 B00140BAAA）。坐标 113.260083,23.127887 属六榕寺。",
-      "resolution": "终版 poi_knowledge_final.json 一律按官方 id→name 映射：B00140U00B=六榕寺并落其坐标；B00140BAAA=光孝寺，因无实测坐标标 null。未改动已合并的阶段三样本，仅在本终审记录。"
+      "title": "L10 为故意构造的 R1.1 相似度边界样本（非数据错误）",
+      "detail": "labeled_samples.json L10 purpose='R1.1 反例：边界 FAIL JW=0.556'，expected.evidence 明确 inputName=光孝寺 / candidateName=六榕寺 / similarity=0.556；B-3.2 交付说明记有 'N13 光孝寺→六榕寺 0.556 FAIL'，R1RuleTest 亦用该词对测边界。其 amapPoiId=B00140U00B 与坐标取自候选六榕寺，属刻意构造的相似度边界用例，不是需修正的数据错配。",
+      "resolution": "不改冻结样本；L10 按故意边界样本保留（id/坐标取候选六榕寺）。终版 poi_knowledge_final.json 仍按官方 id→name 映射：B00140U00B=六榕寺并落其坐标；B00140BAAA=光孝寺，因无实测坐标标 null。口径请 A 5.5 最终确认，不阻塞合并。"
     },
     {
       "id": "AUDIT-02",

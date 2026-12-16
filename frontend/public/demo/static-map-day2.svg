@@ -14,12 +14,12 @@
 <path d="M707.4,400.3 L335.5,350.2 L514.4,129.1" fill="none" stroke="#444" stroke-width="2.5" stroke-dasharray="6 4"/>
 <circle cx="707.4" cy="400.3" r="13" fill="#111" stroke="#fff" stroke-width="2"/>
 <text x="707.4" y="405.3" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">1</text>
-<text x="727.4" y="388.3" text-anchor="start" font-size="14" fill="#111">1. 广东省博物馆</text>
-<text x="727.4" y="404.3" text-anchor="start" font-size="11" fill="#666">09:30 必去</text>
+<text x="687.4" y="388.3" text-anchor="end" font-size="14" fill="#111">1. 广东省博物馆</text>
+<text x="687.4" y="404.3" text-anchor="end" font-size="11" fill="#666">09:30 必去</text>
 <circle cx="335.5" cy="350.2" r="13" fill="#111" stroke="#fff" stroke-width="2"/>
 <text x="335.5" y="355.2" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">2</text>
-<text x="315.5" y="338.2" text-anchor="end" font-size="14" fill="#111">2. 南越王博物院</text>
-<text x="315.5" y="354.2" text-anchor="end" font-size="11" fill="#666"> </text>
+<text x="355.5" y="338.2" text-anchor="start" font-size="14" fill="#111">2. 南越王博物院</text>
+<text x="355.5" y="354.2" text-anchor="start" font-size="11" fill="#666"> </text>
 <circle cx="514.4" cy="129.1" r="13" fill="#111" stroke="#fff" stroke-width="2"/>
 <text x="514.4" y="134.1" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">3</text>
 <text x="534.4" y="117.1" text-anchor="start" font-size="14" fill="#111">3. 白云山</text>

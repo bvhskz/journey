@@ -17,14 +17,31 @@
       "dayNo": 2,
       "path": "/demo/static-map-day2.svg",
       "file": "frontend/public/demo/static-map-day2.svg"
+    },
+    {
+      "scenario": "C03",
+      "dayNo": 1,
+      "path": "/demo/static-map-c03-day1.svg",
+      "file": "frontend/public/demo/static-map-c03-day1.svg"
     }
   ],
-  "usageForC": "<img src=\"/demo/static-map-dayN.svg\" alt=\"地图暂不可用\" />（N=1/2；static-map 接口失败或 Key 未配置时降级显示）",
+  "usageForC": "<img src=\"/demo/static-map-dayN.svg\" alt=\"地图暂不可用\" />（N=1/2；C03 一日游用 /demo/static-map-c03-day1.svg；static-map 接口失败或 Key 未配置时降级显示）",
+  "canvas": {
+    "width": 800,
+    "height": 560,
+    "note": "规划确认统一 800×560，C 容器按 800:560 布局"
+  },
   "bbox": {
     "minLng": 113.229495,
     "maxLng": 113.334369,
     "minLat": 23.098428,
     "maxLat": 23.188245
+  },
+  "c03Bbox": {
+    "minLng": 113.245,
+    "maxLng": 113.257,
+    "minLat": 23.112,
+    "maxLat": 23.124
   },
   "demoPoints": {
     "1": [
@@ -102,9 +119,23 @@
       }
     ]
   },
+  "c03Points": {
+    "1": [
+      {
+        "orderNo": 1,
+        "amapPoiId": "B00140UHIZ",
+        "name": "石室圣心大教堂",
+        "lng": 113.251,
+        "lat": 23.118,
+        "requestedStartTime": "10:00",
+        "mustVisit": true,
+        "fixedBooking": false
+      }
+    ]
+  },
   "demoRunHint": {
     "runId": "以演示实际 runId 为准（动态）",
     "dayNoRange": "1-2",
-    "note": "兜底素材按 dayNo 对应；runId 缺省由契约取最近一次运行"
+    "note": "兜底素材按 dayNo 对应；runId 缺省由契约取最近一次运行；C03 用 c03-day1 素材"
   }
 }

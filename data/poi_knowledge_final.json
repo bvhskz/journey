@@ -3,7 +3,7 @@
     "purpose": "B-5.2 演示数据终版：25 条全核实 POI，整合坐标/开放时段/闭馆推导/tags",
     "builtBy": "B（陈俊铭）",
     "rulesetVersion": "1.0.0",
-    "schemaNote": "坐标取已核实数据，缺失为 null 不编造；closedWeekdays 由开放时段缺行推导（0=周日,1=周一..6=周六）；tags 按 tag_mapping.json poiTags>categoryTags 策略",
+    "schemaNote": "坐标取已核实数据，缺失为 null 不编造；closedWeekdays 由开放时段缺行推导，采用 ISO 口径 1=周一..7=周日（与源 CSV/后端一致）；开放时段多时段存 extraSessions；tags 按 tag_mapping.json poiTags>categoryTags 策略",
     "total": 25,
     "withCoord": 18,
     "withoutCoord": 7,
@@ -26,34 +26,111 @@
       "priceMin": 10,
       "priceMax": 10,
       "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
+        2
       ],
       "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
+        "周二"
       ],
       "closedDatesJson": [],
       "tags": [
         "博物馆"
       ],
       "openPeriods": {
+        "1": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州本地宝 淡季时间",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "广州本地宝 淡季时间",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "3": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州本地宝 淡季时间",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "广州本地宝 淡季时间",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "4": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州本地宝 淡季时间",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "广州本地宝 淡季时间",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "5": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州本地宝 淡季时间",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "广州本地宝 淡季时间",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "6": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州本地宝 淡季时间",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "广州本地宝 淡季时间",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
         "7": {
           "open": "09:00",
           "close": "17:30",
           "lastEntry": "17:00",
           "source": "广州本地宝 淡季时间",
-          "file": "poi_open_period_核实稿.csv"
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "广州本地宝 淡季时间",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
         }
       },
       "confidence": "MEDIUM",
@@ -75,34 +152,111 @@
       "priceMin": 0,
       "priceMax": 0,
       "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
+        1
       ],
       "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
+        "周一"
       ],
       "closedDatesJson": [],
       "tags": [
         "博物馆"
       ],
       "openPeriods": {
+        "2": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:00",
+          "source": "广东省博物馆官网",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:00",
+              "lastEntry": "16:00",
+              "source": "广东省博物馆官网",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "3": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:00",
+          "source": "广东省博物馆官网",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:00",
+              "lastEntry": "16:00",
+              "source": "广东省博物馆官网",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "4": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:00",
+          "source": "广东省博物馆官网",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:00",
+              "lastEntry": "16:00",
+              "source": "广东省博物馆官网",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "5": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:00",
+          "source": "广东省博物馆官网",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:00",
+              "lastEntry": "16:00",
+              "source": "广东省博物馆官网",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "6": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:00",
+          "source": "广东省博物馆官网",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:00",
+              "lastEntry": "16:00",
+              "source": "广东省博物馆官网",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
         "7": {
           "open": "09:00",
           "close": "17:00",
           "lastEntry": "16:00",
           "source": "广东省博物馆官网",
-          "file": "poi_open_period_核实稿.csv"
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:00",
+              "lastEntry": "16:00",
+              "source": "广东省博物馆官网",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
         }
       },
       "confidence": "MEDIUM",
@@ -123,36 +277,125 @@
       "environmentOverride": "INDOOR",
       "priceMin": 150,
       "priceMax": 228,
-      "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
-      ],
+      "closedWeekdays": [],
+      "closedWeekdaysCn": [],
       "closedDatesJson": [],
       "tags": [
         "历史建筑",
         "宗教"
       ],
       "openPeriods": {
+        "1": {
+          "open": "09:30",
+          "close": "22:30",
+          "lastEntry": "22:00",
+          "source": "广州塔游玩攻略 广州本地宝",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:30",
+              "close": "22:30",
+              "lastEntry": "22:00",
+              "source": "广州塔游玩攻略 广州本地宝",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "2": {
+          "open": "09:30",
+          "close": "22:30",
+          "lastEntry": "22:00",
+          "source": "广州塔游玩攻略 广州本地宝",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:30",
+              "close": "22:30",
+              "lastEntry": "22:00",
+              "source": "广州塔游玩攻略 广州本地宝",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "3": {
+          "open": "09:30",
+          "close": "22:30",
+          "lastEntry": "22:00",
+          "source": "广州塔游玩攻略 广州本地宝",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:30",
+              "close": "22:30",
+              "lastEntry": "22:00",
+              "source": "广州塔游玩攻略 广州本地宝",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "4": {
+          "open": "09:30",
+          "close": "22:30",
+          "lastEntry": "22:00",
+          "source": "广州塔游玩攻略 广州本地宝",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:30",
+              "close": "22:30",
+              "lastEntry": "22:00",
+              "source": "广州塔游玩攻略 广州本地宝",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "5": {
+          "open": "09:30",
+          "close": "22:30",
+          "lastEntry": "22:00",
+          "source": "广州塔游玩攻略 广州本地宝",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:30",
+              "close": "22:30",
+              "lastEntry": "22:00",
+              "source": "广州塔游玩攻略 广州本地宝",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "6": {
+          "open": "09:30",
+          "close": "22:30",
+          "lastEntry": "22:00",
+          "source": "广州塔游玩攻略 广州本地宝",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:30",
+              "close": "22:30",
+              "lastEntry": "22:00",
+              "source": "广州塔游玩攻略 广州本地宝",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
         "7": {
           "open": "09:30",
           "close": "22:30",
           "lastEntry": "22:00",
           "source": "广州塔游玩攻略 广州本地宝",
-          "file": "poi_open_period_核实稿.csv"
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:30",
+              "close": "22:30",
+              "lastEntry": "22:00",
+              "source": "广州塔游玩攻略 广州本地宝",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
         }
       },
       "confidence": "MEDIUM",
@@ -173,35 +416,124 @@
       "environmentOverride": "OUTDOOR",
       "priceMin": 0,
       "priceMax": 0,
-      "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
-      ],
+      "closedWeekdays": [],
+      "closedWeekdaysCn": [],
       "closedDatesJson": [],
       "tags": [
         "历史街区"
       ],
       "openPeriods": {
+        "1": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "同程 全天开放",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "同程 全天开放",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "2": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "同程 全天开放",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "同程 全天开放",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "3": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "同程 全天开放",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "同程 全天开放",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "4": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "同程 全天开放",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "同程 全天开放",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "5": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "同程 全天开放",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "同程 全天开放",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "6": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "同程 全天开放",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "同程 全天开放",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
         "7": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放",
-          "file": "poi_open_period_核实稿.csv"
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "同程 全天开放",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
         }
       },
       "confidence": "MEDIUM",
@@ -222,35 +554,124 @@
       "environmentOverride": "OUTDOOR",
       "priceMin": 0,
       "priceMax": 0,
-      "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
-      ],
+      "closedWeekdays": [],
+      "closedWeekdaysCn": [],
       "closedDatesJson": [],
       "tags": [
         "历史街区"
       ],
       "openPeriods": {
+        "1": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "同程 全天开放 内部展馆9:00-17:30另核",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "同程 全天开放 内部展馆9:00-17:30另核",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "2": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "同程 全天开放 内部展馆9:00-17:30另核",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "同程 全天开放 内部展馆9:00-17:30另核",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "3": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "同程 全天开放 内部展馆9:00-17:30另核",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "同程 全天开放 内部展馆9:00-17:30另核",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "4": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "同程 全天开放 内部展馆9:00-17:30另核",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "同程 全天开放 内部展馆9:00-17:30另核",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "5": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "同程 全天开放 内部展馆9:00-17:30另核",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "同程 全天开放 内部展馆9:00-17:30另核",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "6": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "同程 全天开放 内部展馆9:00-17:30另核",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "同程 全天开放 内部展馆9:00-17:30另核",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
         "7": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放 内部展馆9:00-17:30另核",
-          "file": "poi_open_period_核实稿.csv"
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "同程 全天开放 内部展馆9:00-17:30另核",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
         }
       },
       "confidence": "MEDIUM",
@@ -271,35 +692,124 @@
       "environmentOverride": "OUTDOOR",
       "priceMin": 5,
       "priceMax": 5,
-      "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
-      ],
+      "closedWeekdays": [],
+      "closedWeekdaysCn": [],
       "closedDatesJson": [],
       "tags": [
         "自然风光"
       ],
       "openPeriods": {
+        "1": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "广州本地宝 南门/西门24小时",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "广州本地宝 南门/西门24小时",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "2": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "广州本地宝 南门/西门24小时",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "广州本地宝 南门/西门24小时",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "3": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "广州本地宝 南门/西门24小时",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "广州本地宝 南门/西门24小时",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "4": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "广州本地宝 南门/西门24小时",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "广州本地宝 南门/西门24小时",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "5": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "广州本地宝 南门/西门24小时",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "广州本地宝 南门/西门24小时",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "6": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "广州本地宝 南门/西门24小时",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "广州本地宝 南门/西门24小时",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
         "7": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "广州本地宝 南门/西门24小时",
-          "file": "poi_open_period_核实稿.csv"
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "00:00",
+              "close": "23:59",
+              "lastEntry": "",
+              "source": "广州本地宝 南门/西门24小时",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
         }
       },
       "confidence": "MEDIUM",
@@ -321,34 +831,111 @@
       "priceMin": 0,
       "priceMax": 10,
       "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
+        1
       ],
       "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
+        "周一"
       ],
       "closedDatesJson": [],
       "tags": [
         "博物馆"
       ],
       "openPeriods": {
+        "2": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "南越王博物院官网",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "南越王博物院官网",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "3": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "南越王博物院官网",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "南越王博物院官网",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "4": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "南越王博物院官网",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "南越王博物院官网",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "5": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "南越王博物院官网",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "南越王博物院官网",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
+        "6": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "南越王博物院官网",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "南越王博物院官网",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
+        },
         "7": {
           "open": "09:00",
           "close": "17:30",
           "lastEntry": "17:00",
           "source": "南越王博物院官网",
-          "file": "poi_open_period_核实稿.csv"
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "09:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "南越王博物院官网",
+              "file": "poi_open_period_核实稿.csv"
+            }
+          ]
         }
       },
       "confidence": "MEDIUM",
@@ -369,29 +956,55 @@
       "environmentOverride": "OUTDOOR",
       "priceMin": 0,
       "priceMax": 0,
-      "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
-      ],
+      "closedWeekdays": [],
+      "closedWeekdaysCn": [],
       "closedDatesJson": [],
       "tags": [
         "自然风光"
       ],
       "openPeriods": {
+        "1": {
+          "open": "06:00",
+          "close": "22:00",
+          "lastEntry": "21:30",
+          "source": "腾讯新闻/越秀公园 园区6:00-22:00(21:30停止入园)",
+          "file": "poi_open_period_15点.csv"
+        },
+        "2": {
+          "open": "06:00",
+          "close": "22:00",
+          "lastEntry": "21:30",
+          "source": "腾讯新闻/越秀公园 园区6:00-22:00(21:30停止入园)",
+          "file": "poi_open_period_15点.csv"
+        },
+        "3": {
+          "open": "06:00",
+          "close": "22:00",
+          "lastEntry": "21:30",
+          "source": "腾讯新闻/越秀公园 园区6:00-22:00(21:30停止入园)",
+          "file": "poi_open_period_15点.csv"
+        },
+        "4": {
+          "open": "06:00",
+          "close": "22:00",
+          "lastEntry": "21:30",
+          "source": "腾讯新闻/越秀公园 园区6:00-22:00(21:30停止入园)",
+          "file": "poi_open_period_15点.csv"
+        },
+        "5": {
+          "open": "06:00",
+          "close": "22:00",
+          "lastEntry": "21:30",
+          "source": "腾讯新闻/越秀公园 园区6:00-22:00(21:30停止入园)",
+          "file": "poi_open_period_15点.csv"
+        },
+        "6": {
+          "open": "06:00",
+          "close": "22:00",
+          "lastEntry": "21:30",
+          "source": "腾讯新闻/越秀公园 园区6:00-22:00(21:30停止入园)",
+          "file": "poi_open_period_15点.csv"
+        },
         "7": {
           "open": "06:00",
           "close": "22:00",
@@ -418,30 +1031,56 @@
       "environmentOverride": "INDOOR",
       "priceMin": 10,
       "priceMax": 10,
-      "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
-      ],
+      "closedWeekdays": [],
+      "closedWeekdaysCn": [],
       "closedDatesJson": [],
       "tags": [
         "历史建筑",
         "宗教"
       ],
       "openPeriods": {
+        "1": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "16:45",
+          "source": "越秀区政府门户/中山纪念堂 主体建筑9:00-17:30",
+          "file": "poi_open_period_15点.csv"
+        },
+        "2": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "16:45",
+          "source": "越秀区政府门户/中山纪念堂 主体建筑9:00-17:30",
+          "file": "poi_open_period_15点.csv"
+        },
+        "3": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "16:45",
+          "source": "越秀区政府门户/中山纪念堂 主体建筑9:00-17:30",
+          "file": "poi_open_period_15点.csv"
+        },
+        "4": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "16:45",
+          "source": "越秀区政府门户/中山纪念堂 主体建筑9:00-17:30",
+          "file": "poi_open_period_15点.csv"
+        },
+        "5": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "16:45",
+          "source": "越秀区政府门户/中山纪念堂 主体建筑9:00-17:30",
+          "file": "poi_open_period_15点.csv"
+        },
+        "6": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "16:45",
+          "source": "越秀区政府门户/中山纪念堂 主体建筑9:00-17:30",
+          "file": "poi_open_period_15点.csv"
+        },
         "7": {
           "open": "09:00",
           "close": "17:30",
@@ -468,29 +1107,55 @@
       "environmentOverride": "OUTDOOR",
       "priceMin": 0,
       "priceMax": 0,
-      "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
-      ],
+      "closedWeekdays": [],
+      "closedWeekdaysCn": [],
       "closedDatesJson": [],
       "tags": [
         "美食"
       ],
       "openPeriods": {
+        "1": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "高德POI实测 全天开放步行街",
+          "file": "poi_open_period_15点.csv"
+        },
+        "2": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "高德POI实测 全天开放步行街",
+          "file": "poi_open_period_15点.csv"
+        },
+        "3": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "高德POI实测 全天开放步行街",
+          "file": "poi_open_period_15点.csv"
+        },
+        "4": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "高德POI实测 全天开放步行街",
+          "file": "poi_open_period_15点.csv"
+        },
+        "5": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "高德POI实测 全天开放步行街",
+          "file": "poi_open_period_15点.csv"
+        },
+        "6": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "高德POI实测 全天开放步行街",
+          "file": "poi_open_period_15点.csv"
+        },
         "7": {
           "open": "00:00",
           "close": "23:59",
@@ -518,28 +1183,51 @@
       "priceMin": 0,
       "priceMax": 0,
       "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
+        1
       ],
       "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
+        "周一"
       ],
       "closedDatesJson": [],
       "tags": [
         "博物馆"
       ],
       "openPeriods": {
+        "2": {
+          "open": "09:00",
+          "close": "21:00",
+          "lastEntry": "20:30",
+          "source": "粤剧艺术博物馆公众号 9:00-21:00(20:30停止入馆)",
+          "file": "poi_open_period_15点.csv"
+        },
+        "3": {
+          "open": "09:00",
+          "close": "21:00",
+          "lastEntry": "20:30",
+          "source": "粤剧艺术博物馆公众号 9:00-21:00(20:30停止入馆)",
+          "file": "poi_open_period_15点.csv"
+        },
+        "4": {
+          "open": "09:00",
+          "close": "21:00",
+          "lastEntry": "20:30",
+          "source": "粤剧艺术博物馆公众号 9:00-21:00(20:30停止入馆)",
+          "file": "poi_open_period_15点.csv"
+        },
+        "5": {
+          "open": "09:00",
+          "close": "21:00",
+          "lastEntry": "20:30",
+          "source": "粤剧艺术博物馆公众号 9:00-21:00(20:30停止入馆)",
+          "file": "poi_open_period_15点.csv"
+        },
+        "6": {
+          "open": "09:00",
+          "close": "21:00",
+          "lastEntry": "20:30",
+          "source": "粤剧艺术博物馆公众号 9:00-21:00(20:30停止入馆)",
+          "file": "poi_open_period_15点.csv"
+        },
         "7": {
           "open": "09:00",
           "close": "21:00",
@@ -567,28 +1255,51 @@
       "priceMin": 10,
       "priceMax": 10,
       "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
+        1
       ],
       "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
+        "周一"
       ],
       "closedDatesJson": [],
       "tags": [
         "博物馆"
       ],
       "openPeriods": {
+        "2": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州市政府门户 镇海楼展区 周一闭馆 9:00-17:30",
+          "file": "poi_open_period_15点.csv"
+        },
+        "3": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州市政府门户 镇海楼展区 周一闭馆 9:00-17:30",
+          "file": "poi_open_period_15点.csv"
+        },
+        "4": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州市政府门户 镇海楼展区 周一闭馆 9:00-17:30",
+          "file": "poi_open_period_15点.csv"
+        },
+        "5": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州市政府门户 镇海楼展区 周一闭馆 9:00-17:30",
+          "file": "poi_open_period_15点.csv"
+        },
+        "6": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州市政府门户 镇海楼展区 周一闭馆 9:00-17:30",
+          "file": "poi_open_period_15点.csv"
+        },
         "7": {
           "open": "09:00",
           "close": "17:30",
@@ -616,22 +1327,10 @@
       "priceMin": 0,
       "priceMax": 0,
       "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
+        1
       ],
       "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
+        "周一"
       ],
       "closedDatesJson": [
         {
@@ -664,6 +1363,77 @@
         "宗教"
       ],
       "openPeriods": {
+        "2": {
+          "open": "09:00",
+          "close": "11:00",
+          "lastEntry": "",
+          "source": "去哪儿/同程 石室圣心大教堂分时段开放",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "15:00",
+              "close": "17:00",
+              "lastEntry": "",
+              "source": "去哪儿/同程 石室圣心大教堂分时段开放",
+              "file": "poi_open_period_15点.csv"
+            }
+          ]
+        },
+        "3": {
+          "open": "09:00",
+          "close": "11:00",
+          "lastEntry": "",
+          "source": "去哪儿/同程 石室圣心大教堂分时段开放",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "15:00",
+              "close": "17:00",
+              "lastEntry": "",
+              "source": "去哪儿/同程 石室圣心大教堂分时段开放",
+              "file": "poi_open_period_15点.csv"
+            }
+          ]
+        },
+        "4": {
+          "open": "09:00",
+          "close": "11:00",
+          "lastEntry": "",
+          "source": "去哪儿/同程 石室圣心大教堂分时段开放",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "15:00",
+              "close": "17:00",
+              "lastEntry": "",
+              "source": "去哪儿/同程 石室圣心大教堂分时段开放",
+              "file": "poi_open_period_15点.csv"
+            }
+          ]
+        },
+        "5": {
+          "open": "09:00",
+          "close": "11:00",
+          "lastEntry": "",
+          "source": "去哪儿/同程 石室圣心大教堂分时段开放",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "15:00",
+              "close": "17:00",
+              "lastEntry": "",
+              "source": "去哪儿/同程 石室圣心大教堂分时段开放",
+              "file": "poi_open_period_15点.csv"
+            }
+          ]
+        },
+        "6": {
+          "open": "09:00",
+          "close": "14:30",
+          "lastEntry": "",
+          "source": "去哪儿/同程 石室圣心大教堂分时段开放",
+          "file": "poi_open_period_15点.csv"
+        },
         "7": {
           "open": "13:00",
           "close": "14:30",
@@ -690,30 +1460,56 @@
       "environmentOverride": "OUTDOOR",
       "priceMin": 0,
       "priceMax": 0,
-      "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
-      ],
+      "closedWeekdays": [],
+      "closedWeekdaysCn": [],
       "closedDatesJson": [],
       "tags": [
         "历史建筑",
         "宗教"
       ],
       "openPeriods": {
+        "1": {
+          "open": "08:30",
+          "close": "16:30",
+          "lastEntry": "",
+          "source": "同程 光孝寺 08:30-16:30",
+          "file": "poi_open_period_15点.csv"
+        },
+        "2": {
+          "open": "08:30",
+          "close": "16:30",
+          "lastEntry": "",
+          "source": "同程 光孝寺 08:30-16:30",
+          "file": "poi_open_period_15点.csv"
+        },
+        "3": {
+          "open": "08:30",
+          "close": "16:30",
+          "lastEntry": "",
+          "source": "同程 光孝寺 08:30-16:30",
+          "file": "poi_open_period_15点.csv"
+        },
+        "4": {
+          "open": "08:30",
+          "close": "16:30",
+          "lastEntry": "",
+          "source": "同程 光孝寺 08:30-16:30",
+          "file": "poi_open_period_15点.csv"
+        },
+        "5": {
+          "open": "08:30",
+          "close": "16:30",
+          "lastEntry": "",
+          "source": "同程 光孝寺 08:30-16:30",
+          "file": "poi_open_period_15点.csv"
+        },
+        "6": {
+          "open": "08:30",
+          "close": "16:30",
+          "lastEntry": "",
+          "source": "同程 光孝寺 08:30-16:30",
+          "file": "poi_open_period_15点.csv"
+        },
         "7": {
           "open": "08:30",
           "close": "16:30",
@@ -741,34 +1537,111 @@
       "priceMin": 0,
       "priceMax": 0,
       "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
+        1
       ],
       "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
+        "周一"
       ],
       "closedDatesJson": [],
       "tags": [
         "博物馆"
       ],
       "openPeriods": {
-        "7": {
-          "open": "14:00",
-          "close": "17:30",
-          "lastEntry": "17:00",
+        "2": {
+          "open": "09:30",
+          "close": "12:00",
+          "lastEntry": "",
           "source": "荔湾区博物馆公众号 赵少昂旧居陈列馆 9:30-12:00/14:00-17:30",
-          "file": "poi_open_period_15点.csv"
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "14:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "荔湾区博物馆公众号 赵少昂旧居陈列馆 9:30-12:00/14:00-17:30",
+              "file": "poi_open_period_15点.csv"
+            }
+          ]
+        },
+        "3": {
+          "open": "09:30",
+          "close": "12:00",
+          "lastEntry": "",
+          "source": "荔湾区博物馆公众号 赵少昂旧居陈列馆 9:30-12:00/14:00-17:30",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "14:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "荔湾区博物馆公众号 赵少昂旧居陈列馆 9:30-12:00/14:00-17:30",
+              "file": "poi_open_period_15点.csv"
+            }
+          ]
+        },
+        "4": {
+          "open": "09:30",
+          "close": "12:00",
+          "lastEntry": "",
+          "source": "荔湾区博物馆公众号 赵少昂旧居陈列馆 9:30-12:00/14:00-17:30",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "14:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "荔湾区博物馆公众号 赵少昂旧居陈列馆 9:30-12:00/14:00-17:30",
+              "file": "poi_open_period_15点.csv"
+            }
+          ]
+        },
+        "5": {
+          "open": "09:30",
+          "close": "12:00",
+          "lastEntry": "",
+          "source": "荔湾区博物馆公众号 赵少昂旧居陈列馆 9:30-12:00/14:00-17:30",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "14:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "荔湾区博物馆公众号 赵少昂旧居陈列馆 9:30-12:00/14:00-17:30",
+              "file": "poi_open_period_15点.csv"
+            }
+          ]
+        },
+        "6": {
+          "open": "09:30",
+          "close": "12:00",
+          "lastEntry": "",
+          "source": "荔湾区博物馆公众号 赵少昂旧居陈列馆 9:30-12:00/14:00-17:30",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "14:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "荔湾区博物馆公众号 赵少昂旧居陈列馆 9:30-12:00/14:00-17:30",
+              "file": "poi_open_period_15点.csv"
+            }
+          ]
+        },
+        "7": {
+          "open": "09:30",
+          "close": "12:00",
+          "lastEntry": "",
+          "source": "荔湾区博物馆公众号 赵少昂旧居陈列馆 9:30-12:00/14:00-17:30",
+          "file": "poi_open_period_15点.csv",
+          "extraSessions": [
+            {
+              "open": "14:00",
+              "close": "17:30",
+              "lastEntry": "17:00",
+              "source": "荔湾区博物馆公众号 赵少昂旧居陈列馆 9:30-12:00/14:00-17:30",
+              "file": "poi_open_period_15点.csv"
+            }
+          ]
         }
       },
       "confidence": "MEDIUM",
@@ -790,28 +1663,51 @@
       "priceMin": null,
       "priceMax": null,
       "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
+        1
       ],
       "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
+        "周一"
       ],
       "closedDatesJson": [],
       "tags": [
         "博物馆"
       ],
       "openPeriods": {
+        "2": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:30",
+          "source": "广东美术馆官网参观指南：周二至周日9:00-17:00(16:30停止入场)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        },
+        "3": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:30",
+          "source": "广东美术馆官网参观指南：周二至周日9:00-17:00(16:30停止入场)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        },
+        "4": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:30",
+          "source": "广东美术馆官网参观指南：周二至周日9:00-17:00(16:30停止入场)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        },
+        "5": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:30",
+          "source": "广东美术馆官网参观指南：周二至周日9:00-17:00(16:30停止入场)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        },
+        "6": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:30",
+          "source": "广东美术馆官网参观指南：周二至周日9:00-17:00(16:30停止入场)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        },
         "7": {
           "open": "09:00",
           "close": "17:00",
@@ -838,29 +1734,55 @@
       "environmentOverride": "OUTDOOR",
       "priceMin": 18,
       "priceMax": 18,
-      "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
-      ],
+      "closedWeekdays": [],
+      "closedWeekdaysCn": [],
       "closedDatesJson": [],
       "tags": [
         "自然风光"
       ],
       "openPeriods": {
+        "1": {
+          "open": "08:00",
+          "close": "18:00",
+          "lastEntry": "17:00",
+          "source": "余荫山房官网游览须知：8:00-18:00全年，17:00停止售票入园",
+          "file": "poi_open_period_v3.csv"
+        },
+        "2": {
+          "open": "08:00",
+          "close": "18:00",
+          "lastEntry": "17:00",
+          "source": "余荫山房官网游览须知：8:00-18:00全年，17:00停止售票入园",
+          "file": "poi_open_period_v3.csv"
+        },
+        "3": {
+          "open": "08:00",
+          "close": "18:00",
+          "lastEntry": "17:00",
+          "source": "余荫山房官网游览须知：8:00-18:00全年，17:00停止售票入园",
+          "file": "poi_open_period_v3.csv"
+        },
+        "4": {
+          "open": "08:00",
+          "close": "18:00",
+          "lastEntry": "17:00",
+          "source": "余荫山房官网游览须知：8:00-18:00全年，17:00停止售票入园",
+          "file": "poi_open_period_v3.csv"
+        },
+        "5": {
+          "open": "08:00",
+          "close": "18:00",
+          "lastEntry": "17:00",
+          "source": "余荫山房官网游览须知：8:00-18:00全年，17:00停止售票入园",
+          "file": "poi_open_period_v3.csv"
+        },
+        "6": {
+          "open": "08:00",
+          "close": "18:00",
+          "lastEntry": "17:00",
+          "source": "余荫山房官网游览须知：8:00-18:00全年，17:00停止售票入园",
+          "file": "poi_open_period_v3.csv"
+        },
         "7": {
           "open": "08:00",
           "close": "18:00",
@@ -887,30 +1809,56 @@
       "environmentOverride": "OUTDOOR",
       "priceMin": 0,
       "priceMax": 0,
-      "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
-      ],
+      "closedWeekdays": [],
+      "closedWeekdaysCn": [],
       "closedDatesJson": [],
       "tags": [
         "历史建筑",
         "宗教"
       ],
       "openPeriods": {
+        "1": {
+          "open": "08:00",
+          "close": "16:30",
+          "lastEntry": "16:00",
+          "source": "广州市越秀区政府参观指引：8:00-16:30；2026越秀发布：16:00停止入园",
+          "file": "poi_open_period_v3.csv"
+        },
+        "2": {
+          "open": "08:00",
+          "close": "16:30",
+          "lastEntry": "16:00",
+          "source": "广州市越秀区政府参观指引：8:00-16:30；2026越秀发布：16:00停止入园",
+          "file": "poi_open_period_v3.csv"
+        },
+        "3": {
+          "open": "08:00",
+          "close": "16:30",
+          "lastEntry": "16:00",
+          "source": "广州市越秀区政府参观指引：8:00-16:30；2026越秀发布：16:00停止入园",
+          "file": "poi_open_period_v3.csv"
+        },
+        "4": {
+          "open": "08:00",
+          "close": "16:30",
+          "lastEntry": "16:00",
+          "source": "广州市越秀区政府参观指引：8:00-16:30；2026越秀发布：16:00停止入园",
+          "file": "poi_open_period_v3.csv"
+        },
+        "5": {
+          "open": "08:00",
+          "close": "16:30",
+          "lastEntry": "16:00",
+          "source": "广州市越秀区政府参观指引：8:00-16:30；2026越秀发布：16:00停止入园",
+          "file": "poi_open_period_v3.csv"
+        },
+        "6": {
+          "open": "08:00",
+          "close": "16:30",
+          "lastEntry": "16:00",
+          "source": "广州市越秀区政府参观指引：8:00-16:30；2026越秀发布：16:00停止入园",
+          "file": "poi_open_period_v3.csv"
+        },
         "7": {
           "open": "08:00",
           "close": "16:30",
@@ -937,29 +1885,55 @@
       "environmentOverride": "OUTDOOR",
       "priceMin": 0,
       "priceMax": 0,
-      "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
-      ],
+      "closedWeekdays": [],
+      "closedWeekdaysCn": [],
       "closedDatesJson": [],
       "tags": [
         "历史街区"
       ],
       "openPeriods": {
+        "1": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "上下九步行街景点资料：全天开放、免费",
+          "file": "poi_open_period_v3.csv"
+        },
+        "2": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "上下九步行街景点资料：全天开放、免费",
+          "file": "poi_open_period_v3.csv"
+        },
+        "3": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "上下九步行街景点资料：全天开放、免费",
+          "file": "poi_open_period_v3.csv"
+        },
+        "4": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "上下九步行街景点资料：全天开放、免费",
+          "file": "poi_open_period_v3.csv"
+        },
+        "5": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "上下九步行街景点资料：全天开放、免费",
+          "file": "poi_open_period_v3.csv"
+        },
+        "6": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "上下九步行街景点资料：全天开放、免费",
+          "file": "poi_open_period_v3.csv"
+        },
         "7": {
           "open": "00:00",
           "close": "23:59",
@@ -986,29 +1960,55 @@
       "environmentOverride": "OUTDOOR",
       "priceMin": 0,
       "priceMax": 0,
-      "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
-      ],
+      "closedWeekdays": [],
+      "closedWeekdaysCn": [],
       "closedDatesJson": [],
       "tags": [
         "历史街区"
       ],
       "openPeriods": {
+        "1": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "荔枝湾涌景点资料：全年全天开放；大戏台演出另计",
+          "file": "poi_open_period_v3.csv"
+        },
+        "2": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "荔枝湾涌景点资料：全年全天开放；大戏台演出另计",
+          "file": "poi_open_period_v3.csv"
+        },
+        "3": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "荔枝湾涌景点资料：全年全天开放；大戏台演出另计",
+          "file": "poi_open_period_v3.csv"
+        },
+        "4": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "荔枝湾涌景点资料：全年全天开放；大戏台演出另计",
+          "file": "poi_open_period_v3.csv"
+        },
+        "5": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "荔枝湾涌景点资料：全年全天开放；大戏台演出另计",
+          "file": "poi_open_period_v3.csv"
+        },
+        "6": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "荔枝湾涌景点资料：全年全天开放；大戏台演出另计",
+          "file": "poi_open_period_v3.csv"
+        },
         "7": {
           "open": "00:00",
           "close": "23:59",
@@ -1036,28 +2036,51 @@
       "priceMin": null,
       "priceMax": null,
       "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
+        1
       ],
       "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
+        "周一"
       ],
       "closedDatesJson": [],
       "tags": [
         "博物馆"
       ],
       "openPeriods": {
+        "2": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:30",
+          "source": "黄埔军校旧址纪念馆官网：周二至周日9:00-17:00(16:30停止入馆)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        },
+        "3": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:30",
+          "source": "黄埔军校旧址纪念馆官网：周二至周日9:00-17:00(16:30停止入馆)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        },
+        "4": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:30",
+          "source": "黄埔军校旧址纪念馆官网：周二至周日9:00-17:00(16:30停止入馆)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        },
+        "5": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:30",
+          "source": "黄埔军校旧址纪念馆官网：周二至周日9:00-17:00(16:30停止入馆)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        },
+        "6": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:30",
+          "source": "黄埔军校旧址纪念馆官网：周二至周日9:00-17:00(16:30停止入馆)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        },
         "7": {
           "open": "09:00",
           "close": "17:00",
@@ -1084,29 +2107,55 @@
       "environmentOverride": "OUTDOOR",
       "priceMin": 0,
       "priceMax": 0,
-      "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
-      ],
+      "closedWeekdays": [],
+      "closedWeekdaysCn": [],
       "closedDatesJson": [],
       "tags": [
         "自然风光"
       ],
       "openPeriods": {
+        "1": {
+          "open": "06:00",
+          "close": "22:00",
+          "lastEntry": "",
+          "source": "广州文旅/南方+：流花湖公园每日6:00-22:00，免费",
+          "file": "poi_open_period_v3.csv"
+        },
+        "2": {
+          "open": "06:00",
+          "close": "22:00",
+          "lastEntry": "",
+          "source": "广州文旅/南方+：流花湖公园每日6:00-22:00，免费",
+          "file": "poi_open_period_v3.csv"
+        },
+        "3": {
+          "open": "06:00",
+          "close": "22:00",
+          "lastEntry": "",
+          "source": "广州文旅/南方+：流花湖公园每日6:00-22:00，免费",
+          "file": "poi_open_period_v3.csv"
+        },
+        "4": {
+          "open": "06:00",
+          "close": "22:00",
+          "lastEntry": "",
+          "source": "广州文旅/南方+：流花湖公园每日6:00-22:00，免费",
+          "file": "poi_open_period_v3.csv"
+        },
+        "5": {
+          "open": "06:00",
+          "close": "22:00",
+          "lastEntry": "",
+          "source": "广州文旅/南方+：流花湖公园每日6:00-22:00，免费",
+          "file": "poi_open_period_v3.csv"
+        },
+        "6": {
+          "open": "06:00",
+          "close": "22:00",
+          "lastEntry": "",
+          "source": "广州文旅/南方+：流花湖公园每日6:00-22:00，免费",
+          "file": "poi_open_period_v3.csv"
+        },
         "7": {
           "open": "06:00",
           "close": "22:00",
@@ -1133,29 +2182,55 @@
       "environmentOverride": "OUTDOOR",
       "priceMin": 0,
       "priceMax": 0,
-      "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
-      ],
+      "closedWeekdays": [],
+      "closedWeekdaysCn": [],
       "closedDatesJson": [],
       "tags": [
         "自然风光"
       ],
       "openPeriods": {
+        "1": {
+          "open": "07:00",
+          "close": "23:00",
+          "lastEntry": "",
+          "source": "海心沙亚运公园景点资料：07:00-23:00，免费入场",
+          "file": "poi_open_period_v3.csv"
+        },
+        "2": {
+          "open": "07:00",
+          "close": "23:00",
+          "lastEntry": "",
+          "source": "海心沙亚运公园景点资料：07:00-23:00，免费入场",
+          "file": "poi_open_period_v3.csv"
+        },
+        "3": {
+          "open": "07:00",
+          "close": "23:00",
+          "lastEntry": "",
+          "source": "海心沙亚运公园景点资料：07:00-23:00，免费入场",
+          "file": "poi_open_period_v3.csv"
+        },
+        "4": {
+          "open": "07:00",
+          "close": "23:00",
+          "lastEntry": "",
+          "source": "海心沙亚运公园景点资料：07:00-23:00，免费入场",
+          "file": "poi_open_period_v3.csv"
+        },
+        "5": {
+          "open": "07:00",
+          "close": "23:00",
+          "lastEntry": "",
+          "source": "海心沙亚运公园景点资料：07:00-23:00，免费入场",
+          "file": "poi_open_period_v3.csv"
+        },
+        "6": {
+          "open": "07:00",
+          "close": "23:00",
+          "lastEntry": "",
+          "source": "海心沙亚运公园景点资料：07:00-23:00，免费入场",
+          "file": "poi_open_period_v3.csv"
+        },
         "7": {
           "open": "07:00",
           "close": "23:00",
@@ -1183,28 +2258,51 @@
       "priceMin": null,
       "priceMax": null,
       "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
+        1
       ],
       "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
+        "周一"
       ],
       "closedDatesJson": [],
       "tags": [
         "博物馆"
       ],
       "openPeriods": {
+        "2": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州艺术博物院官网：周二至周日9:00-17:30(17:00停止入场)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        },
+        "3": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州艺术博物院官网：周二至周日9:00-17:30(17:00停止入场)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        },
+        "4": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州艺术博物院官网：周二至周日9:00-17:30(17:00停止入场)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        },
+        "5": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州艺术博物院官网：周二至周日9:00-17:30(17:00停止入场)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        },
+        "6": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州艺术博物院官网：周二至周日9:00-17:30(17:00停止入场)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        },
         "7": {
           "open": "09:00",
           "close": "17:30",
@@ -1231,29 +2329,55 @@
       "environmentOverride": "OUTDOOR",
       "priceMin": 0,
       "priceMax": 0,
-      "closedWeekdays": [
-        0,
-        1,
-        2,
-        3,
-        4,
-        5,
-        6
-      ],
-      "closedWeekdaysCn": [
-        "周日",
-        "周一",
-        "周二",
-        "周三",
-        "周四",
-        "周五",
-        "周六"
-      ],
+      "closedWeekdays": [],
+      "closedWeekdaysCn": [],
       "closedDatesJson": [],
       "tags": [
         "历史街区"
       ],
       "openPeriods": {
+        "1": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "新河浦历史文化街区景点资料：24小时全年无休、免费",
+          "file": "poi_open_period_v3.csv"
+        },
+        "2": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "新河浦历史文化街区景点资料：24小时全年无休、免费",
+          "file": "poi_open_period_v3.csv"
+        },
+        "3": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "新河浦历史文化街区景点资料：24小时全年无休、免费",
+          "file": "poi_open_period_v3.csv"
+        },
+        "4": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "新河浦历史文化街区景点资料：24小时全年无休、免费",
+          "file": "poi_open_period_v3.csv"
+        },
+        "5": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "新河浦历史文化街区景点资料：24小时全年无休、免费",
+          "file": "poi_open_period_v3.csv"
+        },
+        "6": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "新河浦历史文化街区景点资料：24小时全年无休、免费",
+          "file": "poi_open_period_v3.csv"
+        },
         "7": {
           "open": "00:00",
           "close": "23:59",

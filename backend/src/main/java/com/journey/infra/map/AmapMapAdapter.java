@@ -280,18 +280,63 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
      * 静态图不落库、不走缓存；错误码复用 {@link #requestBytes} 的统一映射。
      */
     public byte[] staticMapPng(double lng, double lat, int zoom, int size) {
+        return staticMapPng(lng, lat, zoom, size, size, List.of(), false);
+    }
+
+    /**
+     * B-5.2 返修：支持显式宽高 + 当天点位标点与顺序连线（规划确认统一 800×560）。
+     *
+     * <p>高德静态图 size 为 {@code 宽x高}，本重载按传入宽高如实请求，不再把 size 当正方形。
+     * markers 按列表顺序编号 1..N（对应当天 item 的 orderNo），格式为
+     * {@code large,1:lng,lat|large,2:lng,lat}；drawPath=true 时追加 {@code path} 参数
+     * 按同样顺序连线，便于肉眼辨认绕行。四参 {@link #staticMapPng(double, double, int, int)}
+     * 保持原行为（正方形、无标点/连线）。Key 仅出现在服务端请求参数中，不进代理路径。
+     *
+     * @param width  图宽（px，1–1024）
+     * @param height 图高（px，1–1024）
+     * @param markers 当天点位，顺序即 orderNo；可为 {@code List.of()} 表示不标点
+     * @param drawPath 是否按 markers 顺序连线
+     */
+    public byte[] staticMapPng(double lng, double lat, int zoom,
+                               int width, int height,
+                               List<MapPoint> markers, boolean drawPath) {
         requireKey("staticMapPng");
-        validateStaticMap(zoom, size);
+        validateStaticMap(zoom, width, height);
         Map<String, String> params = new LinkedHashMap<>();
         params.put("location", String.format(Locale.ROOT, "%.6f,%.6f", lng, lat));
         params.put("zoom", String.valueOf(zoom));
-        params.put("size", size + "x" + size);
+        params.put("size", width + "x" + height);
+        List<MapPoint> points = markers == null ? List.of() : markers;
+        if (!points.isEmpty()) {
+            StringBuilder sb = new StringBuilder();
+            StringBuilder path = new StringBuilder();
+            for (int i = 0; i < points.size(); i++) {
+                MapPoint p = points.get(i);
+                requirePoint(p, "staticMap marker[" + (i + 1) + "]");
+                String ll = String.format(Locale.ROOT, "%.6f,%.6f", p.lng(), p.lat());
+                if (i > 0) {
+                    sb.append('|');
+                    path.append(';');
+                }
+                sb.append("large,").append(i + 1).append(':').append(ll);
+                path.append(ll);
+            }
+            params.put("markers", sb.toString());
+            if (drawPath) {
+                params.put("path", path.toString());
+            }
+        }
         params.put("key", apiKey);
         return requestBytes("/v3/staticmap", params, "staticMapPng");
     }
 
     private static void validateStaticMap(int zoom, int size) {
-        if (zoom < 3 || zoom > 17 || size <= 0 || size > 1024) {
+        validateStaticMap(zoom, size, size);
+    }
+
+    private static void validateStaticMap(int zoom, int width, int height) {
+        if (zoom < 3 || zoom > 17
+                || width <= 0 || width > 1024 || height <= 0 || height > 1024) {
             throw new IllegalArgumentException("staticMap: invalid zoom or size");
         }
     }
