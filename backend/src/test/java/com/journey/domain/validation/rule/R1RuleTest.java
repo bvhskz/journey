@@ -65,6 +65,10 @@ class R1RuleTest {
         assertThat(r11.level()).isEqualTo(FindingLevel.FAIL);
         assertThat(r11.penalty()).isEqualTo(18);
         assertThat((Double) r11.evidence().get("similarity")).isCloseTo(0.556, within(0.001));
+        assertThat(r11.suggestion())
+                .contains("疑似虚构 POI「光孝寺」")
+                .contains("最高相似度 0.556")
+                .contains("阈值 0.6");
         // R1.2 仍独立按城市判定
         assertThat(finding(findings, RuleCode.R1_2).level()).isEqualTo(FindingLevel.PASS);
     }
@@ -80,10 +84,12 @@ class R1RuleTest {
         assertThat(r11.penalty()).isZero();
         assertThat(r11.evidence().get("unknownReason")).isEqualTo("AMAP_QUOTA");
         assertThat(r11.evidence().get("attempts")).isEqualTo(3);
+        assertThat(r11.suggestion()).contains("「广州塔」检索失败").contains("高德配额用尽");
 
         Finding r12 = finding(findings, RuleCode.R1_2);
         assertThat(r12.level()).isEqualTo(FindingLevel.UNKNOWN);
         assertThat(r12.evidence().get("unknownReason")).isEqualTo("AMAP_QUOTA");
+        assertThat(r12.suggestion()).contains("城市归属暂无法判定");
     }
 
     @Test
@@ -162,6 +168,10 @@ class R1RuleTest {
         assertThat(r12.penalty()).isEqualTo(5);
         assertThat(r12.evidence().get("candidateCity")).isEqualTo("佛山");
         assertThat(r12.evidence().get("tripCity")).isEqualTo("广州");
+        assertThat(r12.suggestion())
+                .contains("候选 POI「广州塔」位于佛山")
+                .contains("与行程目的地广州不一致")
+                .contains("替换为广州的同类地点");
     }
 
     @Test
@@ -193,6 +203,58 @@ class R1RuleTest {
         TripInput trip = trip(item("陈家祠"));
         assertThat(new R1Rule(EngineConfig.defaults())
                 .validate(trip, provider(PoiLookup.unsupported()))).isEmpty();
+    }
+
+    @Test
+    void r12NoCandidateIsUnknownWithSuggestion() {
+        Finding r12 = finding(new R1Rule(EngineConfig.defaults())
+                        .validate(trip(item("广州塔")), provider(PoiLookup.found(List.of()))),
+                RuleCode.R1_2);
+
+        assertThat(r12.level()).isEqualTo(FindingLevel.UNKNOWN);
+        assertThat(r12.penalty()).isZero();
+        assertThat(r12.evidence()).containsEntry("reason", "NO_CANDIDATE");
+        assertThat(r12.suggestion()).contains("未检索到「广州塔」的候选 POI").contains("手动补充城市信息");
+    }
+
+    @Test
+    void r12MissingCandidateCityIsUnknownWithSuggestion() {
+        PoiLookup lookup = PoiLookup.found(List.of(new PoiCandidate(
+                "P1", "广州塔", null, null, null, 113.3, 23.1, null, null, null)));
+
+        Finding r12 = finding(new R1Rule(EngineConfig.defaults())
+                .validate(trip(item("广州塔")), provider(lookup)), RuleCode.R1_2);
+
+        assertThat(r12.level()).isEqualTo(FindingLevel.UNKNOWN);
+        assertThat(r12.evidence()).containsEntry("reason", "MISSING_CANDIDATE_CITY");
+        assertThat(r12.suggestion()).contains("候选 POI「广州塔」缺少城市信息");
+    }
+
+    @Test
+    void r12MissingDestinationIsUnknownWithSuggestion() {
+        PoiLookup lookup = PoiLookup.found(List.of(candidate("广州塔", "广州")));
+        DayPlan day = new DayPlan(1, LocalDate.of(2026, 12, 12), LocalTime.of(9, 0),
+                List.of(item("广州塔")));
+        TripInput trip = new TripInput(1L, null, "STANDARD", 100, 300, List.of(),
+                new Origin("广州南站", 113.269, 22.988), "TRANSIT", List.of(day));
+
+        Finding r12 = finding(new R1Rule(EngineConfig.defaults())
+                .validate(trip, provider(lookup)), RuleCode.R1_2);
+
+        assertThat(r12.level()).isEqualTo(FindingLevel.UNKNOWN);
+        assertThat(r12.evidence()).containsEntry("reason", "MISSING_DESTINATION");
+        assertThat(r12.suggestion()).contains("未填写目的地城市");
+    }
+
+    @Test
+    void timeoutReasonLabelIsChinese() {
+        Finding r11 = finding(new R1Rule(EngineConfig.defaults())
+                        .validate(trip(item("广州塔")),
+                                provider(PoiLookup.failed(UnknownReason.AMAP_TIMEOUT))),
+                RuleCode.R1_1);
+
+        assertThat(r11.evidence().get("unknownReason")).isEqualTo("AMAP_TIMEOUT");
+        assertThat(r11.suggestion()).contains("高德接口超时");
     }
 
     // ------------------------------------------------------------ 夹具

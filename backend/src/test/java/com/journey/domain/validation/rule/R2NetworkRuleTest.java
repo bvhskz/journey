@@ -56,6 +56,9 @@ class R2NetworkRuleTest {
         assertThat(r21.level()).isEqualTo(FindingLevel.WARN);
         assertThat(r21.penalty()).isEqualTo(4);
         assertThat(r21.evidence().get("deltaMin")).isEqualTo(22);
+        assertThat(r21.suggestion())
+                .contains("「陈家祠→永庆坊」声明通勤 10 分钟、实算 32 分钟")
+                .contains("偏差 22 分钟超过阈值 10 分钟");
     }
 
     @Test
@@ -74,6 +77,7 @@ class R2NetworkRuleTest {
         assertThat(r21.evidence().get("unknownReason")).isEqualTo("AMAP_TIMEOUT");
         assertThat(r21.evidence().get("attempts")).isEqualTo(3);
         assertThat(r21.evidence().get("actualMode")).isEqualTo("WALKING");
+        assertThat(r21.suggestion()).contains("「陈家祠→永庆坊」路径暂不可用").contains("高德接口超时");
     }
 
     @Test
@@ -94,6 +98,9 @@ class R2NetworkRuleTest {
         assertThat(r22.penalty()).isEqualTo(12);
         assertThat(r22.evidence().get("requestedStartTime")).isEqualTo("11:10");
         assertThat(r22.evidence().get("earliestStartTime")).isEqualTo("11:11");
+        assertThat(r22.suggestion())
+                .contains("「永庆坊」请求时刻 11:10 早于最早可行时刻 11:11")
+                .contains("推迟请求时刻");
     }
 
     @Test

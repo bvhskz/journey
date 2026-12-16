@@ -84,15 +84,20 @@ public final class R3Rule {
         }
 
         DetourIndexAnalyzer.DetourResult result = detourAnalyzer.analyze(points);
-        evidence.put("actual", GeoUtil.round(result.actual(), 2));
-        evidence.put("best", GeoUtil.round(result.best(), 2));
-        evidence.put("index", GeoUtil.round(result.index(), 4));
+        double actual = GeoUtil.round(result.actual(), 2);
+        double best = GeoUtil.round(result.best(), 2);
+        double index = GeoUtil.round(result.index(), 4);
+        evidence.put("actual", actual);
+        evidence.put("best", best);
+        evidence.put("index", index);
         evidence.put("threshold", config.detourThreshold());
 
         boolean warn = result.index() > config.detourThreshold();
         FindingLevel level = warn ? FindingLevel.WARN : FindingLevel.PASS;
         return dayFinding(day, RuleCode.R3_1, level, evidence,
-                warn ? "当天顺序存在几何绕行：调整顺序以减少折返" : null,
+                warn ? "第 " + day.day().dayNo() + " 天绕行指数 " + index + " 超过阈值 "
+                        + config.detourThreshold() + "（实际 " + actual + " / 最优 " + best
+                        + "）：请调整当天顺序以减少折返" : null,
                 warn ? PENALTY_R3_1_WARN : 0);
     }
 
@@ -129,8 +134,20 @@ public final class R3Rule {
         evidence.put("triplets", triplets);
         FindingLevel level = warn ? FindingLevel.WARN : FindingLevel.PASS;
         return dayFinding(day, RuleCode.R3_2, level, evidence,
-                warn ? "同一天重复往返同一地点：调整顺序避免 A→B→A" : null,
+                warn ? backtrackSuggestion(day, triplets) : null,
                 warn ? PENALTY_R3_2_WARN : 0);
+    }
+
+    private static String backtrackSuggestion(DaySchedule day, List<Map<String, Object>> triplets) {
+        Map<String, Object> first = triplets.get(0);
+        Object poiName = first.get("poiName");
+        Object positions = first.get("positions");
+        String positionText = String.valueOf(positions).replaceAll("[\\[\\]\\s]", "").replace(",", "、");
+        String suffix = triplets.size() > 1 ? "等 " + triplets.size() + " 处" : "";
+        return "第 " + day.day().dayNo() + " 天存在 A→B→A 折返（"
+                + (poiName == null ? "同一地点" : "「" + poiName + "」")
+                + "，位置 " + positionText + " 项" + suffix
+                + "）：请调整顺序避免重复往返";
     }
 
     private static String keyOf(PlanItem item, int position) {

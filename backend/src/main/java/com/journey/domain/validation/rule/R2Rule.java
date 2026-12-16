@@ -107,7 +107,9 @@ public final class R2Rule {
         if (item.pathFailed() || item.commuteMin() == null) {
             addUnknown(evidence, day.pathFailureReason());
             return itemFinding(day, item, RuleCode.R2_1, FindingLevel.UNKNOWN, evidence,
-                    "路径不可用：通勤偏差暂无法判定", 0);
+                    quote(legName(trip, items, index)) + "路径暂不可用（"
+                            + failureLabel(day.pathFailureReason())
+                            + "）：通勤偏差暂无法判定，请稍后重试", 0);
         }
 
         int actual = item.commuteMin();
@@ -121,7 +123,10 @@ public final class R2Rule {
         return itemFinding(day, item, RuleCode.R2_1,
                 warn ? FindingLevel.WARN : FindingLevel.PASS,
                 evidence,
-                warn ? "声明通勤与实算偏差 " + delta + " 分钟：请核实声明值或调整交通方式" : null,
+                warn ? quote(legName(trip, items, index)) + "声明通勤 " + declared
+                        + " 分钟、实算 " + actual + " 分钟，偏差 " + delta
+                        + " 分钟超过阈值 " + config.commuteDeviationThreshold()
+                        + " 分钟：请核实声明值或调整交通方式" : null,
                 warn ? PENALTY_R2_1_WARN : 0);
     }
 
@@ -149,7 +154,9 @@ public final class R2Rule {
             evidence.put("earliestStartTime", null);
             addUnknown(evidence, day.pathFailureReason());
             return itemFinding(day, item, RuleCode.R2_2, FindingLevel.UNKNOWN, evidence,
-                    "路径不可用：请求时刻暂无法判定", 0);
+                    quote(planItem.poiName()) + "路径暂不可用（"
+                            + failureLabel(day.pathFailureReason())
+                            + "）：请求时刻暂无法判定，请稍后重试", 0);
         }
 
         evidence.put("earliestStartTime", item.earliestStartText());
@@ -157,8 +164,9 @@ public final class R2Rule {
         return itemFinding(day, item, RuleCode.R2_2,
                 fail ? FindingLevel.FAIL : FindingLevel.PASS,
                 evidence,
-                fail ? "请求时刻早于最早可行时刻 " + item.earliestStartText()
-                        + "：请推迟或调整前一天项目" : null,
+                fail ? quote(planItem.poiName()) + "请求时刻 "
+                        + TimeUtil.formatHm(requested) + " 早于最早可行时刻 "
+                        + item.earliestStartText() + "：请推迟请求时刻或调整前一天行程" : null,
                 fail ? PENALTY_R2_2_FAIL : 0);
     }
 
@@ -173,14 +181,16 @@ public final class R2Rule {
             evidence.put("reason", "PATH_FAILED");
             addUnknown(evidence, day.pathFailureReason());
             return finding(day, planItem, RuleCode.R2_3, FindingLevel.UNKNOWN,
-                    evidence, null, 0, item.category().durationSource());
+                    evidence, quote(planItem.poiName()) + "路径暂不可用（"
+                            + failureLabel(day.pathFailureReason())
+                            + "）：开放时间窗暂无法判定，请稍后重试", 0, item.category().durationSource());
         }
 
         OpenPeriodInfo open = data.openPeriodOf(planItem, day.day().date());
         if (open == null || (!open.closed() && open.segments().isEmpty())) {
             evidence.put("reason", "NO_OPEN_PERIOD");
             return finding(day, planItem, RuleCode.R2_3, FindingLevel.UNKNOWN,
-                    evidence, null, 0, item.category().durationSource());
+                    evidence, missingOpenDataSuggestion(planItem, day), 0, item.category().durationSource());
         }
 
         evidence.put("closed", open.closed());
@@ -190,8 +200,13 @@ public final class R2Rule {
         evidence.put("openSegments", segmentsEvidence(open.segments()));
 
         if (open.closed()) {
+            String when = day.day().date() == null
+                    ? "当天" : " " + day.day().date() + " ";
+            String suggestion = day.day().date() == null
+                    ? quote(planItem.poiName()) + "当天闭馆：请调整到相邻日或替换为其他 POI"
+                    : quote(planItem.poiName()) + "在" + when + "闭馆：请调整到相邻日或替换为其他 POI";
             return finding(day, planItem, RuleCode.R2_3, FindingLevel.FAIL, evidence,
-                    "闭馆日：调整到相邻日或替换 POI", PENALTY_R2_3_FAIL,
+                    suggestion, PENALTY_R2_3_FAIL,
                     item.category().durationSource());
         }
 
@@ -216,11 +231,15 @@ public final class R2Rule {
         if (!hasUsableSegment) {
             evidence.put("reason", "NO_OPEN_PERIOD");
             return finding(day, planItem, RuleCode.R2_3, FindingLevel.UNKNOWN,
-                    evidence, null, 0, item.category().durationSource());
+                    evidence, missingOpenDataSuggestion(planItem, day), 0,
+                    item.category().durationSource());
         }
 
         FindingLevel level = pass ? FindingLevel.PASS : FindingLevel.FAIL;
-        String suggestion = pass ? null : "开放时间窗不满足：移至开放时段内或调整到相邻日";
+        String suggestion = pass ? null
+                : quote(planItem.poiName()) + "计划 " + item.plannedStartText() + "–"
+                        + item.endText()
+                        + " 未完整落在开放时段内（或晚于最晚入场时刻）：请移至开放时段内或调整到相邻日";
         int penalty = pass ? 0 : PENALTY_R2_3_FAIL;
         return finding(day, planItem, RuleCode.R2_3, level, evidence, suggestion, penalty,
                 item.category().durationSource());
@@ -236,12 +255,15 @@ public final class R2Rule {
         }
         if (day.originMissing()) {
             evidence.put("reason", "MISSING_ORIGIN");
-            return dayFinding(day, RuleCode.R2_4, FindingLevel.UNKNOWN, evidence, null, 0);
+            return dayFinding(day, RuleCode.R2_4, FindingLevel.UNKNOWN, evidence,
+                    "未填写出发地：请补充出发地名称与坐标后重新校验", 0);
         }
         if (day.pathFailed() || day.daySpanMin() == null) {
             evidence.put("reason", "PATH_FAILED");
             addUnknown(evidence, day.pathFailureReason());
-            return dayFinding(day, RuleCode.R2_4, FindingLevel.UNKNOWN, evidence, null, 0);
+            return dayFinding(day, RuleCode.R2_4, FindingLevel.UNKNOWN, evidence,
+                    "路径暂不可用（" + failureLabel(day.pathFailureReason())
+                            + "）：单日跨度暂无法判定，请稍后重试", 0);
         }
 
         int daySpan = day.daySpanMin();
@@ -257,7 +279,9 @@ public final class R2Rule {
 
         boolean fail = daySpan > budget;
         FindingLevel level = fail ? FindingLevel.FAIL : FindingLevel.PASS;
-        String suggestion = fail ? "单日跨度过长：移出部分项目或换到相邻日" : null;
+        String suggestion = fail ? "第 " + day.day().dayNo() + " 天预计跨度 " + daySpan
+                + " 分钟，超过「" + paceLabel(trip.pace()) + "」预算 " + budget
+                + " 分钟：请移出部分项目或调整到相邻日" : null;
         return dayFinding(day, RuleCode.R2_4, level, evidence, suggestion,
                 fail ? PENALTY_R2_4_FAIL : 0);
     }
@@ -266,7 +290,7 @@ public final class R2Rule {
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("reason", "MISSING_ORIGIN");
         return dayFinding(day, RuleCode.MISSING_ORIGIN, FindingLevel.WARN, evidence,
-                "补充出发地以获得通勤与单日跨度判定", 0);
+                "未填写出发地：请补充出发地名称与坐标，否则通勤与单日跨度无法判定", 0);
     }
 
     // ------------------------------------------------------------ 工具
@@ -374,5 +398,39 @@ public final class R2Rule {
         if (value != null && !value.isBlank()) {
             target.put(key, value);
         }
+    }
+
+    private static String quote(String name) {
+        return name == null || name.isBlank() ? "该 POI" : "「" + name.trim() + "」";
+    }
+
+    private static String failureLabel(UnknownReason reason) {
+        if (reason == null) {
+            return "原因未知";
+        }
+        return switch (reason) {
+            case AMAP_TIMEOUT -> "高德接口超时";
+            case AMAP_QUOTA -> "高德配额用尽";
+            case RATE_LIMITED -> "触发限流";
+        };
+    }
+
+    private static String paceLabel(String pace) {
+        if (pace == null) {
+            return "标准";
+        }
+        return switch (pace.trim().toUpperCase(java.util.Locale.ROOT)) {
+            case "EASY" -> "轻松";
+            case "COMPACT" -> "紧凑";
+            default -> "标准";
+        };
+    }
+
+    private static String missingOpenDataSuggestion(PlanItem item, DaySchedule day) {
+        if (day.day().date() == null) {
+            return "缺少" + quote(item.poiName()) + "当天的开放时段数据：请补充知识库或人工确认后重新校验";
+        }
+        return "缺少" + quote(item.poiName()) + "在 " + day.day().date()
+                + " 的开放时段数据：请补充知识库或人工确认后重新校验";
     }
 }

@@ -92,9 +92,15 @@ public final class R4Rule {
         evidence.put("threshold", config.coverageThreshold());
 
         boolean warn = coverage.coverage() < config.coverageThreshold();
+        String suggestion = warn
+                ? "偏好覆盖 " + Math.round(coverage.coverage() * 100) + "%（命中 "
+                        + coverage.hitTags().size() + "/" + coverage.preferenceCount()
+                        + "，阈值 " + config.coverageThreshold() + "）：未覆盖「"
+                        + String.join("、", coverage.missedTags())
+                        + "」，请补充对应标签的 POI 或调整偏好"
+                : null;
         return tripFinding(RuleCode.R4_1, warn ? FindingLevel.WARN : FindingLevel.PASS, evidence,
-                warn ? "偏好覆盖不足：补充命中偏好标签的 POI 或调整偏好" : null,
-                warn ? PENALTY_R4_1_WARN : 0);
+                suggestion, warn ? PENALTY_R4_1_WARN : 0);
     }
 
     /**
@@ -128,9 +134,14 @@ public final class R4Rule {
 
         boolean warn = perCapita.compareTo(BigDecimal.valueOf(trip.budgetMin())) < 0
                 || perCapita.compareTo(BigDecimal.valueOf(trip.budgetMax())) > 0;
+        String suggestion = warn
+                ? "第 " + day.day().dayNo() + " 天人均估算 "
+                        + perCapita.stripTrailingZeros().toPlainString()
+                        + " 元，超出预算区间 " + trip.budgetMin() + "–" + trip.budgetMax()
+                        + " 元：请调整当日项目组合"
+                : null;
         return dayFinding(day, warn ? FindingLevel.WARN : FindingLevel.PASS, evidence,
-                warn ? "单日人均估算超出预算区间：调整当日项目组合" : null,
-                warn ? PENALTY_R4_2_WARN : 0);
+                suggestion, warn ? PENALTY_R4_2_WARN : 0);
     }
 
     private Finding tripFinding(RuleCode ruleCode, FindingLevel level, Map<String, Object> evidence,

@@ -113,6 +113,12 @@ class R3RuleTest {
         assertThat(finding.level()).isEqualTo(FindingLevel.WARN);
         assertThat((Double) finding.evidence().get("index")).isGreaterThan(1.20);
         assertThat(finding.penalty()).isEqualTo(5);
+        assertThat(finding.suggestion())
+                .contains("第 1 天绕行指数")
+                .contains("超过阈值 1.2")
+                .contains("实际")
+                .contains("最优")
+                .contains("调整当天顺序");
     }
 
     // ------------------------------------------------------------ R3.2
@@ -168,5 +174,10 @@ class R3RuleTest {
         List<Map<String, Object>> triplets = (List<Map<String, Object>>) finding.evidence().get("triplets");
         assertThat(triplets).hasSize(1);
         assertThat(triplets.get(0)).containsEntry("positions", List.of(1, 2, 3));
+        assertThat(finding.suggestion())
+                .contains("第 1 天存在 A→B→A 折返")
+                .contains("「A」")
+                .contains("位置 1、2、3 项")
+                .contains("调整顺序");
     }
 }
