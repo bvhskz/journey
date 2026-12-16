@@ -91,7 +91,8 @@ public final class R1Rule {
         if (lookup.failed()) {
             addUnknown(evidence, lookup.failure());
             return finding(day, item, RuleCode.R1_1, FindingLevel.UNKNOWN, evidence,
-                    "POI 检索失败：稍后重试或手动确认名称", 0);
+                    quote(item.poiName()) + "检索失败（" + failureLabel(lookup.failure())
+                            + "）：请稍后重试，或手动确认名称后重新校验", 0);
         }
 
         evidence.put("topCandidates", topCandidates(ranked, TOP_N));
@@ -122,7 +123,10 @@ public final class R1Rule {
         return finding(day, item, RuleCode.R1_1,
                 pass ? FindingLevel.PASS : FindingLevel.FAIL,
                 evidence,
-                pass ? null : "疑似虚构 POI：请核实名称或替换为真实地点",
+                pass ? null : "疑似虚构 POI" + quote(item.poiName())
+                        + "（最高相似度 " + round3(similarity) + "，阈值 "
+                        + config.similarityThreshold()
+                        + "）：请核实名称、补充别名或替换为真实地点",
                 pass ? 0 : PENALTY_R11_FAIL);
     }
 
@@ -136,13 +140,16 @@ public final class R1Rule {
         if (lookup.failed()) {
             addUnknown(evidence, lookup.failure());
             return finding(day, item, RuleCode.R1_2, FindingLevel.UNKNOWN, evidence,
-                    "POI 检索失败：城市归属暂无法判定", 0);
+                    quote(item.poiName()) + "检索失败（" + failureLabel(lookup.failure())
+                            + "）：城市归属暂无法判定，请稍后重试", 0);
         }
 
         Scored best = ranked.best();
         if (best == null) {
             evidence.put("reason", "NO_CANDIDATE");
-            return finding(day, item, RuleCode.R1_2, FindingLevel.UNKNOWN, evidence, null, 0);
+            return finding(day, item, RuleCode.R1_2, FindingLevel.UNKNOWN, evidence,
+                    "未检索到" + quote(item.poiName()) + "的候选 POI：请确认名称无误或手动补充城市信息",
+                    0);
         }
 
         String candidateCity = cityOf(best.candidate());
@@ -153,18 +160,23 @@ public final class R1Rule {
 
         if (candidateCity == null || candidateCity.isBlank()) {
             evidence.put("reason", "MISSING_CANDIDATE_CITY");
-            return finding(day, item, RuleCode.R1_2, FindingLevel.UNKNOWN, evidence, null, 0);
+            return finding(day, item, RuleCode.R1_2, FindingLevel.UNKNOWN, evidence,
+                    "候选 POI" + quote(best.candidate().name())
+                            + "缺少城市信息：请人工确认所属城市后重新校验", 0);
         }
         if (tripCity == null || tripCity.isBlank()) {
             evidence.put("reason", "MISSING_DESTINATION");
-            return finding(day, item, RuleCode.R1_2, FindingLevel.UNKNOWN, evidence, null, 0);
+            return finding(day, item, RuleCode.R1_2, FindingLevel.UNKNOWN, evidence,
+                    "行程未填写目的地城市：请补充目的地后重新校验", 0);
         }
 
         boolean same = cityEquals(candidateCity, tripCity);
         return finding(day, item, RuleCode.R1_2,
                 same ? FindingLevel.PASS : FindingLevel.WARN,
                 evidence,
-                same ? null : "候选 POI 位于 " + candidateCity + "，与目的地 " + tripCity + " 不一致",
+                same ? null : "候选 POI" + quote(best.candidate().name()) + "位于" + candidateCity
+                        + "，与行程目的地" + tripCity + "不一致：请确认是否正确或替换为"
+                        + tripCity + "的同类地点",
                 same ? 0 : PENALTY_R12_WARN);
     }
 
@@ -291,6 +303,25 @@ public final class R1Rule {
 
     private static double round4(double value) {
         return Math.round(value * 10_000.0) / 10_000.0;
+    }
+
+    private static double round3(double value) {
+        return Math.round(value * 1_000.0) / 1_000.0;
+    }
+
+    private static String quote(String name) {
+        return name == null || name.isBlank() ? "该 POI" : "「" + name.trim() + "」";
+    }
+
+    private static String failureLabel(UnknownReason reason) {
+        if (reason == null) {
+            return "原因未知";
+        }
+        return switch (reason) {
+            case AMAP_TIMEOUT -> "高德接口超时";
+            case AMAP_QUOTA -> "高德配额用尽";
+            case RATE_LIMITED -> "触发限流";
+        };
     }
 
     private record Scored(PoiCandidate candidate, double similarity) {

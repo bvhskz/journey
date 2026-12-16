@@ -329,7 +329,9 @@ public final class ScheduleEngine {
                 config.ruleVersion(),
                 FindingLevel.WARN,
                 evidence,
-                "补充类别规则或人工知识库后重新校验",
+                "「" + (item.poiName() == null || item.poiName().isBlank() ? "该 POI" : item.poiName())
+                        + "」未匹配到类别规则，使用兜底时长 " + category.durationMin()
+                        + " 分钟：请补充类别规则或人工知识库后重新校验",
                 2,
                 false,
                 category.durationSource());

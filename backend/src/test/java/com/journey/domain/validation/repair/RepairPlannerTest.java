@@ -7,6 +7,7 @@ import com.journey.domain.map.PoiCandidate;
 import com.journey.domain.validation.ValidationFixtures;
 import com.journey.domain.validation.data.OpenSegment;
 import com.journey.domain.validation.data.PoiLookup;
+import com.journey.domain.validation.engine.ResolvedCategory;
 import com.journey.domain.validation.model.Finding;
 import com.journey.domain.validation.model.ItemRef;
 import com.journey.domain.validation.model.PlanItem;
@@ -155,6 +156,76 @@ class RepairPlannerTest {
         assertThat(planned).isPresent();
         assertThat(planned.get().executable()).isFalse();
         assertThat(planned.get().reason()).contains("R1.1/R1.2").contains("降级为建议");
+    }
+
+    @Test
+    void replaceUpdatesDurationSourceWhenCandidateProvidesDuration() {
+        RepairTestSupport.CountingNetworkProvider provider =
+                new RepairTestSupport.CountingNetworkProvider(RepairTestSupport.baseData());
+        provider.lookup("FAKE1", PoiLookup.found(List.of(poi("OTHER", "别的地方", 113.5, 23.5))))
+                .lookup("REAL1", PoiLookup.found(List.of(poi("REAL1", "真实博物馆", 113.2, 23.2))));
+        PlanItem target = item(1, "FAKE1", "未核实地标", 113.1, 23.1);
+        assertThat(target.durationSource()).isEqualTo(ResolvedCategory.SOURCE_FALLBACK);
+        TripInput trip = ValidationFixtures.trip()
+                .day(1, ValidationFixtures.DATE, DAY_START, List.of(target)).build();
+        Finding r11 = finding(RuleCode.R1_1, FindingLevel.FAIL, 1, 1, 18, Map.of());
+
+        Optional<PlannedAttempt> planned = planner(provider,
+                it -> List.of(candidate("REAL1", "真实博物馆")))
+                .plan(ActionCode.REPLACE_POI, trip, List.of(r11), Set.of());
+
+        assertThat(planned).isPresent();
+        assertThat(planned.get().executable()).isTrue();
+        PlanItem replaced = planned.get().newTrip().days().get(0).items().get(0);
+        assertThat(replaced.durationMin()).isEqualTo(60);
+        assertThat(replaced.durationSource())
+                .as("候选自带 durationMin + categoryRuleKey 时，时长来源应更新为类别规则")
+                .isEqualTo(ResolvedCategory.SOURCE_CATEGORY_RULE);
+    }
+
+    @Test
+    void replaceRejectsCandidateWithDifferentKnownCategory() {
+        RepairTestSupport.CountingNetworkProvider provider =
+                new RepairTestSupport.CountingNetworkProvider(RepairTestSupport.baseData());
+        PlanItem target = item(1, "FAKE1", "未核实地标", 113.1, 23.1);
+        TripInput trip = ValidationFixtures.trip()
+                .day(1, ValidationFixtures.DATE, DAY_START, List.of(target)).build();
+        Finding r11 = finding(RuleCode.R1_1, FindingLevel.FAIL, 1, 1, 18, Map.of());
+        RepairCandidate crossCategory = new RepairCandidate(
+                "REAL1", "真实园林", "广州", "garden_park", null, null,
+                113.2, 23.2, 90, "OUTDOOR", List.of(), true, true);
+
+        Optional<PlannedAttempt> planned = planner(provider, it -> List.of(crossCategory))
+                .plan(ActionCode.REPLACE_POI, trip, List.of(r11), Set.of());
+
+        assertThat(planned).isPresent();
+        assertThat(planned.get().executable()).isFalse();
+        assertThat(planned.get().reason())
+                .contains("候选与目标 POI 类别不一致")
+                .contains("降级为建议");
+    }
+
+    @Test
+    void replaceSkipsCandidateWithSameAmapPoiIdAsTarget() {
+        RepairTestSupport.CountingNetworkProvider provider =
+                new RepairTestSupport.CountingNetworkProvider(RepairTestSupport.baseData());
+        PlanItem target = item(1, "SAME1", "未核实老名", 113.1, 23.1);
+        TripInput trip = ValidationFixtures.trip()
+                .day(1, ValidationFixtures.DATE, DAY_START, List.of(target)).build();
+        Finding r11 = finding(RuleCode.R1_1, FindingLevel.FAIL, 1, 1, 18, Map.of());
+        RepairCandidate sameId = new RepairCandidate(
+                "SAME1", "新名字", "广州", "museum", null, null,
+                113.1, 23.1, 60, "INDOOR", List.of(), true, true);
+
+        Optional<PlannedAttempt> planned = planner(provider, it -> List.of(sameId))
+                .plan(ActionCode.REPLACE_POI, trip, List.of(r11), Set.of());
+
+        assertThat(planned).isPresent();
+        assertThat(planned.get().executable()).isFalse();
+        assertThat(planned.get().reason())
+                .as("同 amapPoiId 仅改名受 stateHash 5 键限制，不能改出可区分状态")
+                .contains("未找到可自动替换的候选")
+                .contains("降级为建议");
     }
 
     // ------------------------------------------------------------ MOVE_TO_OPEN

@@ -162,6 +162,10 @@ class ScheduleEngineTest {
         assertThat(warning.ruleCode()).isEqualTo(RuleCode.UNKNOWN_CATEGORY);
         assertThat(warning.penalty()).isEqualTo(2);
         assertThat(warning.evidence()).containsEntry("reason", "UNKNOWN_CATEGORY");
+        assertThat(warning.suggestion())
+                .contains("「未知地点」未匹配到类别规则")
+                .contains("兜底时长 60 分钟")
+                .contains("补充类别规则");
     }
 
     @Test

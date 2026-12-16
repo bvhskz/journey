@@ -9,6 +9,7 @@ import com.journey.domain.validation.engine.ValidationResult;
 import com.journey.domain.validation.model.Finding;
 import com.journey.domain.validation.model.PlanItem;
 import com.journey.domain.validation.model.TripInput;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -219,6 +220,56 @@ class R2RuleTest {
                 trip().origin(null).day(List.of(
                         item(1, "A", 113.0, 23.0).build())).build(),
                 data()));
+    }
+
+    @Test
+    void r23FailCopyCarriesPoiAndPlannedTimes() {
+        PlanItem chen = item(1, "陈家祠", 113.0, 23.0).durationMin(60).build();
+        Finding overClose = itemFinding(
+                engine.validate(trip(chen),
+                        data().open("陈家祠", DATE,
+                                new OpenSegment(LocalTime.of(9, 0), LocalTime.of(10, 0),
+                                        LocalTime.of(9, 50)))).findings(),
+                RuleCode.R2_3, 1);
+        assertThat(overClose.level()).isEqualTo(FindingLevel.FAIL);
+        assertThat(overClose.suggestion())
+                .contains("「陈家祠」计划")
+                .contains("09:20–10:20")
+                .contains("未完整落在开放时段内");
+
+        Finding closed = itemFinding(
+                engine.validate(trip(chen), data().closed("陈家祠", DATE)).findings(),
+                RuleCode.R2_3, 1);
+        assertThat(closed.suggestion())
+                .contains("「陈家祠」在 " + DATE + " 闭馆")
+                .contains("调整到相邻日");
+    }
+
+    @Test
+    void r24FailCopyCarriesDaySpanAndPaceBudget() {
+        TripInput input = trip().day(1, DATE, LocalTime.of(9, 0), List.of(
+                item(1, "超长项目", 113.0, 23.0).durationMin(541).bufferMin(0).build())).build();
+
+        Finding finding = dayFinding(engine.validate(input, data().defaultCommute(0)).findings(),
+                RuleCode.R2_4);
+
+        assertThat(finding.level()).isEqualTo(FindingLevel.FAIL);
+        assertThat(finding.suggestion())
+                .contains("第 1 天预计跨度 541 分钟")
+                .contains("超过「标准」预算 540 分钟")
+                .contains("移出部分项目");
+    }
+
+    @Test
+    void missingOriginSuggestionsAreActionable() {
+        TripInput input = trip().origin(null).day(List.of(
+                item(1, "陈家祠", 113.0, 23.0).durationMin(60).build())).build();
+        ValidationResult result = engine.validate(input, data());
+
+        assertThat(result.findingsOf(RuleCode.MISSING_ORIGIN).get(0).suggestion())
+                .contains("未填写出发地").contains("补充出发地名称与坐标");
+        assertThat(result.findingsOf(RuleCode.R2_4).get(0).suggestion())
+                .contains("未填写出发地").contains("补充出发地名称与坐标");
     }
 
     private static Finding itemFinding(List<Finding> findings, RuleCode ruleCode, int orderNo) {

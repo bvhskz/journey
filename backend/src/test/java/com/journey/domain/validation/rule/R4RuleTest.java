@@ -99,6 +99,11 @@ class R4RuleTest {
 
         assertThat(finding.level()).isEqualTo(FindingLevel.WARN);
         assertThat(finding.penalty()).isEqualTo(3);
+        assertThat(finding.suggestion())
+                .contains("偏好覆盖 0%")
+                .contains("命中 0/2")
+                .contains("未覆盖「博物馆、园林」")
+                .contains("补充对应标签的 POI");
     }
 
     @Test
@@ -183,6 +188,10 @@ class R4RuleTest {
 
         assertThat(finding.level()).isEqualTo(FindingLevel.WARN);
         assertThat(finding.penalty()).isEqualTo(4);
+        assertThat(finding.suggestion())
+                .contains("第 1 天人均估算 300 元")
+                .contains("超出预算区间 100–299 元")
+                .contains("调整当日项目组合");
     }
 
     private static Finding tripFinding(List<Finding> findings, RuleCode ruleCode) {

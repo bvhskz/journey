@@ -6,9 +6,11 @@ import com.journey.domain.enums.RuleCode;
 import com.journey.domain.map.PoiCandidate;
 import com.journey.domain.validation.analysis.DetourIndexAnalyzer;
 import com.journey.domain.validation.analysis.GeoPoint;
+import com.journey.domain.validation.data.PoiKnowledge;
 import com.journey.domain.validation.data.PoiLookup;
 import com.journey.domain.validation.data.RuleDataProvider;
 import com.journey.domain.validation.engine.EngineConfig;
+import com.journey.domain.validation.engine.ResolvedCategory;
 import com.journey.domain.validation.model.DayPlan;
 import com.journey.domain.validation.model.Finding;
 import com.journey.domain.validation.model.ItemRef;
@@ -122,6 +124,7 @@ public final class RepairPlanner implements RepairActionPlanner {
                         "固定预约项不可替换，降级为建议"));
             }
             String lastFailure = null;
+            String originalCategory = knownCategoryKey(item);
             for (RepairCandidate candidate : collectCandidates(trip, item, target)) {
                 if (candidate == null || !candidate.replaceable()
                         || candidate.poiName() == null || candidate.poiName().isBlank()
@@ -131,6 +134,12 @@ public final class RepairPlanner implements RepairActionPlanner {
                 String sig = "REPLACE_POI:" + ref.dayNo() + ":" + ref.orderNo() + ":"
                         + candidateKey(candidate);
                 if (rejected.contains(sig)) {
+                    continue;
+                }
+                if (originalCategory != null && candidate.categoryRuleKey() != null
+                        && !candidate.categoryRuleKey().isBlank()
+                        && !originalCategory.equals(candidate.categoryRuleKey().trim())) {
+                    lastFailure = "候选与目标 POI 类别不一致";
                     continue;
                 }
                 if (!candidatePassesR11R12(trip, item, candidate)) {
@@ -785,6 +794,13 @@ public final class RepairPlanner implements RepairActionPlanner {
     }
 
     private static PlanItem replacePoi(PlanItem item, RepairCandidate candidate) {
+        String durationSource = item.durationSource();
+        if (candidate.durationMin() != null) {
+            durationSource = candidate.categoryRuleKey() != null
+                    && !candidate.categoryRuleKey().isBlank()
+                    ? ResolvedCategory.SOURCE_CATEGORY_RULE
+                    : ResolvedCategory.SOURCE_FALLBACK;
+        }
         return new PlanItem(
                 item.itemId(),
                 item.orderNo(),
@@ -796,7 +812,7 @@ public final class RepairPlanner implements RepairActionPlanner {
                 candidate.poiType(),
                 candidate.poiTypecode(),
                 candidate.durationMin() != null ? candidate.durationMin() : item.durationMin(),
-                item.durationSource(),
+                durationSource,
                 candidate.environment() != null ? candidate.environment() : item.environment(),
                 item.requestedStartTime(),
                 item.declaredCommuteMin(),
@@ -805,6 +821,24 @@ public final class RepairPlanner implements RepairActionPlanner {
                 item.fixedBooking(),
                 item.mustVisit(),
                 candidate.tags());
+    }
+
+    /**
+     * 目标 POI 的已知类别键：知识库优先，其次项快照；两者都没有时返回 null。
+     *
+     * <p>REPLACE_POI 的同类前提由此参与防呆：已知类别不同的候选跳过；
+     * 类别未知的候选（如 R1.1 Top3 在线候选）保留既有行为，由报告快照重算兜底。
+     */
+    private String knownCategoryKey(PlanItem item) {
+        PoiKnowledge knowledge = data.knowledgeOf(item);
+        if (knowledge != null && knowledge.categoryRuleKey() != null
+                && !knowledge.categoryRuleKey().isBlank()) {
+            return knowledge.categoryRuleKey().trim();
+        }
+        if (item.categoryRuleKey() != null && !item.categoryRuleKey().isBlank()) {
+            return item.categoryRuleKey().trim();
+        }
+        return null;
     }
 
     private static boolean samePoi(PlanItem item, RepairCandidate candidate) {
