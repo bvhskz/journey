@@ -1,0 +1,1271 @@
+{
+  "_meta": {
+    "purpose": "B-5.2 演示数据终版：25 条全核实 POI，整合坐标/开放时段/闭馆推导/tags",
+    "builtBy": "B（陈俊铭）",
+    "rulesetVersion": "1.0.0",
+    "schemaNote": "坐标取已核实数据，缺失为 null 不编造；closedWeekdays 由开放时段缺行推导（0=周日,1=周一..6=周六）；tags 按 tag_mapping.json poiTags>categoryTags 策略",
+    "total": 25,
+    "withCoord": 18,
+    "withoutCoord": 7,
+    "highConfidence": 10,
+    "mediumConfidence": 15,
+    "noRealKeyOrInviteCode": true
+  },
+  "items": [
+    {
+      "poiKey": "chenjiaci",
+      "amapPoiId": "B00140B59N",
+      "name": "陈家祠",
+      "city": "广州",
+      "categoryRuleKey": "museum_art",
+      "lng": 113.245448,
+      "lat": 23.12715,
+      "coordSource": "demo_trip_input_snapshot.json",
+      "durationOverrideMin": 60,
+      "environmentOverride": "INDOOR",
+      "priceMin": 10,
+      "priceMax": 10,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "博物馆"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州本地宝 淡季时间",
+          "file": "poi_open_period_核实稿.csv"
+        }
+      },
+      "confidence": "MEDIUM",
+      "checkedAt": "2026-12-08",
+      "source": "https://gz.bendibao.com/edu/2010519/edu370420.shtml ; 高德POI实测typecode=140100",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "guangdong_museum",
+      "amapPoiId": "B00140U6L3",
+      "name": "广东省博物馆",
+      "city": "广州",
+      "categoryRuleKey": "museum_art",
+      "lng": 113.326369,
+      "lat": 23.114763,
+      "coordSource": "demo_trip_input_snapshot.json",
+      "durationOverrideMin": 120,
+      "environmentOverride": "INDOOR",
+      "priceMin": 0,
+      "priceMax": 0,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "博物馆"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:00",
+          "source": "广东省博物馆官网",
+          "file": "poi_open_period_核实稿.csv"
+        }
+      },
+      "confidence": "MEDIUM",
+      "checkedAt": "2026-12-08",
+      "source": "https://www.gdmuseum.org.cn/col666/list ; 高德POI实测typecode=140100",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "canton_tower",
+      "amapPoiId": "B00140WBI1",
+      "name": "广州塔",
+      "city": "广州",
+      "categoryRuleKey": "temple_tower",
+      "lng": 113.324521,
+      "lat": 23.106428,
+      "coordSource": "demo_trip_input_snapshot.json",
+      "durationOverrideMin": 90,
+      "environmentOverride": "INDOOR",
+      "priceMin": 150,
+      "priceMax": 228,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "历史建筑",
+        "宗教"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "09:30",
+          "close": "22:30",
+          "lastEntry": "22:00",
+          "source": "广州塔游玩攻略 广州本地宝",
+          "file": "poi_open_period_核实稿.csv"
+        }
+      },
+      "confidence": "MEDIUM",
+      "checkedAt": "2026-12-08",
+      "source": "https://gz.bendibao.com/tour/2014823/332933.html ; 高德POI实测typecode=110202",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "shamian",
+      "amapPoiId": "B0FFHOSSGH",
+      "name": "沙面",
+      "city": "广州",
+      "categoryRuleKey": "historic_street",
+      "lng": 113.244611,
+      "lat": 23.108002,
+      "coordSource": "demo_trip_input_snapshot.json",
+      "durationOverrideMin": 90,
+      "environmentOverride": "OUTDOOR",
+      "priceMin": 0,
+      "priceMax": 0,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "历史街区"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "同程 全天开放",
+          "file": "poi_open_period_核实稿.csv"
+        }
+      },
+      "confidence": "MEDIUM",
+      "checkedAt": "2026-12-08",
+      "source": "https://m.ly.com/scenery_2/ ; 高德POI实测typecode=190700",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "yongqingfang",
+      "amapPoiId": "B0IUPDSJHU",
+      "name": "永庆坊",
+      "city": "广州",
+      "categoryRuleKey": "historic_street",
+      "lng": 113.237495,
+      "lat": 23.114821,
+      "coordSource": "demo_trip_input_snapshot.json",
+      "durationOverrideMin": 60,
+      "environmentOverride": "OUTDOOR",
+      "priceMin": 0,
+      "priceMax": 0,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "历史街区"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "同程 全天开放 内部展馆9:00-17:30另核",
+          "file": "poi_open_period_核实稿.csv"
+        }
+      },
+      "confidence": "MEDIUM",
+      "checkedAt": "2026-12-08",
+      "source": "https://m.ctrip.com/ ; 高德POI实测typecode=110200",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "baiyunshan",
+      "amapPoiId": "B0014014AD",
+      "name": "白云山",
+      "city": "广州",
+      "categoryRuleKey": "garden_park",
+      "lng": 113.297041,
+      "lat": 23.180245,
+      "coordSource": "demo_trip_input_snapshot.json",
+      "durationOverrideMin": 180,
+      "environmentOverride": "OUTDOOR",
+      "priceMin": 5,
+      "priceMax": 5,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "自然风光"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "广州本地宝 南门/西门24小时",
+          "file": "poi_open_period_核实稿.csv"
+        }
+      },
+      "confidence": "MEDIUM",
+      "checkedAt": "2026-12-08",
+      "source": "https://www.baiyunshan.com.cn/bys/jqzn/jqzn.shtml ; 高德POI实测typecode=110202",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "nanyuewang",
+      "amapPoiId": "B00140USZS",
+      "name": "南越王博物院",
+      "city": "广州",
+      "categoryRuleKey": "museum_art",
+      "lng": 113.269853,
+      "lat": 23.126878,
+      "coordSource": "demo_trip_input_snapshot.json",
+      "durationOverrideMin": 90,
+      "environmentOverride": "INDOOR",
+      "priceMin": 0,
+      "priceMax": 10,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "博物馆"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "南越王博物院官网",
+          "file": "poi_open_period_核实稿.csv"
+        }
+      },
+      "confidence": "MEDIUM",
+      "checkedAt": "2026-12-08",
+      "source": "https://www.nywmuseum.org.cn/ ; 高德POI实测typecode=140100",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "yuexiu_park",
+      "amapPoiId": "B00140BNNF",
+      "name": "越秀公园",
+      "city": "广州",
+      "categoryRuleKey": "garden_park",
+      "lng": null,
+      "lat": null,
+      "coordSource": null,
+      "durationOverrideMin": 90,
+      "environmentOverride": "OUTDOOR",
+      "priceMin": 0,
+      "priceMax": 0,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "自然风光"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "06:00",
+          "close": "22:00",
+          "lastEntry": "21:30",
+          "source": "腾讯新闻/越秀公园 园区6:00-22:00(21:30停止入园)",
+          "file": "poi_open_period_15点.csv"
+        }
+      },
+      "confidence": "MEDIUM",
+      "checkedAt": "2026-12-10",
+      "source": "https://news.qq.com/rain/a/20260728A00X3F00 ; 高德POI实测typecode=110101",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "sun_yat_sen_memorial",
+      "amapPoiId": "B00140UFHC",
+      "name": "中山纪念堂",
+      "city": "广州",
+      "categoryRuleKey": "temple_tower",
+      "lng": null,
+      "lat": null,
+      "coordSource": null,
+      "durationOverrideMin": 60,
+      "environmentOverride": "INDOOR",
+      "priceMin": 10,
+      "priceMax": 10,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "历史建筑",
+        "宗教"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "16:45",
+          "source": "越秀区政府门户/中山纪念堂 主体建筑9:00-17:30",
+          "file": "poi_open_period_15点.csv"
+        }
+      },
+      "confidence": "MEDIUM",
+      "checkedAt": "2026-12-10",
+      "source": "https://www.yuexiu.gov.cn/zjyx/yxjd/gzjdgms/content/post_8659223.html ; 高德POI实测typecode=110204|110202",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "beijing_road",
+      "amapPoiId": "B00141RH20",
+      "name": "北京路步行街",
+      "city": "广州",
+      "categoryRuleKey": "commercial_street",
+      "lng": null,
+      "lat": null,
+      "coordSource": null,
+      "durationOverrideMin": 60,
+      "environmentOverride": "OUTDOOR",
+      "priceMin": 0,
+      "priceMax": 0,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "美食"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "高德POI实测 全天开放步行街",
+          "file": "poi_open_period_15点.csv"
+        }
+      },
+      "confidence": "MEDIUM",
+      "checkedAt": "2026-12-10",
+      "source": "高德POI实测typecode=110200 ; 全天开放步行街",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "cantonese_opera_museum",
+      "amapPoiId": "B0FFF2FCXB",
+      "name": "粤剧艺术博物馆",
+      "city": "广州",
+      "categoryRuleKey": "museum_art",
+      "lng": null,
+      "lat": null,
+      "coordSource": null,
+      "durationOverrideMin": 90,
+      "environmentOverride": "INDOOR",
+      "priceMin": 0,
+      "priceMax": 0,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "博物馆"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "09:00",
+          "close": "21:00",
+          "lastEntry": "20:30",
+          "source": "粤剧艺术博物馆公众号 9:00-21:00(20:30停止入馆)",
+          "file": "poi_open_period_15点.csv"
+        }
+      },
+      "confidence": "MEDIUM",
+      "checkedAt": "2026-12-10",
+      "source": "https://mp.weixin.qq.com/s?__biz=MzYzMTM0NDA1NA==&mid=2247539451 ; 高德POI实测typecode=140100",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "guangzhou_museum",
+      "amapPoiId": "B00140T14E",
+      "name": "广州博物馆(镇海楼展区)",
+      "city": "广州",
+      "categoryRuleKey": "museum_art",
+      "lng": null,
+      "lat": null,
+      "coordSource": null,
+      "durationOverrideMin": 60,
+      "environmentOverride": "INDOOR",
+      "priceMin": 10,
+      "priceMax": 10,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "博物馆"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州市政府门户 镇海楼展区 周一闭馆 9:00-17:30",
+          "file": "poi_open_period_15点.csv"
+        }
+      },
+      "confidence": "MEDIUM",
+      "checkedAt": "2026-12-10",
+      "source": "https://www.gz.gov.cn/zt/hcwl/ycdy/csdb/content/post_11065014.html ; 高德POI实测typecode=140200|140100",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "sacred_heart_cathedral",
+      "amapPoiId": "B00140UHIZ",
+      "name": "石室圣心大教堂",
+      "city": "广州",
+      "categoryRuleKey": "temple_tower",
+      "lng": 113.251,
+      "lat": 23.118,
+      "coordSource": "replacement_candidates.json",
+      "durationOverrideMin": 60,
+      "environmentOverride": "INDOOR",
+      "priceMin": 0,
+      "priceMax": 0,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [
+        {
+          "date": "2026-12-20",
+          "reason": "每月第三个周日全天不开放",
+          "source": "去哪儿景点说明",
+          "checked_at": "2026-12-10"
+        },
+        {
+          "date": "2027-01-17",
+          "reason": "每月第三个周日全天不开放",
+          "source": "去哪儿景点说明",
+          "checked_at": "2026-12-10"
+        },
+        {
+          "date": "2027-02-21",
+          "reason": "每月第三个周日全天不开放",
+          "source": "去哪儿景点说明",
+          "checked_at": "2026-12-10"
+        },
+        {
+          "date": "2027-03-21",
+          "reason": "每月第三个周日全天不开放",
+          "source": "去哪儿景点说明",
+          "checked_at": "2026-12-10"
+        }
+      ],
+      "tags": [
+        "历史建筑",
+        "宗教"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "13:00",
+          "close": "14:30",
+          "lastEntry": "",
+          "source": "去哪儿/同程 石室圣心大教堂分时段开放",
+          "file": "poi_open_period_15点.csv"
+        }
+      },
+      "confidence": "MEDIUM",
+      "checkedAt": "2026-12-10",
+      "source": "https://travelnews.qunar.com/ugc/guangzhou-sacred-heart-cathedral-half-day ; 高德POI实测typecode=110206",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "guangxiao_temple",
+      "amapPoiId": "B00140BAAA",
+      "name": "光孝寺",
+      "city": "广州",
+      "categoryRuleKey": "temple_tower",
+      "lng": null,
+      "lat": null,
+      "coordSource": null,
+      "durationOverrideMin": 60,
+      "environmentOverride": "OUTDOOR",
+      "priceMin": 0,
+      "priceMax": 0,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "历史建筑",
+        "宗教"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "08:30",
+          "close": "16:30",
+          "lastEntry": "",
+          "source": "同程 光孝寺 08:30-16:30",
+          "file": "poi_open_period_15点.csv"
+        }
+      },
+      "confidence": "MEDIUM",
+      "checkedAt": "2026-12-10",
+      "source": "https://m.ly.com/scenery_2/ ; 高德POI实测typecode=110205",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "zhao_shaoang_residence",
+      "amapPoiId": "B0M6VAIWB9",
+      "name": "赵少昂旧居陈列馆",
+      "city": "广州",
+      "categoryRuleKey": "museum_art",
+      "lng": null,
+      "lat": null,
+      "coordSource": null,
+      "durationOverrideMin": 45,
+      "environmentOverride": "INDOOR",
+      "priceMin": 0,
+      "priceMax": 0,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "博物馆"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "14:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "荔湾区博物馆公众号 赵少昂旧居陈列馆 9:30-12:00/14:00-17:30",
+          "file": "poi_open_period_15点.csv"
+        }
+      },
+      "confidence": "MEDIUM",
+      "checkedAt": "2026-12-10",
+      "source": "https://mp.weixin.qq.com/s?__biz=MzYzMTM0NDA1NA==&mid=2247539451 ; 高德POI实测typecode=110200 ; 午休分段场馆",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "gd_art_museum",
+      "amapPoiId": "B00140BDXJ",
+      "name": "广东美术馆",
+      "city": "广州",
+      "categoryRuleKey": "museum_art",
+      "lng": 113.307228,
+      "lat": 23.10795,
+      "coordSource": "phase3_amap_samples.json",
+      "durationOverrideMin": 120,
+      "environmentOverride": "INDOOR",
+      "priceMin": null,
+      "priceMax": null,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "博物馆"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:30",
+          "source": "广东美术馆官网参观指南：周二至周日9:00-17:00(16:30停止入场)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        }
+      },
+      "confidence": "HIGH",
+      "checkedAt": "2026-12-11",
+      "source": "高德POI实测 typecode=140400 type=科教文化服务;美术馆;美术馆 address=二沙岛烟雨路38号 ; 采集于 2026-12-11 ; 价格未核实留空（DB null）",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "yuyin_shanfang",
+      "amapPoiId": "B00140UOK2",
+      "name": "余荫山房",
+      "city": "广州",
+      "categoryRuleKey": "garden_park",
+      "lng": 113.395709,
+      "lat": 23.011378,
+      "coordSource": "phase3_amap_samples.json",
+      "durationOverrideMin": 90,
+      "environmentOverride": "OUTDOOR",
+      "priceMin": 18,
+      "priceMax": 18,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "自然风光"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "08:00",
+          "close": "18:00",
+          "lastEntry": "17:00",
+          "source": "余荫山房官网游览须知：8:00-18:00全年，17:00停止售票入园",
+          "file": "poi_open_period_v3.csv"
+        }
+      },
+      "confidence": "HIGH",
+      "checkedAt": "2026-12-11",
+      "source": "高德POI实测 typecode=110202 type=风景名胜;风景名胜;国家级景点 address=南村北大街 ; 采集于 2026-12-11 ; 价格：余荫山房官网游览须知 全票18元 核于2026-12-11",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "liurong_temple",
+      "amapPoiId": "B00140U00B",
+      "name": "六榕寺",
+      "city": "广州",
+      "categoryRuleKey": "temple_tower",
+      "lng": 113.260083,
+      "lat": 23.127887,
+      "coordSource": "phase3_amap_samples.json",
+      "durationOverrideMin": 45,
+      "environmentOverride": "OUTDOOR",
+      "priceMin": 0,
+      "priceMax": 0,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "历史建筑",
+        "宗教"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "08:00",
+          "close": "16:30",
+          "lastEntry": "16:00",
+          "source": "广州市越秀区政府参观指引：8:00-16:30；2026越秀发布：16:00停止入园",
+          "file": "poi_open_period_v3.csv"
+        }
+      },
+      "confidence": "HIGH",
+      "checkedAt": "2026-12-11",
+      "source": "高德POI实测 typecode=110205 type=风景名胜;风景名胜;寺庙道观 address=六榕路87号 ; 采集于 2026-12-11 ; 价格：广州市越秀区政府参观指引 门票免费 核于2026-12-11",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "shangxiajiu",
+      "amapPoiId": "B0LKDCNQKT",
+      "name": "上下九步行街",
+      "city": "广州",
+      "categoryRuleKey": "historic_street",
+      "lng": 113.246848,
+      "lat": 23.114017,
+      "coordSource": "phase3_amap_samples.json",
+      "durationOverrideMin": 90,
+      "environmentOverride": "OUTDOOR",
+      "priceMin": 0,
+      "priceMax": 0,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "历史街区"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "上下九步行街景点资料：全天开放、免费",
+          "file": "poi_open_period_v3.csv"
+        }
+      },
+      "confidence": "HIGH",
+      "checkedAt": "2026-12-11",
+      "source": "高德POI实测 typecode=190301 type=地名地址信息;交通地名;道路名 address=荔湾区 ; 采集于 2026-12-11 ; 价格：上下九步行街景点资料 门票免费全天开放 核于2026-12-11",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "lizhiwan",
+      "amapPoiId": "B00141SCP5",
+      "name": "荔枝湾",
+      "city": "广州",
+      "categoryRuleKey": "historic_street",
+      "lng": 113.235137,
+      "lat": 23.119583,
+      "coordSource": "phase3_amap_samples.json",
+      "durationOverrideMin": 90,
+      "environmentOverride": "OUTDOOR",
+      "priceMin": 0,
+      "priceMax": 0,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "历史街区"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "荔枝湾涌景点资料：全年全天开放；大戏台演出另计",
+          "file": "poi_open_period_v3.csv"
+        }
+      },
+      "confidence": "HIGH",
+      "checkedAt": "2026-12-11",
+      "source": "高德POI实测 typecode=080603 type=体育休闲服务;影剧院;剧场 address=龙津西路155号荔湾湖公园(东南角) ; 采集于 2026-12-11 ; 价格：荔枝湾涌景点资料 免费入场 核于2026-12-11",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "huangpu_military",
+      "amapPoiId": "B001408FD2",
+      "name": "黄埔军校旧址",
+      "city": "广州",
+      "categoryRuleKey": "museum_art",
+      "lng": 113.42471,
+      "lat": 23.086062,
+      "coordSource": "phase3_amap_samples.json",
+      "durationOverrideMin": 120,
+      "environmentOverride": "INDOOR",
+      "priceMin": null,
+      "priceMax": null,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "博物馆"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "09:00",
+          "close": "17:00",
+          "lastEntry": "16:30",
+          "source": "黄埔军校旧址纪念馆官网：周二至周日9:00-17:00(16:30停止入馆)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        }
+      },
+      "confidence": "HIGH",
+      "checkedAt": "2026-12-11",
+      "source": "高德POI实测 typecode=110204 type=风景名胜;风景名胜;纪念馆 address=军校路170号大院 ; 采集于 2026-12-11 ; 价格未核实留空（DB null）",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "liuhua_park",
+      "amapPoiId": "B00140UFB8",
+      "name": "流花湖公园",
+      "city": "广州",
+      "categoryRuleKey": "garden_park",
+      "lng": 113.251095,
+      "lat": 23.137289,
+      "coordSource": "phase3_amap_samples.json",
+      "durationOverrideMin": 90,
+      "environmentOverride": "OUTDOOR",
+      "priceMin": 0,
+      "priceMax": 0,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "自然风光"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "06:00",
+          "close": "22:00",
+          "lastEntry": "",
+          "source": "广州文旅/南方+：流花湖公园每日6:00-22:00，免费",
+          "file": "poi_open_period_v3.csv"
+        }
+      },
+      "confidence": "HIGH",
+      "checkedAt": "2026-12-11",
+      "source": "高德POI实测 typecode=110101 type=风景名胜;公园广场;公园 address=东风西路163号 ; 采集于 2026-12-11 ; 价格：广州文旅/南方+ 公园免费 核于2026-12-11",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "haixinsha",
+      "amapPoiId": "B00140W60B",
+      "name": "海心沙",
+      "city": "广州",
+      "categoryRuleKey": "garden_park",
+      "lng": 113.325151,
+      "lat": 23.111694,
+      "coordSource": "phase3_amap_samples.json",
+      "durationOverrideMin": 90,
+      "environmentOverride": "OUTDOOR",
+      "priceMin": 0,
+      "priceMax": 0,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "自然风光"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "07:00",
+          "close": "23:00",
+          "lastEntry": "",
+          "source": "海心沙亚运公园景点资料：07:00-23:00，免费入场",
+          "file": "poi_open_period_v3.csv"
+        }
+      },
+      "confidence": "HIGH",
+      "checkedAt": "2026-12-11",
+      "source": "高德POI实测 typecode=110101 type=风景名胜;公园广场;公园 address=临江大道(海心沙地铁站A口步行380米) ; 采集于 2026-12-11 ; 价格：海心沙亚运公园景点资料 免费入场 核于2026-12-11",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "gz_art_museum",
+      "amapPoiId": "B0FFKIQ1AR",
+      "name": "广州艺术博物院",
+      "city": "广州",
+      "categoryRuleKey": "museum_art",
+      "lng": 113.326168,
+      "lat": 23.101076,
+      "coordSource": "phase3_amap_samples.json",
+      "durationOverrideMin": 120,
+      "environmentOverride": "INDOOR",
+      "priceMin": null,
+      "priceMax": null,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "博物馆"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "09:00",
+          "close": "17:30",
+          "lastEntry": "17:00",
+          "source": "广州艺术博物院官网：周二至周日9:00-17:30(17:00停止入场)，周一闭馆",
+          "file": "poi_open_period_v3.csv"
+        }
+      },
+      "confidence": "HIGH",
+      "checkedAt": "2026-12-11",
+      "source": "高德POI实测 typecode=140100 type=科教文化服务;博物馆;博物馆 address=艺苑路198号(赤岗塔地铁站B口步行140米) ; 采集于 2026-12-11 ; 价格未核实留空（DB null）",
+      "rulesetVersion": "1.0.0"
+    },
+    {
+      "poiKey": "xinhepuj",
+      "amapPoiId": "B0IBSSLU04",
+      "name": "新河浦历史街区",
+      "city": "广州",
+      "categoryRuleKey": "historic_street",
+      "lng": 113.297486,
+      "lat": 23.120275,
+      "coordSource": "phase3_amap_samples.json",
+      "durationOverrideMin": 90,
+      "environmentOverride": "OUTDOOR",
+      "priceMin": 0,
+      "priceMax": 0,
+      "closedWeekdays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "closedWeekdaysCn": [
+        "周日",
+        "周一",
+        "周二",
+        "周三",
+        "周四",
+        "周五",
+        "周六"
+      ],
+      "closedDatesJson": [],
+      "tags": [
+        "历史街区"
+      ],
+      "openPeriods": {
+        "7": {
+          "open": "00:00",
+          "close": "23:59",
+          "lastEntry": "",
+          "source": "新河浦历史文化街区景点资料：24小时全年无休、免费",
+          "file": "poi_open_period_v3.csv"
+        }
+      },
+      "confidence": "HIGH",
+      "checkedAt": "2026-12-11",
+      "source": "高德POI实测 typecode=110200 type=风景名胜;风景名胜;风景名胜 address=新河浦路 ; 采集于 2026-12-11 ; 价格：新河浦历史街区景点资料 免费入场 核于2026-12-11",
+      "rulesetVersion": "1.0.0"
+    }
+  ]
+}

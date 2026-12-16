@@ -1,0 +1,110 @@
+{
+  "_meta": {
+    "purpose": "B-5.2 静态地图兜底素材清单与 C 端接入约定（契约 v5 static-map 失败降级）",
+    "builtBy": "B（陈俊铭）",
+    "noKey": true,
+    "keyNote": "素材为离线 SVG 示意图，不含高德 Key、邀请码或带 Key 的 URL；Key 只在后端服务端使用"
+  },
+  "contractRef": "GET /api/trips/{id}/static-map?runId={runId}&dayNo={dayNo} 成功返回 image/png；失败（40401）由前端降级到本兜底素材",
+  "publicPathBase": "/demo/",
+  "files": [
+    {
+      "dayNo": 1,
+      "path": "/demo/static-map-day1.svg",
+      "file": "frontend/public/demo/static-map-day1.svg"
+    },
+    {
+      "dayNo": 2,
+      "path": "/demo/static-map-day2.svg",
+      "file": "frontend/public/demo/static-map-day2.svg"
+    }
+  ],
+  "usageForC": "<img src=\"/demo/static-map-dayN.svg\" alt=\"地图暂不可用\" />（N=1/2；static-map 接口失败或 Key 未配置时降级显示）",
+  "bbox": {
+    "minLng": 113.229495,
+    "maxLng": 113.334369,
+    "minLat": 23.098428,
+    "maxLat": 23.188245
+  },
+  "demoPoints": {
+    "1": [
+      {
+        "orderNo": 1,
+        "amapPoiId": "B00140B59N",
+        "name": "陈家祠",
+        "lng": 113.245448,
+        "lat": 23.12715,
+        "requestedStartTime": "10:30",
+        "mustVisit": true,
+        "fixedBooking": false
+      },
+      {
+        "orderNo": 2,
+        "amapPoiId": "B0IUPDSJHU",
+        "name": "永庆坊",
+        "lng": 113.237495,
+        "lat": 23.114821,
+        "requestedStartTime": null,
+        "mustVisit": false,
+        "fixedBooking": false
+      },
+      {
+        "orderNo": 3,
+        "amapPoiId": "B0FFHOSSGH",
+        "name": "沙面",
+        "lng": 113.244611,
+        "lat": 23.108002,
+        "requestedStartTime": null,
+        "mustVisit": false,
+        "fixedBooking": false
+      },
+      {
+        "orderNo": 4,
+        "amapPoiId": "B00140WBI1",
+        "name": "广州塔",
+        "lng": 113.324521,
+        "lat": 23.106428,
+        "requestedStartTime": "16:00",
+        "mustVisit": true,
+        "fixedBooking": true
+      }
+    ],
+    "2": [
+      {
+        "orderNo": 1,
+        "amapPoiId": "B00140U6L3",
+        "name": "广东省博物馆",
+        "lng": 113.326369,
+        "lat": 23.114763,
+        "requestedStartTime": "09:30",
+        "mustVisit": true,
+        "fixedBooking": false
+      },
+      {
+        "orderNo": 2,
+        "amapPoiId": "B00140USZS",
+        "name": "南越王博物院",
+        "lng": 113.269853,
+        "lat": 23.126878,
+        "requestedStartTime": null,
+        "mustVisit": false,
+        "fixedBooking": false
+      },
+      {
+        "orderNo": 3,
+        "amapPoiId": "B0014014AD",
+        "name": "白云山",
+        "lng": 113.297041,
+        "lat": 23.180245,
+        "requestedStartTime": null,
+        "mustVisit": false,
+        "fixedBooking": false
+      }
+    ]
+  },
+  "demoRunHint": {
+    "runId": "以演示实际 runId 为准（动态）",
+    "dayNoRange": "1-2",
+    "note": "兜底素材按 dayNo 对应；runId 缺省由契约取最近一次运行"
+  }
+}
