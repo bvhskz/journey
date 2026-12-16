@@ -284,18 +284,31 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
     }
 
     /**
+     * 显式宽高、无标点：与 D 侧同签名重载对齐，避免合并冲突（B-5.2 复审 5.3）。
+     */
+    public byte[] staticMapPng(double lng, double lat, int zoom, int width, int height) {
+        return staticMapPng(lng, lat, zoom, width, height, List.of(), false);
+    }
+
+    /**
      * B-5.2 返修：支持显式宽高 + 当天点位标点与顺序连线（规划确认统一 800×560）。
      *
-     * <p>高德静态图 size 为 {@code 宽x高}，本重载按传入宽高如实请求，不再把 size 当正方形。
-     * markers 按列表顺序编号 1..N（对应当天 item 的 orderNo），格式为
-     * {@code large,1:lng,lat|large,2:lng,lat}；drawPath=true 时追加 {@code path} 参数
-     * 按同样顺序连线，便于肉眼辨认绕行。四参 {@link #staticMapPng(double, double, int, int)}
-     * 保持原行为（正方形、无标点/连线）。Key 仅出现在服务端请求参数中，不进代理路径。
+     * <p><b>参数格式按高德静态图官方文档（lbs.amap.com/api/webservice/guide/api/staticmaps）核对：</b>
+     * <ul>
+     *   <li>{@code size=宽*高}（星号，非 x），最大 1024*1024；</li>
+     *   <li>{@code markers=large,,N:lng,lat|...}——样式段为 size,color,label 三段，
+     *       color 留空、label 用 orderNo（1..9 单字符），点间用 {@code |} 分隔；</li>
+     *   <li>{@code paths=5,0x0000FF,1,,:lng,lat;lng,lat}——参数名为复数 paths，
+     *       样式段为 weight,color,transparency,fillcolor,fillTransparency，点间用 {@code ;}；</li>
+     *   <li>单点（含 C03 一日游）不发送 paths——连线无意义且高德要求至少 2 点。</li>
+     * </ul>
+     * 四参 {@link #staticMapPng(double, double, int, int)} 保持正方形、无标点/连线语义；
+     * Key 仅出现在服务端请求参数中，不进代理路径。
      *
      * @param width  图宽（px，1–1024）
      * @param height 图高（px，1–1024）
      * @param markers 当天点位，顺序即 orderNo；可为 {@code List.of()} 表示不标点
-     * @param drawPath 是否按 markers 顺序连线
+     * @param drawPath 是否按 markers 顺序连线（仅 points≥2 时生效）
      */
     public byte[] staticMapPng(double lng, double lat, int zoom,
                                int width, int height,
@@ -305,7 +318,7 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
         Map<String, String> params = new LinkedHashMap<>();
         params.put("location", String.format(Locale.ROOT, "%.6f,%.6f", lng, lat));
         params.put("zoom", String.valueOf(zoom));
-        params.put("size", width + "x" + height);
+        params.put("size", width + "*" + height);
         List<MapPoint> points = markers == null ? List.of() : markers;
         if (!points.isEmpty()) {
             StringBuilder sb = new StringBuilder();
@@ -318,12 +331,13 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
                     sb.append('|');
                     path.append(';');
                 }
-                sb.append("large,").append(i + 1).append(':').append(ll);
+                sb.append("large,,").append(i + 1).append(':').append(ll);
                 path.append(ll);
             }
             params.put("markers", sb.toString());
-            if (drawPath) {
-                params.put("path", path.toString());
+            // 单点（C03）不发 path；≥2 点才连线，避免高德对单点折线报错
+            if (drawPath && points.size() >= 2) {
+                params.put("paths", "5,0x0000FF,1,,:" + path);
             }
         }
         params.put("key", apiKey);

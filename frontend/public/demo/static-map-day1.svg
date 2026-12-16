@@ -28,6 +28,6 @@
 <text x="695.2" y="439.9" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">4</text>
 <text x="715.2" y="422.9" text-anchor="start" font-size="14" fill="#111">4. 广州塔</text>
 <text x="715.2" y="438.9" text-anchor="start" font-size="11" fill="#666">16:00 必去 / 固定预约</text>
-<text x="70" y="520" font-size="12" fill="#555">序号=行程顺序；虚线=游览顺序；★必去项；本图仅作接口失败时的演示兜底。</text>
+<text x="70" y="520" font-size="12" fill="#555">序号=行程顺序；虚线=游览顺序；★必去项；固定预约项；本图仅作接口失败时的演示兜底。</text>
 <text x="70" y="540" font-size="11" fill="#888">bbox: lng [113.2295,113.3344] lat [23.0984,23.1882] · B-5.2</text>
 </svg>

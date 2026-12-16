@@ -41,96 +41,42 @@
           "close": "17:30",
           "lastEntry": "17:00",
           "source": "广州本地宝 淡季时间",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:30",
-              "lastEntry": "17:00",
-              "source": "广州本地宝 淡季时间",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "3": {
           "open": "09:00",
           "close": "17:30",
           "lastEntry": "17:00",
           "source": "广州本地宝 淡季时间",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:30",
-              "lastEntry": "17:00",
-              "source": "广州本地宝 淡季时间",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "4": {
           "open": "09:00",
           "close": "17:30",
           "lastEntry": "17:00",
           "source": "广州本地宝 淡季时间",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:30",
-              "lastEntry": "17:00",
-              "source": "广州本地宝 淡季时间",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "5": {
           "open": "09:00",
           "close": "17:30",
           "lastEntry": "17:00",
           "source": "广州本地宝 淡季时间",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:30",
-              "lastEntry": "17:00",
-              "source": "广州本地宝 淡季时间",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "6": {
           "open": "09:00",
           "close": "17:30",
           "lastEntry": "17:00",
           "source": "广州本地宝 淡季时间",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:30",
-              "lastEntry": "17:00",
-              "source": "广州本地宝 淡季时间",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "7": {
           "open": "09:00",
           "close": "17:30",
           "lastEntry": "17:00",
           "source": "广州本地宝 淡季时间",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:30",
-              "lastEntry": "17:00",
-              "source": "广州本地宝 淡季时间",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         }
       },
       "confidence": "MEDIUM",
@@ -167,96 +113,42 @@
           "close": "17:00",
           "lastEntry": "16:00",
           "source": "广东省博物馆官网",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:00",
-              "lastEntry": "16:00",
-              "source": "广东省博物馆官网",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "3": {
           "open": "09:00",
           "close": "17:00",
           "lastEntry": "16:00",
           "source": "广东省博物馆官网",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:00",
-              "lastEntry": "16:00",
-              "source": "广东省博物馆官网",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "4": {
           "open": "09:00",
           "close": "17:00",
           "lastEntry": "16:00",
           "source": "广东省博物馆官网",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:00",
-              "lastEntry": "16:00",
-              "source": "广东省博物馆官网",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "5": {
           "open": "09:00",
           "close": "17:00",
           "lastEntry": "16:00",
           "source": "广东省博物馆官网",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:00",
-              "lastEntry": "16:00",
-              "source": "广东省博物馆官网",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "6": {
           "open": "09:00",
           "close": "17:00",
           "lastEntry": "16:00",
           "source": "广东省博物馆官网",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:00",
-              "lastEntry": "16:00",
-              "source": "广东省博物馆官网",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "7": {
           "open": "09:00",
           "close": "17:00",
           "lastEntry": "16:00",
           "source": "广东省博物馆官网",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:00",
-              "lastEntry": "16:00",
-              "source": "广东省博物馆官网",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         }
       },
       "confidence": "MEDIUM",
@@ -290,112 +182,49 @@
           "close": "22:30",
           "lastEntry": "22:00",
           "source": "广州塔游玩攻略 广州本地宝",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:30",
-              "close": "22:30",
-              "lastEntry": "22:00",
-              "source": "广州塔游玩攻略 广州本地宝",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "2": {
           "open": "09:30",
           "close": "22:30",
           "lastEntry": "22:00",
           "source": "广州塔游玩攻略 广州本地宝",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:30",
-              "close": "22:30",
-              "lastEntry": "22:00",
-              "source": "广州塔游玩攻略 广州本地宝",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "3": {
           "open": "09:30",
           "close": "22:30",
           "lastEntry": "22:00",
           "source": "广州塔游玩攻略 广州本地宝",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:30",
-              "close": "22:30",
-              "lastEntry": "22:00",
-              "source": "广州塔游玩攻略 广州本地宝",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "4": {
           "open": "09:30",
           "close": "22:30",
           "lastEntry": "22:00",
           "source": "广州塔游玩攻略 广州本地宝",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:30",
-              "close": "22:30",
-              "lastEntry": "22:00",
-              "source": "广州塔游玩攻略 广州本地宝",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "5": {
           "open": "09:30",
           "close": "22:30",
           "lastEntry": "22:00",
           "source": "广州塔游玩攻略 广州本地宝",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:30",
-              "close": "22:30",
-              "lastEntry": "22:00",
-              "source": "广州塔游玩攻略 广州本地宝",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "6": {
           "open": "09:30",
           "close": "22:30",
           "lastEntry": "22:00",
           "source": "广州塔游玩攻略 广州本地宝",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:30",
-              "close": "22:30",
-              "lastEntry": "22:00",
-              "source": "广州塔游玩攻略 广州本地宝",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "7": {
           "open": "09:30",
           "close": "22:30",
           "lastEntry": "22:00",
           "source": "广州塔游玩攻略 广州本地宝",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:30",
-              "close": "22:30",
-              "lastEntry": "22:00",
-              "source": "广州塔游玩攻略 广州本地宝",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         }
       },
       "confidence": "MEDIUM",
@@ -428,112 +257,49 @@
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "同程 全天开放",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "2": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "同程 全天开放",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "3": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "同程 全天开放",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "4": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "同程 全天开放",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "5": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "同程 全天开放",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "6": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "同程 全天开放",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "7": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "同程 全天开放",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         }
       },
       "confidence": "MEDIUM",
@@ -566,112 +332,49 @@
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放 内部展馆9:00-17:30另核",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "同程 全天开放 内部展馆9:00-17:30另核",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "2": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放 内部展馆9:00-17:30另核",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "同程 全天开放 内部展馆9:00-17:30另核",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "3": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放 内部展馆9:00-17:30另核",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "同程 全天开放 内部展馆9:00-17:30另核",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "4": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放 内部展馆9:00-17:30另核",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "同程 全天开放 内部展馆9:00-17:30另核",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "5": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放 内部展馆9:00-17:30另核",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "同程 全天开放 内部展馆9:00-17:30另核",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "6": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放 内部展馆9:00-17:30另核",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "同程 全天开放 内部展馆9:00-17:30另核",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "7": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "同程 全天开放 内部展馆9:00-17:30另核",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "同程 全天开放 内部展馆9:00-17:30另核",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         }
       },
       "confidence": "MEDIUM",
@@ -704,112 +407,49 @@
           "close": "23:59",
           "lastEntry": "",
           "source": "广州本地宝 南门/西门24小时",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "广州本地宝 南门/西门24小时",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "2": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "广州本地宝 南门/西门24小时",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "广州本地宝 南门/西门24小时",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "3": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "广州本地宝 南门/西门24小时",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "广州本地宝 南门/西门24小时",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "4": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "广州本地宝 南门/西门24小时",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "广州本地宝 南门/西门24小时",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "5": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "广州本地宝 南门/西门24小时",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "广州本地宝 南门/西门24小时",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "6": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "广州本地宝 南门/西门24小时",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "广州本地宝 南门/西门24小时",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "7": {
           "open": "00:00",
           "close": "23:59",
           "lastEntry": "",
           "source": "广州本地宝 南门/西门24小时",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "00:00",
-              "close": "23:59",
-              "lastEntry": "",
-              "source": "广州本地宝 南门/西门24小时",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         }
       },
       "confidence": "MEDIUM",
@@ -846,96 +486,42 @@
           "close": "17:30",
           "lastEntry": "17:00",
           "source": "南越王博物院官网",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:30",
-              "lastEntry": "17:00",
-              "source": "南越王博物院官网",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "3": {
           "open": "09:00",
           "close": "17:30",
           "lastEntry": "17:00",
           "source": "南越王博物院官网",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:30",
-              "lastEntry": "17:00",
-              "source": "南越王博物院官网",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "4": {
           "open": "09:00",
           "close": "17:30",
           "lastEntry": "17:00",
           "source": "南越王博物院官网",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:30",
-              "lastEntry": "17:00",
-              "source": "南越王博物院官网",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "5": {
           "open": "09:00",
           "close": "17:30",
           "lastEntry": "17:00",
           "source": "南越王博物院官网",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:30",
-              "lastEntry": "17:00",
-              "source": "南越王博物院官网",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "6": {
           "open": "09:00",
           "close": "17:30",
           "lastEntry": "17:00",
           "source": "南越王博物院官网",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:30",
-              "lastEntry": "17:00",
-              "source": "南越王博物院官网",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         },
         "7": {
           "open": "09:00",
           "close": "17:30",
           "lastEntry": "17:00",
           "source": "南越王博物院官网",
-          "file": "poi_open_period_15点.csv",
-          "extraSessions": [
-            {
-              "open": "09:00",
-              "close": "17:30",
-              "lastEntry": "17:00",
-              "source": "南越王博物院官网",
-              "file": "poi_open_period_核实稿.csv"
-            }
-          ]
+          "file": "poi_open_period_15点.csv"
         }
       },
       "confidence": "MEDIUM",

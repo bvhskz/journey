@@ -127,8 +127,8 @@
         "name": "石室圣心大教堂",
         "lng": 113.251,
         "lat": 23.118,
-        "requestedStartTime": "10:00",
-        "mustVisit": true,
+        "requestedStartTime": "12:30",
+        "mustVisit": false,
         "fixedBooking": false
       }
     ]

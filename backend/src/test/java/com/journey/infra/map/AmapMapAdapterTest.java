@@ -342,7 +342,7 @@ class AmapMapAdapterTest {
         assertThat(receivedPaths).containsExactly("/v3/staticmap");
         // Key 出现在发往高德的服务端请求中，但绝不在返回值里
         assertThat(receivedQueries.get(0)).containsEntry("key", "secret")
-                .containsEntry("size", "400x400")
+                .containsEntry("size", "400*400")
                 .containsEntry("location", "113.245448,23.127150");
         assertThat(png).doesNotContain("secret".getBytes(StandardCharsets.UTF_8));
     }
@@ -371,11 +371,11 @@ class AmapMapAdapterTest {
         assertThat(receivedPaths).containsExactly("/v3/staticmap");
         Map<String, String> q = receivedQueries.get(0);
         assertThat(q)
-                .containsEntry("size", "800x560")
+                .containsEntry("size", "800*560")
                 .containsEntry("markers",
-                        "large,1:113.251000,23.118000|large,2:113.260000,23.127000|large,3:113.270000,23.130000")
-                .containsEntry("path",
-                        "113.251000,23.118000;113.260000,23.127000;113.270000,23.130000")
+                        "large,,1:113.251000,23.118000|large,,2:113.260000,23.127000|large,,3:113.270000,23.130000")
+                .containsEntry("paths",
+                        "5,0x0000FF,1,,:113.251000,23.118000;113.260000,23.127000;113.270000,23.130000")
                 .containsEntry("key", "secret");
         // Key 只在服务端请求；返回图片字节不含 Key
         assertThat(png).doesNotContain("secret".getBytes(StandardCharsets.UTF_8));
@@ -387,8 +387,21 @@ class AmapMapAdapterTest {
         adapter("k").staticMapPng(113.26, 23.12, 15, 800, 560,
                 List.of(new MapPoint(113.251000, 23.118000)), false);
         Map<String, String> q = receivedQueries.get(0);
-        assertThat(q).containsEntry("size", "800x560").containsEntry("markers", "large,1:113.251000,23.118000");
-        assertThat(q).doesNotContainKey("path");
+        assertThat(q).containsEntry("size", "800*560")
+                .containsEntry("markers", "large,,1:113.251000,23.118000");
+        assertThat(q).doesNotContainKey("paths");
+    }
+
+    @Test
+    void staticMapPngSinglePointNeverSendsPathEvenWhenDrawPathTrue() {
+        // C03 一日游单点：即使 drawPath=true 也不发送 paths（高德要求至少 2 点连线）
+        rawBytes = new byte[]{1, 2, 3};
+        adapter("k").staticMapPng(113.251, 23.118, 15, 800, 560,
+                List.of(new MapPoint(113.251000, 23.118000)), true);
+        Map<String, String> q = receivedQueries.get(0);
+        assertThat(q).containsEntry("size", "800*560")
+                .containsEntry("markers", "large,,1:113.251000,23.118000");
+        assertThat(q).doesNotContainKey("paths");
     }
 
     @Test

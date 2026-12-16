@@ -111,9 +111,15 @@ def collect_open_periods() -> dict[str, dict]:
 
     closedWeekdays = 1..7 中无开放行的天。同一 poi_key 一天可能有多个时段
     （如石室圣心 09:00-11:00 / 15:00-17:00），按 weekday 归并保留全部时段。
+
+    P1-2 返修：三个来源按优先级合并（15点 > v3 > 核实稿）。核实稿.csv 是
+    15点.csv 的旧日期副本（2026-12-08，46 行 / 7 个演示点），按
+    (open, close, lastEntry) 三元组逐 (poi_key, weekday) 去重，只作缺项补充，
+    避免同一时段被重复落入 extraSessions（评审计 46 条重复）。
     """
     buckets: dict[str, set[int]] = {}
     detail: dict[str, dict[int, list]] = {}
+    seen: dict[str, dict[int, set[tuple]]] = {}
     for fn in ("poi_open_period_15点.csv", "poi_open_period_v3.csv", "poi_open_period_核实稿.csv"):
         for r in read_csv(fn):
             key = r["poi_key"]
@@ -127,7 +133,15 @@ def collect_open_periods() -> dict[str, dict]:
             if key not in buckets:
                 buckets[key] = set()
                 detail[key] = {}
+                seen[key] = {}
             buckets[key].add(wd)
+            # P1-2：按 (open, close, lastEntry) 去重；来源优先级由文件顺序保证
+            # （15点 > v3 > 核实稿），重复行只保留首次出现的权威来源。
+            dedup_key = (r["open_time"], r["close_time"], r["last_entry_time"])
+            day_seen = seen[key].setdefault(wd, set())
+            if dedup_key in day_seen:
+                continue
+            day_seen.add(dedup_key)
             row = {
                 "open": r["open_time"],
                 "close": r["close_time"],
@@ -327,16 +341,23 @@ def main():
             "mustVisit": it.get("mustVisit", False),
             "fixedBooking": it.get("fixedBooking", False),
         })
-    # C03 一日游（石室圣心）：规划确认需要 Day1 兜底素材，坐标取终版实测点
+    # C03 一日游（石室圣心）：P2-1 返修——字段一律取 violation_samples.json 的
+    # C03_LUNCH_SEGMENT 场景真实值（requestedStartTime=12:30 / mustVisit=false /
+    # fixedBooking=false），不再硬编码，避免兜底素材与演示输入口径不一致。
+    c03_case = next(
+        (c for c in load_json("violation_samples.json")["cases"]
+         if c.get("caseId") == "C03_LUNCH_SEGMENT"), None)
+    assert c03_case is not None, "缺 C03_LUNCH_SEGMENT 场景"
+    c03_src = c03_case["trip_input"]["items"][0]
     c03_point = {
-        "orderNo": 1,
-        "amapPoiId": "B00140UHIZ",
-        "name": "石室圣心大教堂",
-        "lng": 113.251,
-        "lat": 23.118,
-        "requestedStartTime": "10:00",
-        "mustVisit": True,
-        "fixedBooking": False,
+        "orderNo": c03_src["orderNo"],
+        "amapPoiId": c03_src["amapPoiId"],
+        "name": c03_src["poiName"],
+        "lng": c03_src["lng"],
+        "lat": c03_src["lat"],
+        "requestedStartTime": c03_src["requestedStartTime"],
+        "mustVisit": c03_src.get("mustVisit", False),
+        "fixedBooking": c03_src.get("fixedBooking", False),
     }
     by_day_c03 = {1: [c03_point]}
 
@@ -471,8 +492,14 @@ def render_svg(day_no: int, points: list, bbox: dict,
             flags.append("固定预约")
         sub = " / ".join(flags)
         parts.append(f'<text x="{lx:.1f}" y="{y+4:.1f}" text-anchor="{anchor}" font-size="11" fill="#666">{t} {sub}</text>')
-    # 图例/脚注
-    parts.append(f'<text x="{pad_l}" y="{H-40}" font-size="12" fill="#555">序号=行程顺序；虚线=游览顺序；★必去项；本图仅作接口失败时的演示兜底。</text>')
+    # 图例/脚注（仅在确有必去项时列出该图例，避免 C03 单点非必去素材出现不存在的图例）
+    legend = "序号=行程顺序；虚线=游览顺序；"
+    if any(p.get("mustVisit") for _, _, p in pts):
+        legend += "★必去项；"
+    if any(p.get("fixedBooking") for _, _, p in pts):
+        legend += "固定预约项；"
+    legend += "本图仅作接口失败时的演示兜底。"
+    parts.append(f'<text x="{pad_l}" y="{H-40}" font-size="12" fill="#555">{legend}</text>')
     parts.append(f'<text x="{pad_l}" y="{H-20}" font-size="11" fill="#888">bbox: lng [{x0:.4f},{x1:.4f}] lat [{y0:.4f},{y1:.4f}] · B-5.2</text>')
     parts.append('</svg>')
     return "\n".join(parts) + "\n"

@@ -6,7 +6,8 @@ CI job: data-backtest 增加一步运行本脚本。
 校验：
   1. 生成器幂等（重跑到临时目录比对 md5）
   2. 终版知识库 25 条 / 演示 7 点坐标齐全 / 无 Key
-  3. 开放时段/闭馆日逐 POI 对拍源 CSV（ISO 1..7），拦截全闭馆/单日退化（P0-1 返修）
+  3. 开放时段/闭馆日逐 POI 对拍源 CSV（ISO 1..7），拦截全闭馆/单日退化（P0-1 返修）；
+     时段多重集逐 (poi,weekday) 对拍 + 禁止重复会话（P1-2 返修，拦截核实稿旧副本 46 条重复）
   4. 终审结论 25 条全覆盖 / findings 固化
   5. 静态兜底素材 day1/day2/C03 三张 SVG 存在且路径与 manifest 一致、标签不越界
 """
@@ -64,7 +65,10 @@ def main():
     # 3. 开放时段/闭馆日逐 POI 对拍源 CSV（P0-1 返修：ISO 1..7，禁止退化形态）
     import collections
     src_days: dict[str, set[int]] = collections.defaultdict(set)
-    src_rows: dict[str, int] = collections.Counter()
+    # P1-2 返修：按来源优先级 + (open,close,lastEntry) 去重构建规范时段多重集，
+    # 与终版 JSON 的 periods+extraSessions 逐 (poi,weekday) 对拍，拦截重复会话。
+    src_sessions: dict[tuple[str, int], list[tuple[str, str, str]]] = collections.defaultdict(list)
+    seen_sessions: dict[tuple[str, int], set[tuple[str, str, str]]] = collections.defaultdict(set)
     for fn in ("poi_open_period_15点.csv", "poi_open_period_v3.csv", "poi_open_period_核实稿.csv"):
         with (DATA / fn).open(encoding="utf-8-sig", newline="") as fh:
             for r in csv.DictReader(fh):
@@ -74,7 +78,11 @@ def main():
                     continue
                 if 1 <= wd <= 7:
                     src_days[r["poi_key"]].add(wd)
-                    src_rows[r["poi_key"]] += 1
+                    triple = (r["open_time"], r["close_time"], r["last_entry_time"])
+                    sk = (r["poi_key"], wd)
+                    if triple not in seen_sessions[sk]:
+                        seen_sessions[sk].add(triple)
+                        src_sessions[sk].append(triple)
     # 终版 JSON 的开放天数必须与 CSV 源一致（逐 POI 对拍）
     for it in items:
         key = it["poiKey"]
@@ -95,6 +103,27 @@ def main():
     for key, want in expected_closed.items():
         got = by_key.get(key, {}).get("closedWeekdays")
         check(got == want, f"{key} 闭馆日应为 {want}，实际 {got}")
+
+    # P1-2：时段多重集逐 (poi,weekday) 对拍（含行数/时间值），并禁止重复会话
+    extra_total = 0
+    for it in items:
+        key = it["poiKey"]
+        for d_str, period in it.get("openPeriods", {}).items():
+            if not str(d_str).isdigit():
+                continue
+            wd = int(d_str)
+            base = (period.get("open"), period.get("close"), period.get("lastEntry"))
+            actual = [base] + [tuple(x[k] for k in ("open", "close", "lastEntry"))
+                               for x in period.get("extraSessions", [])]
+            extra_total += len(period.get("extraSessions", []))
+            want = src_sessions.get((key, wd), [])
+            check(sorted(actual) == sorted(want),
+                  f"{key} weekday={wd} 时段多重集不符：json={sorted(actual)} src={sorted(want)}")
+            # 同一 poi 同一 weekday 内不得出现完全相同的时段（46 条重复的退化形态）
+            check(len(set(actual)) == len(actual),
+                  f"{key} weekday={wd} 存在重复时段会话：{actual}")
+    # 真实多时段仅石室圣心(4) + 赵少昂旧居(6) = 10 条 extraSessions
+    check(extra_total == 10, f"extraSessions 总数应为 10（真实多时段），实际 {extra_total}")
 
     # 4. 终审结论
     check(len(audit["items"]) == 25, f"终审条目 {len(audit['items'])} != 25")
@@ -138,7 +167,7 @@ def main():
         for e in errs:
             print("  -", e)
         sys.exit(1)
-    print("[B-5.2 CI] PASS: 25 条终版 / 演示 7 点坐标齐全 / 开放时段逐 POI 对拍 / "
+    print("[B-5.2 CI] PASS: 25 条终版 / 演示 7 点坐标齐全 / 开放时段逐 POI 对拍 + 时段多重集去重(10 真实多时段) / "
           "终审 3 发现 / 3 素材(含 C03) / 幂等 / 脱敏")
 
 

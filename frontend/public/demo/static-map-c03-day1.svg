@@ -15,7 +15,7 @@
 <circle cx="415.0" cy="282.0" r="13" fill="#111" stroke="#fff" stroke-width="2"/>
 <text x="415.0" y="287.0" text-anchor="middle" font-size="13" font-weight="bold" fill="#fff">1</text>
 <text x="435.0" y="270.0" text-anchor="start" font-size="14" fill="#111">1. 石室圣心大教堂</text>
-<text x="435.0" y="286.0" text-anchor="start" font-size="11" fill="#666">10:00 必去</text>
-<text x="70" y="520" font-size="12" fill="#555">序号=行程顺序；虚线=游览顺序；★必去项；本图仅作接口失败时的演示兜底。</text>
+<text x="435.0" y="286.0" text-anchor="start" font-size="11" fill="#666">12:30 </text>
+<text x="70" y="520" font-size="12" fill="#555">序号=行程顺序；虚线=游览顺序；本图仅作接口失败时的演示兜底。</text>
 <text x="70" y="540" font-size="11" fill="#888">bbox: lng [113.2450,113.2570] lat [23.1120,23.1240] · B-5.2</text>
 </svg>
