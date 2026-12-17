@@ -224,8 +224,16 @@ function toggleEvidence(key: string) {
 
 // 打印（M9）：打印时证据总是展示（详设要求打印保留证据），打印结束恢复折叠态
 const printing = ref(false)
-window.addEventListener('beforeprint', () => { printing.value = true })
-window.addEventListener('afterprint', () => { printing.value = false })
+const onBeforePrint = () => { printing.value = true }
+const onAfterPrint = () => { printing.value = false }
+onMounted(() => {
+  window.addEventListener('beforeprint', onBeforePrint)
+  window.addEventListener('afterprint', onAfterPrint)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeprint', onBeforePrint)
+  window.removeEventListener('afterprint', onAfterPrint)
+})
 
 // 筛选变化时清空展开状态，避免残留
 watch([filterDay, filterRule, filterLevel], () => { expanded.value = new Set() })

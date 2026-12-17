@@ -111,6 +111,7 @@ export async function request<T>(
             throw new BizError('BIZ_40101', msg, responseTraceId, body)
         }
         if (bodyStatus === 40301) {
+            clearInviteCode()
             emitInviteEvent(INVITE_EVENTS.invalid)
             toast('邀请码错误，请重新输入', responseTraceId)
             throw new BizError('BIZ_40301', msg, responseTraceId, body)
@@ -148,6 +149,7 @@ export async function request<T>(
         emitInviteEvent(INVITE_EVENTS.required)
         toast('会话已失效，请输入邀请码', bizTraceId)
     } else if (body.status === 40301) {
+        clearInviteCode()
         emitInviteEvent(INVITE_EVENTS.invalid)
         toast('邀请码错误，请重新输入', bizTraceId)
     } else {

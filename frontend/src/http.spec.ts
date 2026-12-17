@@ -104,7 +104,7 @@ describe('http 40101 / 40301 handling', () => {
         expect(hasInviteCode()).toBe(false)
     })
 
-    it('40301 派发 invite-invalid 事件并保留会话', async () => {
+    it('40301 派发 invite-invalid 事件并清除会话', async () => {
         setInviteCode('wrong')
         const events: string[] = []
         window.addEventListener(INVITE_EVENTS.invalid, () => events.push('invalid'))
@@ -113,7 +113,7 @@ describe('http 40101 / 40301 handling', () => {
             code: 'BIZ_40301',
         })
         expect(events).toEqual(['invalid'])
-        expect(getInviteCode()).toBe('wrong')
+        expect(hasInviteCode()).toBe(false)
     })
 
     it('普通业务错误仍走原 toast 抛错路径', async () => {
@@ -146,7 +146,7 @@ describe('http 40101 / 40301 handling', () => {
         expect(hasInviteCode()).toBe(false)
     })
 
-    it('HTTP 403 + body 40301：派发 invite-invalid 并保留会话', async () => {
+    it('HTTP 403 + body 40301：派发 invite-invalid 并清除会话', async () => {
         setInviteCode('wrong')
         const events: string[] = []
         window.addEventListener(INVITE_EVENTS.invalid, () => events.push('invalid'))
@@ -155,7 +155,7 @@ describe('http 40101 / 40301 handling', () => {
             code: 'BIZ_40301',
         })
         expect(events).toEqual(['invalid'])
-        expect(getInviteCode()).toBe('wrong')
+        expect(hasInviteCode()).toBe(false)
     })
 
     it('HTTP 401 普通（无 40101 body）仍走 HTTP_401 路径', async () => {

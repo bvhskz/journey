@@ -326,6 +326,7 @@ async function refreshCurrentAfterFailedLoad() {
     await loadReport()
   } catch {
     // 拉取失败保持 FAILED 态允许再次重试
+    repairPhase.value = 'FAILED'
     return
   }
   if (state.report) {

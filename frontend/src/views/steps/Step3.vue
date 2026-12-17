@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useTripStore } from '@/store/trip'
@@ -89,7 +89,8 @@ interface MapDayState {
 
 const mapDays = ref<Record<number, MapDayState>>({})
 
-// 兜底 SVG：两日游用 dayN，C03（石室圣心 1 日）用 c03-day1；其它行程无素材 → 空态
+// 兜底 SVG 仅面向演示素材：C03（石室圣心 1 日）用 c03-day1；两日游需含演示 POI 才用 dayN；
+// 其它行程无素材 → 空态「地图暂不可用」
 function fallbackSrc(dayNo: number): string | null {
   const days = state.days
   if (days.length === 1) {
@@ -98,7 +99,12 @@ function fallbackSrc(dayNo: number): string | null {
     return null
   }
   if (days.length === 2 && (dayNo === 1 || dayNo === 2)) {
-    return `/demo/static-map-day${dayNo}.svg`
+    const names = days.map(d => d.items.map(i => i.poiName).join()).join()
+    // 演示两日游特征 POI（与 /demo 兜底 SVG 内容对应）
+    if (names.includes('沙面') || names.includes('陈家祠') || names.includes('白云山')) {
+      return `/demo/static-map-day${dayNo}.svg`
+    }
+    return null
   }
   return null
 }
@@ -117,15 +123,30 @@ async function loadMapFor(dayNo: number) {
   }
 }
 
-// <img> 加载失败（如 blob 过期）也降级
+// 释放 blob object URL，避免切换/卸载时泄漏
+function revokeMapSrc(dayNo: number) {
+  const st = mapDays.value[dayNo]
+  if (st?.status === 'ready' && st.src?.startsWith('blob:')) {
+    try {
+      URL.revokeObjectURL(st.src)
+    } catch { /* ignore */ }
+  }
+}
+
+// <img> 加载失败（如 blob 过期）也降级（先释放 blob URL）
 function onMapImgError(dayNo: number) {
   const st = mapDays.value[dayNo]
   if (st?.status !== 'ready') return
+  revokeMapSrc(dayNo)
   const fb = fallbackSrc(dayNo)
   mapDays.value[dayNo] = fb
     ? { status: 'fallback', src: fb }
     : { status: 'unavailable', src: null }
 }
+
+onBeforeUnmount(() => {
+  for (const key of Object.keys(mapDays.value)) revokeMapSrc(Number(key))
+})
 
 watch(viewMode, (mode) => {
   if (mode === 'map') {
