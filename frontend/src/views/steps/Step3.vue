@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useTripStore } from '@/store/trip'
+import { loadStaticMap } from '@/api/validation'
 import { LEVEL_LABEL, LEVEL_TAG, fmtClock, fmtSpan } from '@/constants'
 import type { FindingLevel, ReportItemVm } from '@/constants'
 
@@ -10,7 +11,6 @@ const router = useRouter()
 const { state, setHighlight, clearHighlight, ensureReport } = useTripStore()
 
 const viewMode = ref<'list' | 'map'>('list')
-const mapState = ref<'loading' | 'ready' | 'failed'>('ready')
 
 const ENV_LABEL: Record<string, string> = { INDOOR: '室内', OUTDOOR: '室外', UNKNOWN: '未知' }
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
@@ -78,15 +78,81 @@ onMounted(async () => {
 
 function switchMode(mode: 'list' | 'map') {
   viewMode.value = mode
-  if (mode === 'map') {
-    mapState.value = 'loading'
-    window.setTimeout(() => { mapState.value = 'ready' }, 800)
+}
+
+// ---------------------------------------------------------------- 静态地图（真实 /static-map + 兜底）
+
+interface MapDayState {
+  status: 'loading' | 'ready' | 'fallback' | 'unavailable'
+  src: string | null
+}
+
+const mapDays = ref<Record<number, MapDayState>>({})
+
+// 兜底 SVG 仅面向演示素材：C03（石室圣心 1 日）用 c03-day1；两日游需含演示 POI 才用 dayN；
+// 其它行程无素材 → 空态「地图暂不可用」
+function fallbackSrc(dayNo: number): string | null {
+  const days = state.days
+  if (days.length === 1) {
+    const names = days[0].items.map(i => i.poiName).join()
+    if (names.includes('石室圣心')) return '/demo/static-map-c03-day1.svg'
+    return null
+  }
+  if (days.length === 2 && (dayNo === 1 || dayNo === 2)) {
+    const names = days.map(d => d.items.map(i => i.poiName).join()).join()
+    // 演示两日游特征 POI（与 /demo 兜底 SVG 内容对应）
+    if (names.includes('沙面') || names.includes('陈家祠') || names.includes('白云山')) {
+      return `/demo/static-map-day${dayNo}.svg`
+    }
+    return null
+  }
+  return null
+}
+
+async function loadMapFor(dayNo: number) {
+  if (!state.tripId || mapDays.value[dayNo]) return
+  mapDays.value[dayNo] = { status: 'loading', src: null }
+  try {
+    const src = await loadStaticMap(state.tripId, dayNo, state.report?.runId ?? undefined)
+    mapDays.value[dayNo] = { status: 'ready', src }
+  } catch {
+    const fb = fallbackSrc(dayNo)
+    mapDays.value[dayNo] = fb
+      ? { status: 'fallback', src: fb }
+      : { status: 'unavailable', src: null }
   }
 }
 
-function hasPoint(i: ReportItemVm) {
-  return typeof i.lng === 'number' && typeof i.lat === 'number'
+// 释放 blob object URL，避免切换/卸载时泄漏
+function revokeMapSrc(dayNo: number) {
+  const st = mapDays.value[dayNo]
+  if (st?.status === 'ready' && st.src?.startsWith('blob:')) {
+    try {
+      URL.revokeObjectURL(st.src)
+    } catch { /* ignore */ }
+  }
 }
+
+// <img> 加载失败（如 blob 过期）也降级（先释放 blob URL）
+function onMapImgError(dayNo: number) {
+  const st = mapDays.value[dayNo]
+  if (st?.status !== 'ready') return
+  revokeMapSrc(dayNo)
+  const fb = fallbackSrc(dayNo)
+  mapDays.value[dayNo] = fb
+    ? { status: 'fallback', src: fb }
+    : { status: 'unavailable', src: null }
+}
+
+onBeforeUnmount(() => {
+  for (const key of Object.keys(mapDays.value)) revokeMapSrc(Number(key))
+})
+
+watch(viewMode, (mode) => {
+  if (mode === 'map') {
+    for (const d of state.days) loadMapFor(d.dayNo)
+  }
+})
 </script>
 
 <template>
@@ -101,26 +167,33 @@ function hasPoint(i: ReportItemVm) {
       <el-radio-button value="map">地图</el-radio-button>
     </el-radio-group>
 
-    <!-- 地图：本阶段只做降级占位 -->
-    <div v-if="viewMode === 'map'" class="card map-box">
-      <el-skeleton v-if="mapState === 'loading'" :rows="4" animated />
-      <template v-else-if="mapState === 'ready'">
-        <el-alert type="info" title="交互地图为 P1，本阶段展示静态示意" show-icon :closable="false" />
-        <div v-for="d in state.days" :key="d.dayNo" class="map-day">
+    <!-- 地图：真实 /static-map，失败按场景降级 /demo SVG 或「地图暂不可用」 -->
+    <template v-if="viewMode === 'map'">
+      <div v-for="d in state.days" :key="d.dayNo" class="card map-box">
+        <div class="map-day-head">
           <b>Day {{ d.dayNo }}</b>
           <span v-for="i in d.items" :key="i.itemId" class="poi-dot" @click="locate(d.dayNo, i.orderNo)">
             {{ i.orderNo }}. {{ i.poiName }}
-            <template v-if="hasPoint(i)">（{{ i.lng }}, {{ i.lat }}）</template>
           </span>
         </div>
-        <el-button size="small" @click="mapState = 'failed'">模拟加载失败</el-button>
-      </template>
-      <div v-else class="map-failed">
-        <el-empty description="地图加载失败，已降级为列表视图" />
-        <el-button type="primary" @click="switchMode('list')">返回列表</el-button>
-        <el-button @click="switchMode('map')">重试</el-button>
+        <el-skeleton v-if="mapDays[d.dayNo]?.status === 'loading'" class="map-skeleton" :rows="4" animated />
+        <div v-else-if="mapDays[d.dayNo]?.status === 'ready' || mapDays[d.dayNo]?.status === 'fallback'" class="map-frame">
+          <img
+            v-if="mapDays[d.dayNo]?.src"
+            :src="mapDays[d.dayNo]?.src ?? undefined"
+            :alt="`Day ${d.dayNo} 静态地图`"
+            @error="onMapImgError(d.dayNo)"
+          >
+          <el-tag v-if="mapDays[d.dayNo]?.status === 'fallback'" size="small" type="info" class="map-fb-tag">示意地图（真实地图不可用）</el-tag>
+        </div>
+        <el-empty
+          v-else-if="mapDays[d.dayNo]?.status === 'unavailable'"
+          description="地图暂不可用"
+          :image-size="80"
+        />
       </div>
-    </div>
+      <el-empty v-if="!state.days.length" description="暂无报告数据，无法生成地图" />
+    </template>
 
     <template v-else>
       <div v-if="tripFindings.length" class="card trip-rules">
@@ -214,8 +287,12 @@ function hasPoint(i: ReportItemVm) {
 .day-span { color: var(--color-info, #909399); font-size: 13px; }
 .day-rules { margin-bottom: 10px; font-size: 13px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .rule-chip { cursor: pointer; margin-right: 4px; }
-.map-day { margin: 12px 0; display: flex; gap: 10px; flex-wrap: wrap; }
+.map-day-head { margin-bottom: 10px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .poi-dot { background: var(--color-bg, #f5f7fa); padding: 4px 10px; border-radius: 12px; font-size: 13px; cursor: pointer; }
+.map-frame { position: relative; aspect-ratio: 800 / 560; width: 100%; }
+.map-frame img { width: 100%; height: 100%; display: block; object-fit: contain; background: #f5f7fa; }
+.map-fb-tag { position: absolute; right: 8px; top: 8px; }
+.map-skeleton { aspect-ratio: 800 / 560; }
 .map-failed { text-align: center; }
 :deep(.is-highlight) td { background: #ffe1a8 !important; }
 :deep(.is-highlight) td:first-child { box-shadow: inset 3px 0 0 #e6a23c; }

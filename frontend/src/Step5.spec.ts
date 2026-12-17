@@ -405,4 +405,64 @@ describe('Step5 页面（4.7 真实接线）', () => {
         expect(submitRepairMock).toHaveBeenLastCalledWith(1, 103)
         expect(sessionStorage.getItem('journey.baseRunId')).toBe('103')
     })
+
+    it('P2 轮询 429：按 Retry-After 等待且不计入连续失败', async () => {
+        vi.useFakeTimers()
+        const { BizError } = await import('@/api/http')
+        submitRepairMock.mockResolvedValue({ jobId: 911 })
+        getValidationJobMock.mockRejectedValueOnce(new BizError('HTTP_429', '限流', '', null, 3))
+            .mockResolvedValue({ jobId: 911, jobType: 'REPAIR', status: 'DONE', runId: 102 })
+        getReportMock.mockImplementation(async (_t: number, runId?: number) =>
+            runId === 102 ? JSON.parse(JSON.stringify(FIXED_REPORT)) : JSON.parse(JSON.stringify(BASE_REPORT)))
+        const { wrapper } = await mountStep5()
+        await vi.waitFor(() => expect(wrapper.find('.repair-row button').exists()).toBe(true))
+        await wrapper.find('.repair-row button').trigger('click')
+        await flushPromises()
+        // Retry-After=3s：首 tick 1500ms 抛 429，3s 等待后恢复第二次轮询拿到 DONE
+        await vi.advanceTimersByTimeAsync(5000)
+        await flushPromises()
+        await vi.advanceTimersByTimeAsync(3000)
+        await flushPromises()
+        // 429 不终止轮询：等待后恢复轮询（≥2 次），且不计入连续失败
+        expect(getValidationJobMock.mock.calls.length).toBeGreaterThanOrEqual(2)
+        expect(wrapper.text()).not.toContain('POLL_FAILED')
+    })
+
+    it('P2 REPORT_LOAD_FAILED 重试：先刷新最新报告收编为 base 再重提', async () => {
+        vi.useFakeTimers()
+        submitRepairMock.mockResolvedValue({ jobId: 920 })
+        getValidationJobMock.mockResolvedValue({ jobId: 920, jobType: 'REPAIR', status: 'DONE', runId: 102 })
+        // loadReportById(102) 第一次失败（REPORT_LOAD_FAILED 路径）；
+        // loadReport() 无参 = 后端默认最新 run：修正已产出 102，重试时成功
+        // 最新 run（102）未收敛：REPORT_LOAD_FAILED 后重试应刷新并以最新 run 102 为 base 重提
+        const nc102 = { ...JSON.parse(JSON.stringify(BASE_REPORT)), runId: 102, score: 85, status: 'NOT_CONVERGED', iterations: 3 }
+        let fetch102Count = 0
+        getReportMock.mockImplementation(async (_t: number, runId?: number) => {
+            if (runId === 102) {
+                fetch102Count++
+                if (fetch102Count === 1) throw Object.assign(new Error('加载失败'), { code: 'HTTP_500' })
+                return JSON.parse(JSON.stringify(nc102))
+            }
+            // 无参 = 后端默认最新 run：修正已提交后为 102，修正前为 101
+            if (runId === undefined && submitRepairMock.mock.calls.length > 0) {
+                return JSON.parse(JSON.stringify(nc102))
+            }
+            return JSON.parse(JSON.stringify(BASE_REPORT))
+        })
+        const { wrapper } = await mountStep5()
+        await vi.waitFor(() => expect(wrapper.find('.repair-row button').exists()).toBe(true))
+        await wrapper.find('.repair-row button').trigger('click')
+        await flushPromises()
+        await vi.advanceTimersByTimeAsync(5000)
+        await flushPromises()
+        // 拉报告失败 → FAILED 态 + 重试入口（REPORT_LOAD_FAILED）
+        expect(wrapper.text()).toContain('任务失败')
+        const retryBtn = wrapper.findAll('button').find(b => b.text() === '重试')
+        expect(retryBtn).toBeDefined()
+        await retryBtn!.trigger('click')
+        await flushPromises()
+        // 重试后：loadReport() 无参拉到 run 102 → 收编为 base → 重提修正 base=102
+        expect(submitRepairMock).toHaveBeenLastCalledWith(1, 102)
+        expect(sessionStorage.getItem('journey.baseRunId')).toBe('102')
+    })
 })

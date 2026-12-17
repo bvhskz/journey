@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import StepNav from './StepNav.vue'
+import InviteSessionBadge from './InviteSessionBadge.vue'
 </script>
 
 <template>
   <div class="app-shell">
     <header class="app-header">
-      <h1>智能行程助手 · 阶段一</h1>
-      <el-link type="primary" href="#/report">校验报告</el-link>
+      <h1>智能行程助手</h1>
+      <div class="header-right">
+        <el-link type="primary" href="#/report">校验报告</el-link>
+        <InviteSessionBadge />
+      </div>
     </header>
     <nav class="app-nav">
       <StepNav />

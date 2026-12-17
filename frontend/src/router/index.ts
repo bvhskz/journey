@@ -21,8 +21,10 @@ const router = createRouter({
         },
         {
             path: '/report',
-            component: () => import('@/views/ReportView.vue'),
-
+            component: () => import('@/components/ReportShell.vue'),
+            children: [
+                { path: '', name: 'Report', component: () => import('@/views/ReportView.vue') },
+            ],
         },
         {
             path:'/:pathMatch(.*)*',

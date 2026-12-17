@@ -4,7 +4,13 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import ElementPlus from 'element-plus'
 import Step3 from '@/views/steps/Step3.vue'
 import { useTripStore } from '@/store/trip'
+import { loadStaticMap } from '@/api/validation'
 import type { Finding, ReportDayVm, ReportItemVm } from '@/constants'
+
+vi.mock('@/api/validation', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('@/api/validation')>()
+    return { ...actual, loadStaticMap: vi.fn() }
+})
 
 function item(p: Partial<ReportItemVm> & Pick<ReportItemVm, 'itemId' | 'orderNo' | 'poiName'>): ReportItemVm {
     return {
@@ -77,6 +83,7 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+    vi.mocked(loadStaticMap).mockReset()
     const store = useTripStore()
     store.reset()
     store.state.tripId = 1
@@ -149,6 +156,90 @@ describe('Step3 渲染 reportSnapshot', () => {
         expect(recursive, '出现递归更新告警').toBe(false)
 
         warnSpy.mockRestore()
+        wrapper.unmount()
+    })
+})
+
+describe('Step3 静态地图', () => {
+    const mapVm = (wrapper: { vm: unknown }) =>
+        wrapper.vm as unknown as {
+            mapDays: Record<number, { status: string; src: string | null }>
+            switchMode: (m: 'list' | 'map') => void
+            onMapImgError: (dayNo: number) => void
+        }
+
+    it('切到地图模式按当前报告 runId 请求 /static-map 并渲染 PNG', async () => {
+        vi.mocked(loadStaticMap).mockResolvedValue('blob:map-1')
+        const wrapper = await mountStep3()
+        mapVm(wrapper).switchMode('map')
+        await flushPromises()
+        expect(loadStaticMap).toHaveBeenCalledWith(1, 1, 34)
+        expect(wrapper.find('.map-frame img').attributes('src')).toBe('blob:map-1')
+        wrapper.unmount()
+    })
+
+    it('接口失败降级到 /demo 兜底 SVG（两日游）', async () => {
+        const store = useTripStore()
+        store.state.days = [DAYS[0], { ...DAYS[0], dayNo: 2 }]
+        vi.mocked(loadStaticMap).mockRejectedValue(new Error('40401'))
+        const wrapper = await mountStep3()
+        mapVm(wrapper).switchMode('map')
+        await flushPromises()
+        const md = mapVm(wrapper).mapDays
+        expect(md[1].status).toBe('fallback')
+        expect(md[1].src).toBe('/demo/static-map-day1.svg')
+        expect(md[2].src).toBe('/demo/static-map-day2.svg')
+        expect(wrapper.text()).toContain('示意地图')
+        wrapper.unmount()
+    })
+
+    it('无兜底素材的行程失败时显示「地图暂不可用」空态', async () => {
+        vi.mocked(loadStaticMap).mockRejectedValue(new Error('40401'))
+        const wrapper = await mountStep3()
+        mapVm(wrapper).switchMode('map')
+        await flushPromises()
+        const md = mapVm(wrapper).mapDays
+        expect(md[1].status).toBe('unavailable')
+        expect(wrapper.text()).toContain('地图暂不可用')
+        wrapper.unmount()
+    })
+
+    it('C03 单日行程失败时降级到 c03 兜底图', async () => {
+        const store = useTripStore()
+        store.state.days = [
+            { ...DAYS[0], dayNo: 1, items: [item({ itemId: 3001, orderNo: 1, poiName: '石室圣心大教堂' })] },
+        ]
+        vi.mocked(loadStaticMap).mockRejectedValue(new Error('40401'))
+        const wrapper = await mountStep3()
+        mapVm(wrapper).switchMode('map')
+        await flushPromises()
+        const md = mapVm(wrapper).mapDays
+        expect(md[1].src).toBe('/demo/static-map-c03-day1.svg')
+        wrapper.unmount()
+    })
+
+    it('img @error 时同样降级', async () => {
+        const store = useTripStore()
+        store.state.days = [DAYS[0], { ...DAYS[0], dayNo: 2 }]
+        vi.mocked(loadStaticMap).mockResolvedValue('blob:broken')
+        const wrapper = await mountStep3()
+        mapVm(wrapper).switchMode('map')
+        await flushPromises()
+        const img = wrapper.find('.map-frame img')
+        expect(img.exists()).toBe(true)
+        await img.trigger('error')
+        await flushPromises()
+        const md = mapVm(wrapper).mapDays
+        expect(md[1].status).toBe('fallback')
+        expect(md[1].src).toBe('/demo/static-map-day1.svg')
+        wrapper.unmount()
+    })
+
+    it('无定时器假加载与「模拟加载失败」按钮', async () => {
+        const wrapper = await mountStep3()
+        mapVm(wrapper).switchMode('map')
+        await flushPromises()
+        expect(wrapper.text()).not.toContain('模拟加载失败')
         wrapper.unmount()
     })
 })

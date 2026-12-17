@@ -191,6 +191,13 @@ function startPolling(jobId: number) {
         // 避免 finishRepair 异步未完成时继续 tick 重复消费任务
         if (job.status === 'QUEUED' || job.status === 'RUNNING') tick()
       } catch (e) {
+        if (seq !== pollSeq) return
+        // 429 限流：按 Retry-After 等待后重试，不计入连续失败
+        if (isBizError(e) && e.code === 'HTTP_429') {
+          const waitSec = e.retryAfterSec ?? 5
+          pollTimer = setTimeout(tick, waitSec * 1000)
+          return
+        }
         // 任务不存在（404）等不可恢复错误终止轮询，避免永久「修正中…」；
         // 网络抖动最多连续重试 5 次后终止并提示
         consecutiveFailures++
@@ -304,6 +311,31 @@ async function refreshCurrent() {
 
 function retryRepair() {
   repairPhase.value = 'IDLE'
+  // REPORT_LOAD_FAILED（修正已产出新 run）时先刷新最新报告，避免以旧 base 重提（409）：
+  // 把最新 run 收编为新 base 后再发起重试
+  if (errorCode.value === 'REPORT_LOAD_FAILED') {
+    refreshCurrentAfterFailedLoad()
+    return
+  }
+  startRepair()
+}
+
+// REPORT_LOAD_FAILED 重试入口：拉最新报告并把最新 run 设为 base（新 run 已产出、尚未确认状态）
+async function refreshCurrentAfterFailedLoad() {
+  try {
+    await loadReport()
+  } catch {
+    // 拉取失败保持 FAILED 态允许再次重试
+    repairPhase.value = 'FAILED'
+    return
+  }
+  if (state.report) {
+    baseReport.value = state.report
+    saveBaseRunId(state.report.runId)
+    repairedReport.value = null
+    compareVersion.value = 'base'
+  }
+  repairPhase.value = 'IDLE'
   startRepair()
 }
 
@@ -314,6 +346,8 @@ function switchVersion(v: 'base' | 'fixed') {
   compareVersion.value = v
 }
 
+// 轨迹口径：本次修正的轨迹只在 fixed 版本展示；base 视图回退显示 base run 自带的
+// 历史轨迹（若 base 本身是历史修正产物，其轨迹为上一轮修正记录，非本次修正）
 const trace = computed(() =>
   (compareVersion.value === 'fixed' && repairedReport.value) ? repairedReport.value.repairTrace ?? [] : baseReport.value?.repairTrace ?? [])
 
