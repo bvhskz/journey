@@ -84,10 +84,12 @@ cache:
   negative-ttl-minutes: 30
 
 external:
-  # 高德：超时与重试（Key 走环境变量 AMAP_KEY，此处不写）
+  # 高德：超时与请求总尝试次数（Key 走环境变量 AMAP_KEY，此处不写）
   amap:
     timeout-seconds: 5
-    retry: 3
+    # 总尝试次数（含首次），契约字段 AdminConfigResp.external.amap.retryTotalAttempts。
+    # 旧版本此处误写为 `retry`，与代码读取键不一致（写 retry: 5 不会生效），已统一。
+    retry-total-attempts: 3
   # 大模型：超时与失败时是否回退模板文案（Key 走 LLM_API_KEY）
   llm:
     timeout-seconds: 30
