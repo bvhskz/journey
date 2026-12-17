@@ -132,4 +132,36 @@ describe('http 40101 / 40301 handling', () => {
         const url = fetchMock.mock.calls[0][0] as string
         expect(url).not.toContain('secret-code')
     })
+
+    // 真实后端 InviteCodeFilter 返回 HTTP 401/403 + body.status=40101/40301
+    it('HTTP 401 + body 40101：清会话并派发 invite-required', async () => {
+        setInviteCode('stale')
+        const events: string[] = []
+        window.addEventListener(INVITE_EVENTS.required, () => events.push('required'))
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(envelope(null, 40101), 401)))
+        await expect(request('/api/trips', { method: 'POST' })).rejects.toMatchObject({
+            code: 'BIZ_40101',
+        })
+        expect(events).toEqual(['required'])
+        expect(hasInviteCode()).toBe(false)
+    })
+
+    it('HTTP 403 + body 40301：派发 invite-invalid 并保留会话', async () => {
+        setInviteCode('wrong')
+        const events: string[] = []
+        window.addEventListener(INVITE_EVENTS.invalid, () => events.push('invalid'))
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(envelope(null, 40301), 403)))
+        await expect(request('/api/trips', { method: 'POST' })).rejects.toMatchObject({
+            code: 'BIZ_40301',
+        })
+        expect(events).toEqual(['invalid'])
+        expect(getInviteCode()).toBe('wrong')
+    })
+
+    it('HTTP 401 普通（无 40101 body）仍走 HTTP_401 路径', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ message: 'unauthorized' }, 401)))
+        await expect(request('/api/trips')).rejects.toMatchObject({
+            code: 'HTTP_401',
+        })
+    })
 })

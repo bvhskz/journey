@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { components } from '@/api/types.gen'
 import { getReport, loadStaticMap } from '@/api/validation'
@@ -222,6 +222,11 @@ function toggleEvidence(key: string) {
   expanded.value = next
 }
 
+// 打印（M9）：打印时证据总是展示（详设要求打印保留证据），打印结束恢复折叠态
+const printing = ref(false)
+window.addEventListener('beforeprint', () => { printing.value = true })
+window.addEventListener('afterprint', () => { printing.value = false })
+
 // 筛选变化时清空展开状态，避免残留
 watch([filterDay, filterRule, filterLevel], () => { expanded.value = new Set() })
 
@@ -264,7 +269,8 @@ interface MapDayState {
 
 const mapDays = ref<Record<number, MapDayState>>({})
 
-// 兜底 SVG：两日游用 dayN，C03（石室圣心 1 日）用 c03-day1；其它行程无素材 → 空态
+// 兜底 SVG 仅面向演示素材：C03（石室圣心 1 日）用 c03-day1；两日游需含演示 POI 才用 dayN；
+// 其它行程无素材 → 空态「地图暂不可用」
 function fallbackSrc(dayNo: number): string | null {
   const snap = (report.value?.reportSnapshot ?? null) as { days?: { dayNo: number; items?: { poiName?: string }[] }[] } | null
   const days = snap?.days ?? []
@@ -274,7 +280,12 @@ function fallbackSrc(dayNo: number): string | null {
     return null
   }
   if (days.length === 2 && (dayNo === 1 || dayNo === 2)) {
-    return `/demo/static-map-day${dayNo}.svg`
+    const names = days.map(d => (d.items ?? []).map(i => i.poiName ?? '').join()).join()
+    // 演示两日游特征 POI（与 /demo 兜底 SVG 内容对应）
+    if (names.includes('沙面') || names.includes('陈家祠') || names.includes('白云山')) {
+      return `/demo/static-map-day${dayNo}.svg`
+    }
+    return null
   }
   return null
 }
@@ -293,20 +304,34 @@ async function loadMapFor(dayNo: number) {
   }
 }
 
-// <img> 加载失败也降级
+// 释放 blob object URL，避免切换 run/降级时泄漏
+function revokeMapSrc(dayNo: number) {
+  const st = mapDays.value[dayNo]
+  if (st?.status === 'ready' && st.src?.startsWith('blob:')) {
+    URL.revokeObjectURL(st.src)
+  }
+}
+
+// <img> 加载失败也降级（先释放 blob URL）
 function onMapImgError(dayNo: number) {
   const st = mapDays.value[dayNo]
   if (st?.status !== 'ready') return
+  revokeMapSrc(dayNo)
   const fb = fallbackSrc(dayNo)
   mapDays.value[dayNo] = fb
     ? { status: 'fallback', src: fb }
     : { status: 'unavailable', src: null }
 }
 
-// 切换 run（含回到最新）时地图随当前展示 report 重新加载
+// 切换 run（含回到最新）时地图随当前展示 report 重新加载；未开启地图时不预加载
 watch(() => report.value?.runId, () => {
+  for (const d of reportDays.value) revokeMapSrc(d.dayNo)
   mapDays.value = {}
-  for (const d of reportDays.value) loadMapFor(d.dayNo)
+  if (showMaps.value) for (const d of reportDays.value) loadMapFor(d.dayNo)
+})
+
+onBeforeUnmount(() => {
+  for (const d of reportDays.value) revokeMapSrc(d.dayNo)
 })
 
 const reportDays = computed(() => {
@@ -383,6 +408,7 @@ watch(showMaps, (v) => {
           <el-tag v-else type="info">待评分</el-tag>
           <span class="sub">修正迭代 {{ report.iterations ?? 0 }} 次</span>
         </div>
+        <div class="formula sub">评分公式：score = clamp(100 − Σ实际扣分, 0, 100)；封顶/UNKNOWN/NA 项实际扣 0</div>
 
         <!-- 扣分明细：规则 × 原始扣分 × 实际扣分（封顶 0） -->
         <div class="penalty-block">
@@ -402,7 +428,7 @@ watch(showMaps, (v) => {
             </el-table-column>
           </el-table>
           <div class="penalty-total">
-            原始扣分合计 {{ totalRawPenalty }}；实际扣分合计 {{ totalActualPenalty }}
+            口径：按 finding 逐条展开（同一规则多次触发分行）；原始扣分合计 {{ totalRawPenalty }}；实际扣分合计 {{ totalActualPenalty }}
             <span v-if="totalRawPenalty !== totalActualPenalty" class="sub">（部分规则封顶，实际不扣）</span>
           </div>
         </div>
@@ -486,7 +512,7 @@ watch(showMaps, (v) => {
               {{ expanded.has(evidenceKey(f, i)) ? '收起证据' : '展开证据' }}
             </el-button>
           </div>
-          <div v-if="expanded.has(evidenceKey(f, i))" class="finding-line">证据：<code>{{ evidenceText(f) }}</code></div>
+          <div v-if="expanded.has(evidenceKey(f, i)) || printing" class="finding-line">证据：<code>{{ evidenceText(f) }}</code></div>
           <div v-if="f.suggestion" class="finding-line">建议：{{ f.suggestion }}</div>
         </div>
         <div v-if="!g.list.length" class="sub">该天无判定</div>
@@ -507,7 +533,7 @@ watch(showMaps, (v) => {
               {{ expanded.has(evidenceKey(f, i)) ? '收起证据' : '展开证据' }}
             </el-button>
           </div>
-          <div v-if="expanded.has(evidenceKey(f, i))" class="finding-line">证据：<code>{{ evidenceText(f) }}</code></div>
+          <div v-if="expanded.has(evidenceKey(f, i)) || printing" class="finding-line">证据：<code>{{ evidenceText(f) }}</code></div>
           <div v-if="f.suggestion" class="finding-line">建议：{{ f.suggestion }}</div>
         </div>
       </div>

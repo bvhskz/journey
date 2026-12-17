@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { submitValidation, getReport } from '@/api/validation'
+import { describe, it, expect, vi, beforeEach, afterEach, beforeAll } from 'vitest'
+import { submitValidation, getReport, loadStaticMap } from '@/api/validation'
 import { useTripStore } from '@/store/trip'
 
 function envelope(data: unknown, status = 0) {
@@ -74,6 +74,47 @@ describe('validation api', () => {
         await expect(store.startValidation()).resolves.toBe(12)
         await expect(store.startValidation()).resolves.toBe(12)
         expect(store.state.jobId).toBe(12)
+    })
+})
+
+describe('loadStaticMap', () => {
+    // jsdom 无 URL.createObjectURL/revokeObjectURL，直接在全局 URL 函数对象上补桩
+    const createObjectURLSpy = vi.fn(() => 'blob:mock-1')
+    const revokeObjectURLSpy = vi.fn()
+    beforeAll(() => {
+        (URL as unknown as Record<string, unknown>).createObjectURL = createObjectURLSpy
+        ;(URL as unknown as Record<string, unknown>).revokeObjectURL = revokeObjectURLSpy
+    })
+
+    it('200 image/png 返回 blob object URL（不经 envelope JSON 解包）', async () => {
+        const png = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' })
+        const fetchMock = vi.fn().mockResolvedValue(new Response(png, {
+            status: 200,
+            headers: { 'Content-Type': 'image/png', 'X-Map-Size': '800x560' },
+        }))
+        vi.stubGlobal('fetch', fetchMock)
+
+        const src = await loadStaticMap(1, 1, 34)
+        expect(src).toMatch(/^blob:/)
+        expect(fetchMock.mock.calls[0][0]).toBe('/api/trips/1/static-map?dayNo=1&runId=34')
+        expect(createObjectURLSpy).toHaveBeenCalled()
+    })
+
+    it('404 JSON 错误（降级路径）抛 MAP_HTTP_404，不弹 envelope toast', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+            json({ status: 40401, message: 'no map', success: false, data: null, traceId: 't' }, 404),
+        ))
+        await expect(loadStaticMap(1, 2, 34)).rejects.toThrow('MAP_HTTP_404')
+    })
+
+    it('不带限制性 Accept 头（后端错误响应内容协商需返回 JSON）', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+            json({ status: 40401, message: 'no map', success: false, data: null, traceId: 't' }, 404),
+        ))
+        await loadStaticMap(1, 1, 34).catch(() => undefined)
+        const init = (vi.mocked(globalThis.fetch).mock.calls[0][1] ?? {}) as RequestInit
+        const headers = (init.headers ?? {}) as Record<string, string>
+        expect(headers['Accept']).toBeUndefined()
     })
 })
 

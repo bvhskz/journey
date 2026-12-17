@@ -25,11 +25,13 @@ export function hasInviteCode(): boolean {
 
 export function setInviteCode(code: string): void {
   const trimmed = code.trim()
-  if (trimmed) {
-    sessionStorage.setItem(STORAGE_KEY, trimmed)
-  } else {
-    sessionStorage.removeItem(STORAGE_KEY)
-  }
+  try {
+    if (trimmed) {
+      sessionStorage.setItem(STORAGE_KEY, trimmed)
+    } else {
+      sessionStorage.removeItem(STORAGE_KEY)
+    }
+  } catch { /* 存储不可用（隐私模式等）：会话内仍可继续，仅无法持久 */ }
   notify()
 }
 

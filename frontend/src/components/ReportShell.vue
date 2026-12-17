@@ -4,7 +4,7 @@ import InviteSessionBadge from './InviteSessionBadge.vue'
 
 <template>
   <div class="report-shell">
-    <header class="report-header">
+    <header class="report-header no-print">
       <h1>智能行程助手</h1>
       <div class="header-right">
         <el-link type="primary" href="#/workspace/step1">返回工作区</el-link>
@@ -43,5 +43,12 @@ import InviteSessionBadge from './InviteSessionBadge.vue'
   border-radius: 8px;
   padding: 2rem;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+/* 打印（M9）：隐藏页头导航与邀请码控件，只保留报告主体 */
+@media print {
+  .report-header, .report-header * { display: none !important; }
+  .report-shell { padding: 0; background: #fff; }
+  .report-main { box-shadow: none; border-radius: 0; padding: 0; }
 }
 </style>

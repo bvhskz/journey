@@ -262,7 +262,13 @@ describe('ReportView', () => {
         const { state } = useTripStore()
         state.tripId = 1
         const rep = JSON.parse(JSON.stringify(REPORT))
-        rep.reportSnapshot = { days: [{ dayNo: 1 }, { dayNo: 2 }] }
+        // 兜底收紧后：两日游需含演示 POI 才提供兜底 SVG
+        rep.reportSnapshot = {
+            days: [
+                { dayNo: 1, items: [{ poiName: '沙面' }, { poiName: '陈家祠' }] },
+                { dayNo: 2, items: [{ poiName: '白云山' }] },
+            ],
+        }
         state.report = rep
         const wrapper = await mountReport()
 

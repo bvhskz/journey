@@ -99,6 +99,22 @@ export async function request<T>(
                 msg = (body as { message: string }).message
             }
         } catch { /* ignore */ }
+        // 后端拦截器（邀请码等）返回 HTTP 401/403 + body.status=40101/40301，
+        // 必须在 !res.ok 分支按 body.status 处理，否则真实后端走不到下方业务体分支
+        const bodyStatus = (body && typeof body === 'object' && 'status' in body)
+            ? (body as { status: number }).status
+            : null
+        if (bodyStatus === 40101) {
+            clearInviteCode()
+            emitInviteEvent(INVITE_EVENTS.required)
+            toast('会话已失效，请输入邀请码', responseTraceId)
+            throw new BizError('BIZ_40101', msg, responseTraceId, body)
+        }
+        if (bodyStatus === 40301) {
+            emitInviteEvent(INVITE_EVENTS.invalid)
+            toast('邀请码错误，请重新输入', responseTraceId)
+            throw new BizError('BIZ_40301', msg, responseTraceId, body)
+        }
         toast(msg, responseTraceId)
         console.error(`[API] HTTP ${res.status} traceId=${responseTraceId}`)
         const retryAfterRaw = res.headers.get('Retry-After')

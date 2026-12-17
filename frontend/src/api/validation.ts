@@ -43,12 +43,16 @@ export function getReport(tripId: number, runId?: number): Promise<Report> {
     return request<Report>(`/api/trips/${tripId}/report${query}`)
 }
 
-// 静态地图：成功 200 image/png（非 envelope）；失败 40401 等由调用方按兜底降级处理。
-// 用 fetch 直取 blob，不区分 envelope；只把 URL 返回给 <img>，读接口无需邀请码。
-export function loadStaticMap(tripId: number, dayNo: number, runId?: number): Promise<string> {
+// 静态地图：成功 200 image/png（非 envelope，不能走 request() 的 JSON 解包）；
+// 失败（40401/500 等）属预期降级路径，抛错由调用方降级，不弹 envelope 相关 toast。
+// 不发送限制性 Accept: image/png——后端错误响应（JSON）在内容协商下会变 500。
+export async function loadStaticMap(tripId: number, dayNo: number, runId?: number): Promise<string> {
     const q = new URLSearchParams({ dayNo: String(dayNo) })
     if (runId != null) q.set('runId', String(runId))
-    return request<Blob>(`/api/trips/${tripId}/static-map?${q}`, {
-        headers: { Accept: 'image/png' },
-    }).then(blob => URL.createObjectURL(blob))
+    const res = await fetch(`/api/trips/${tripId}/static-map?${q}`)
+    if (!res.ok) {
+        throw new Error(`MAP_HTTP_${res.status}`)
+    }
+    const blob = await res.blob()
+    return URL.createObjectURL(blob)
 }
