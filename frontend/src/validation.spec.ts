@@ -88,10 +88,12 @@ describe('loadStaticMap', () => {
 
     it('200 image/png 返回 blob object URL（不经 envelope JSON 解包）', async () => {
         const png = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: 'image/png' })
-        const fetchMock = vi.fn().mockResolvedValue(new Response(png, {
+        // jsdom Blob 缺 .stream()，不能包进真 Response；用最小 stub（loadStaticMap 只用 ok/blob）
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: true,
             status: 200,
-            headers: { 'Content-Type': 'image/png', 'X-Map-Size': '800x560' },
-        }))
+            blob: () => Promise.resolve(png),
+        })
         vi.stubGlobal('fetch', fetchMock)
 
         const src = await loadStaticMap(1, 1, 34)
