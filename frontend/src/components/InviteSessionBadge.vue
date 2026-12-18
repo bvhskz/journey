@@ -51,7 +51,7 @@ async function confirm() {
     dialogVisible.value = false
     ElMessage.success('邀请码会话已建立')
   } catch {
-    ElMessage.error('网络异常，请检查后端是否启动')
+    ElMessage.error('邀请码校验失败，请检查后端或稍后重试')
   } finally {
     submitting.value = false
   }

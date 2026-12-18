@@ -134,6 +134,8 @@ curl http://localhost:8080/api/health
 | `DB_PASSWORD` | 空 |
 | `FLYWAY_ENABLED` | `false` |
 
+> **旧库升级注意**：Flyway 默认关闭（`FLYWAY_ENABLED=false`）。若本机库建库早于后续迁移（例如阶段二/三的旧库缺 V8 `repair_trace` 新列），请以 `FLYWAY_ENABLED=true` 启动一次让 Flyway 校验/迁移到最新版本（当前 V9），不要只手工改表导致 schema 漂移；新库直接开启 Flyway 全量迁移即可。
+
 ### 2. 前端
 
 ```bash
