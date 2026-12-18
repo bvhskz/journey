@@ -5,7 +5,7 @@ import {
   clearInviteCode,
   hasInviteCode,
   onInviteCodeChange,
-  setInviteCode,
+  verifyInviteCode,
 } from '@/api/invite'
 import { INVITE_EVENTS } from '@/api/http'
 
@@ -41,9 +41,17 @@ async function confirm() {
   }
   submitting.value = true
   try {
-    setInviteCode(code)
+    // 真校验：调 /api/admin/config 探测，无效码（40101）清会话并留在弹窗重输
+    const ok = await verifyInviteCode(code)
+    if (!ok) {
+      input.value = ''
+      ElMessage.error('邀请码错误，请重新输入')
+      return
+    }
     dialogVisible.value = false
     ElMessage.success('邀请码会话已建立')
+  } catch {
+    ElMessage.error('网络异常，请检查后端是否启动')
   } finally {
     submitting.value = false
   }

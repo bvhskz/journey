@@ -42,6 +42,21 @@ export function clearInviteCode(): void {
   notify()
 }
 
+// 校验邀请码：用 /api/admin/config（GET，需 X-Invite-Code）探测——200 有效 / 40101 无效
+export async function verifyInviteCode(code: string): Promise<boolean> {
+  setInviteCode(code)
+  const res = await fetch('/api/admin/config', {
+    headers: { 'X-Invite-Code': code },
+  })
+  if (res.ok) return true
+  if (res.status === 401 || res.status === 403) {
+    clearInviteCode()
+    return false
+  }
+  // 其它错误（网络/5xx）不妄判，保留会话由后续写操作兜底
+  return true
+}
+
 export function onInviteCodeChange(fn: Listener): () => void {
   listeners.add(fn)
   return () => listeners.delete(fn)
