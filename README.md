@@ -74,7 +74,20 @@ journey/
 - 4.8 集成测试与报告收口：440 单元 + 55 集成；幂等/并发/失败路径/报告一致性/迁移全覆盖（D，已合入）
 - 4.9 M5 验收：九条全过；后端 440 单元 + 55 集成、前端 63 测试；tag `v0.4.0`
 
-下一阶段：阶段五（前端完整与可演示版本，M6），见实施计划。
+阶段五已完成（M6，tag `v0.5.0`）：
+
+- 5.1 契约 v5.0.0：`GET /api/admin/config`、`POST /api/admin/config/reload`、`GET /api/admin/rule-stats`、
+  `GET /api/trips/{id}/static-map`、`GET /api/trips/{id}/export?format=print`、`GET /api/poi/search`；
+  `GET /api/health` 扩展五组件；`X-Invite-Code` 覆盖写接口与 `/api/admin/**`（含 GET）；Report 冻结结构不变（A，已合入）
+- 5.2 数据终审与素材：25 条 POI / 开放时段 / 闭馆日 / 价格空值口径终审；阈值回测建议（R1.1 0.6 / R2.1 10 / R3.1 1.20 / R4.1 0.50 维持，R3.1/R4.1 待阶段六补样本）；两日游 + C03 静态图兜底素材（B，已合入）
+- 5.3 管理接口与安全收口：配置全外置与 reload（`journey-default.yml` → `config/journey.yml`）、邀请码真校验、CORS 白名单、health 五组件/503、static-map/export/poi-search、默认 configHash `73ff9c8f…`（D，已合入）
+- 5.4 前端完整化：邀请码会话 UI 与请求头、步骤 3/报告页真实静态地图与兜底、报告页完整版（信息卡/评分公式/扣分明细/筛选/展开证据/修正轨迹/静态地图）、打印 CSS、无 mock 残留（C，已合入）
+- 5.5 规则缺陷修复与文案：引擎/规则侧遗留复核、详设 §8 判定表反查、规则文案定稿、阈值只改配置验证、AUDIT-01 确认（A，已合入）
+- 5.6 接口回归与配置冻结：后端 533 单元 + 111 集成、接口回归 23/23、配置冻结清单与环境变量清单（D，已合入）
+- 5.7 全链收口：`INVITE_CODE` 真开下五步 + 报告 + 地图 + 打印全链；C03 基线 88 → 1 轮 `MOVE_TO_OPEN` → 100 `CONVERGED`；真实 static-map 800×560 PNG（C，已合入）
+- 5.8 M6 验收：九条 9/9 通过；后端 533 单元 + 111 集成、前端 102 测试；tag `v0.5.0`；**功能冻结**（此后只修缺陷）
+
+下一阶段：阶段六（端到端、评估与部署，M7），见实施计划。
 
 > 阶段一骨架不连接数据库也能启动：Flyway 默认关闭，Hikari 延迟建连，JPA 不做启动期元数据探测。
 > D 落 `V1__init.sql` 后，用 `FLYWAY_ENABLED=true` 与 `DB_*` 环境变量开启真实迁移。
@@ -118,8 +131,10 @@ curl http://localhost:8080/api/health
 期望返回统一响应，`status=0`、`data.status=UP`，响应头带 `X-Trace-Id`：
 
 ```json
-{"status":0,"message":"","success":true,"data":{"status":"UP","version":"0.1.0","timestamp":"...","components":{"app":"UP"}},"traceId":"..."}
+{"status":0,"message":"","success":true,"data":{"status":"UP","version":"0.1.0","timestamp":"...","components":{"app":"UP","db":"UP","cache":"UP","amap":"UNCONFIGURED","llm":"UNCONFIGURED"}},"traceId":"..."}
 ```
+
+> `db=DOWN` 时返回 HTTP 503 与 `status=50301`，`data` 仍带完整 `HealthData`（五组件）；`amap`/`llm` 未配置 Key 时为 `UNCONFIGURED`，不触发 503。
 
 - Swagger UI：<http://localhost:8080/swagger-ui.html>（加载仓库内 `docs/openapi.yaml`，与代码自动生成文档并存）
 - 契约原文：<http://localhost:8080/openapi.yaml>
@@ -135,6 +150,18 @@ curl http://localhost:8080/api/health
 | `FLYWAY_ENABLED` | `false` |
 
 > **旧库升级注意**：Flyway 默认关闭（`FLYWAY_ENABLED=false`）。若本机库建库早于后续迁移（例如阶段二/三的旧库缺 V8 `repair_trace` 新列），请以 `FLYWAY_ENABLED=true` 启动一次让 Flyway 校验/迁移到最新版本（当前 V9），不要只手工改表导致 schema 漂移；新库直接开启 Flyway 全量迁移即可。
+
+演示/部署相关环境变量（完整冻结清单见 `docs/D-交接/D-5.6-接口回归与配置冻结.md`）：
+
+| 环境变量 | 必填 | 说明 |
+|---|---|---|
+| `INVITE_CODE` | 演示/部署必填 | 写接口与 `/api/admin/**` 的邀请码；空值仅本地开发放行，演示/部署必须设置 |
+| `CORS_ALLOWED_ORIGINS` | 生产必填 | 允许的来源，逗号分隔；本地默认 `http://localhost:5173` |
+| `AMAP_KEY` | 地图/联网规则需要 | 高德 Web 服务 Key；为空时 static-map 返回 40401、poi/search 50201、health 记 `UNCONFIGURED` |
+| `LLM_API_KEY` | 生成/偏好解析需要 | 大模型 Key（OpenAI 兼容）；默认 `https://api.deepseek.com` / `deepseek-chat`，可用 `LLM_BASE_URL` / `LLM_MODEL` 覆盖 |
+| `JOURNEY_CONFIG_FILE` | 否 | 外部配置文件路径（优先级最高）；未设时使用 `backend/config/journey.yml`，均不存在则用 `journey-default.yml` 出厂默认 |
+
+> 运行期配置覆盖：可创建 `backend/config/journey.yml`（**不要提交仓库**）或令 `JOURNEY_CONFIG_FILE` 指向配置文件，修改后调用 `POST /api/admin/config/reload`（需 `X-Invite-Code`）生效；默认值见 `backend/src/main/resources/journey-default.yml`。配置键语义与生效时机见 `docs/D-交接/D-5.3-管理接口与安全收口.md` / `D-5.3-配置外置交付A(12-16晚).md`。
 
 ### 2. 前端
 
@@ -164,13 +191,16 @@ MockMvc 冒烟样板见 `backend/src/test/java/com/journey/api/ContractSmokeTest
 traceId 透传、非法请求（405）与未知路径（404）的统一错误格式。
 前端 Vitest 冒烟见 `frontend/src/StepNav.spec.ts`：五步渲染、路由跳转与步骤高亮同步。
 
+> 当前基线（v0.5.0）：后端单元 533、集成 111（`mvn verify`，需 MySQL）；前端 Vitest 11 文件 102 例。设置 `AMAP_KEY` 时 `AmapMapAdapterLiveTest` 会执行真实高德冒烟（无 Key 自动跳过，CI 不带 Key）。
+
 ## 接口约定
 
 - 统一响应：`status` 成功为 0、失败为错误码；`message` 成功为空、失败不含密钥与堆栈；
   `data` 失败为 `null`；`traceId` 同时写入 `X-Trace-Id` 响应头与日志 MDC。
 - 错误码：`40001/40101/40301/40401/40901/42201/42901/50001/50201/50301`（含义与 HTTP 映射见详设表 6-2）。
-- 写接口（POST/PUT/PATCH/DELETE）需携带 `X-Invite-Code`；阶段一 `app.invite-code` 为空时整体放行，
-  M10 接入后强制校验，邀请码不得进入前端 bundle 与日志。
+- 写接口（POST/PUT/PATCH/DELETE）与 `/api/admin/**`（含 GET）需携带 `X-Invite-Code`；服务端未配置
+  `INVITE_CODE` 时仅本地开发放行，配置后缺头 40101、错码 40301；前端仅运行时输入并保存在会话中，
+  邀请码不得进入前端源码/bundle/日志/错误信息。
 - v2（阶段二）在 v1 基础上追加：`PUT /api/trips/{id}/items`、`POST /api/trips/{id}/validate`、
   `GET /api/validation-jobs/{jobId}`、`GET /api/trips/{id}/report`。
 - v3（阶段三）追加：`POST /api/trips/{id}/preferences/parse`、`POST /api/trips/{id}/generate`、
@@ -180,7 +210,11 @@ traceId 透传、非法请求（405）与未知路径（404）的统一错误格
 - v3.2 追加 `PUT /api/trips/{id}/preferences`（把已确认偏好写回 DRAFT 行程）；Report 冻结结构不变。
 - v4.0 追加 `POST /api/trips/{id}/repair`（提交自动修正任务，202+jobId；修正后新建 run、不覆盖旧 run）；
   Report 增 `repairTrace` 修正轨迹并启用 `score`/`status`/`iterations` 语义；动作码 `ActionCode` 定稿。
-  其余接口（export/admin 等）在后续阶段追加，变更必须先改 `docs/openapi.yaml`。
+- v5.0 追加 `GET /api/admin/config`、`POST /api/admin/config/reload`、`GET /api/admin/rule-stats`、
+  `GET /api/trips/{id}/static-map`（800×560 `image/png`）、`GET /api/trips/{id}/export?format=print`
+  （`text/html` 打印视图）、`GET /api/poi/search`；`GET /api/health` 扩展 `components` 五键
+  （app/db/cache/amap/llm；db 不可用 503 且 data 仍带 HealthData）；Report 冻结结构不变。
+  变更必须先改 `docs/openapi.yaml` 并重新生成前端类型。
 
 ## CI
 
