@@ -337,6 +337,88 @@ class GenerationServiceTest {
     }
 
     @Test
+    void importParsesInlineTimeRangeAndStripsAnnotation() {
+        PasteTripParser.ParsedTrip parsed = PasteTripParser.parse(
+                "Day 1：陈家祠 [说明: 10: 00-11: 00]→上下九步行街→沙面");
+
+        assertThat(parsed.flatItems()).hasSize(3);
+        PasteTripParser.ParsedItem first = parsed.flatItems().get(0);
+        assertThat(first.name()).isEqualTo("陈家祠");
+        assertThat(first.requestedStartTime()).isEqualTo(java.time.LocalTime.of(10, 0));
+        assertThat(parsed.flatItems().get(1).name()).isEqualTo("上下九步行街");
+        assertThat(parsed.flatItems().get(2).name()).isEqualTo("沙面");
+    }
+
+    @Test
+    void importParsesInlineTimeBookingCommuteAndTransport() {
+        PasteTripParser.ParsedTrip parsed = PasteTripParser.parse(
+                "Day 1：陈家祠(09:30) → 广州塔（预约） → 永庆坊[声明通勤 25 分钟] → 沙面[步行]");
+
+        PasteTripParser.ParsedItem first = parsed.flatItems().get(0);
+        PasteTripParser.ParsedItem second = parsed.flatItems().get(1);
+        PasteTripParser.ParsedItem third = parsed.flatItems().get(2);
+        PasteTripParser.ParsedItem fourth = parsed.flatItems().get(3);
+
+        assertThat(first.name()).isEqualTo("陈家祠");
+        assertThat(first.requestedStartTime()).isEqualTo(java.time.LocalTime.of(9, 30));
+        assertThat(second.name()).isEqualTo("广州塔");
+        assertThat(second.fixedBooking()).isTrue();
+        assertThat(third.name()).isEqualTo("永庆坊");
+        assertThat(third.declaredCommuteMin()).isEqualTo(25);
+        assertThat(fourth.name()).isEqualTo("沙面");
+        assertThat(fourth.transportMode()).isEqualTo("WALKING");
+    }
+
+    @Test
+    void importParsesInlineBareTimeRange() {
+        PasteTripParser.ParsedItem item = PasteTripParser.parse(
+                "Day 1：广州塔 [10:00-12:00]").flatItems().get(0);
+
+        assertThat(item.name()).isEqualTo("广州塔");
+        assertThat(item.requestedStartTime()).isEqualTo(java.time.LocalTime.of(10, 0));
+    }
+
+    @Test
+    void importKeepsNonDirectiveParenthesesInName() {
+        PasteTripParser.ParsedItem item = PasteTripParser.parse(
+                "Day 1：南越王博物院(王宫展区)").flatItems().get(0);
+
+        assertThat(item.name()).isEqualTo("南越王博物院(王宫展区)");
+        assertThat(item.requestedStartTime()).isNull();
+        assertThat(item.fixedBooking()).isNull();
+    }
+
+    @Test
+    void noteWithWalkingStreetNameDoesNotBecomeWalkingTransport() {
+        PasteTripParser.ParsedItem item = PasteTripParser.parse("""
+                Day 1：上下九步行街
+                说明：10:00 上下九步行街
+                """).flatItems().get(0);
+
+        assertThat(item.name()).isEqualTo("上下九步行街");
+        assertThat(item.requestedStartTime()).isEqualTo(java.time.LocalTime.of(10, 0));
+        assertThat(item.transportMode()).isNull();
+    }
+
+    @Test
+    void importParsesMustVisitAndPassesThrough() {
+        PasteTripParser.ParsedTrip parsed = PasteTripParser.parse(
+                "Day 1：陈家祠[必去] → 沙面（必去）");
+        PasteTripParser.ParsedItem first = parsed.flatItems().get(0);
+        PasteTripParser.ParsedItem second = parsed.flatItems().get(1);
+
+        assertThat(first.name()).isEqualTo("陈家祠");
+        assertThat(first.mustVisit()).isTrue();
+        assertThat(second.name()).isEqualTo("沙面");
+        assertThat(second.mustVisit()).isTrue();
+
+        TripImportService service = new TripImportService(mock(com.journey.application.TripItemAppService.class));
+        com.journey.api.dto.TripItemsUpdateReq req = service.toUpdateReq(parsed);
+        assertThat(req.items().get(0).mustVisit()).isTrue();
+        assertThat(req.items().get(1).mustVisit()).isTrue();
+    }
+
+    @Test
     void importRejectsMalformedText() {
         assertThatThrownBy(() -> PasteTripParser.parse("随便写点东西"))
                 .isInstanceOf(BizException.class)

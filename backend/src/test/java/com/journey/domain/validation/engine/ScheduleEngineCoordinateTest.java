@@ -140,6 +140,113 @@ class ScheduleEngineCoordinateTest {
     }
 
     @Test
+    void resolvesOriginByNameWhenCoordinatesMissing() {
+        AtomicInteger commuteCalls = new AtomicInteger();
+        java.util.concurrent.atomic.AtomicReference<String> lookedUp = new java.util.concurrent.atomic.AtomicReference<>();
+        RuleDataProvider provider = new RuleDataProvider() {
+            @Override
+            public List<CategoryRule> categoryRules() {
+                return List.of(categoryRule());
+            }
+
+            @Override
+            public PoiKnowledge knowledgeOf(PlanItem item) {
+                return null;
+            }
+
+            @Override
+            public OpenPeriodInfo openPeriodOf(PlanItem item, LocalDate date) {
+                return null;
+            }
+
+            @Override
+            public PoiLookup poiLookupOf(TripInput trip, PlanItem item) {
+                lookedUp.set(item.poiName());
+                return PoiLookup.found(List.of(candidate("广州南站", ORIGIN_LNG, ORIGIN_LAT)));
+            }
+
+            @Override
+            public Integer commuteMinutes(TripInput trip, DayPlan day,
+                                          PlanItem previous, PlanItem current) {
+                return 10;
+            }
+
+            @Override
+            public CommuteOutcome commuteOutcome(TripInput trip, DayPlan day,
+                                                 PlanItem previous, PlanItem current) {
+                commuteCalls.incrementAndGet();
+                if (trip.origin() == null || trip.origin().lng() == null || trip.origin().lat() == null) {
+                    return CommuteOutcome.failed(null);
+                }
+                if (current == null || current.lng() == null || current.lat() == null) {
+                    return CommuteOutcome.failed(null);
+                }
+                return CommuteOutcome.ok(20);
+            }
+
+            @Override
+            public boolean supportsNetworkRules() {
+                return true;
+            }
+        };
+
+        DayPlan day = new DayPlan(1, LocalDate.of(2026, 12, 14), LocalTime.of(9, 0),
+                List.of(item("陈家祠", 113.245, 23.127)));
+        TripInput trip = new TripInput(1L, "广州", "STANDARD", 100, 300, List.of(),
+                new Origin("广州南站", null, null), "TRANSIT", List.of(day));
+
+        DaySchedule result = new ScheduleEngine(EngineConfig.defaults(), provider)
+                .schedule(trip).days().get(0);
+
+        assertThat(result.pathFailed()).isFalse();
+        assertThat(result.daySpanMin()).isNotNull();
+        assertThat(lookedUp.get()).isEqualTo("广州南站");
+        assertThat(commuteCalls).hasValue(1);
+    }
+
+    @Test
+    void originWithoutCoordinatesAndLocalProviderDoesNotLookup() {
+        AtomicInteger lookupCalls = new AtomicInteger();
+        RuleDataProvider provider = new RuleDataProvider() {
+            @Override
+            public List<CategoryRule> categoryRules() {
+                return List.of(categoryRule());
+            }
+
+            @Override
+            public PoiKnowledge knowledgeOf(PlanItem item) {
+                return null;
+            }
+
+            @Override
+            public OpenPeriodInfo openPeriodOf(PlanItem item, LocalDate date) {
+                return null;
+            }
+
+            @Override
+            public Integer commuteMinutes(TripInput trip, DayPlan day,
+                                          PlanItem previous, PlanItem current) {
+                return 10;
+            }
+
+            @Override
+            public PoiLookup poiLookupOf(TripInput trip, PlanItem item) {
+                lookupCalls.incrementAndGet();
+                return PoiLookup.unsupported();
+            }
+        };
+
+        DayPlan day = new DayPlan(1, LocalDate.of(2026, 12, 14), LocalTime.of(9, 0),
+                List.of(item("陈家祠", 113.245, 23.127)));
+        TripInput trip = new TripInput(1L, "广州", "STANDARD", 100, 300, List.of(),
+                new Origin("广州南站", null, null), "TRANSIT", List.of(day));
+
+        new ScheduleEngine(EngineConfig.defaults(), provider).schedule(trip);
+
+        assertThat(lookupCalls).hasValue(0);
+    }
+
+    @Test
     void previousResolvedCoordinatesAreUsedForNextLeg() {
         AtomicInteger commuteCalls = new AtomicInteger();
         RuleDataProvider provider = provider(

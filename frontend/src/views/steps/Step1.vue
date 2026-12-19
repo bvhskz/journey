@@ -5,6 +5,7 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import type { components } from '@/api/types.gen'
 import { createTrip, getTrip } from '@/api/trips'
 import { useTripStore } from '@/store/trip'
+import type { RecentTrip } from '@/store/trip'
 import { PASTE_MAX_LEN, PASTE_SAMPLE } from '@/demo/samples'
 import { importTrip, parsePreferencesText, extractPasteLineError, updateTripPreferences } from "@/api/generation"
 import { isBizError} from "@/api/http"
@@ -20,8 +21,12 @@ type PreferencesOverride = components['schemas']['PreferencesOverride']
 type TripItemInput = components['schemas']['TripItemInput']
 
 const router = useRouter()
-const { loadDemoTrip, setTrip } = useTripStore()
+const { loadDemoTrip, setTrip, listRecentTrips } = useTripStore()
 const loadingDemo = ref(false)
+const recentTrips = ref<RecentTrip[]>([])
+function refreshRecentTrips() {
+  recentTrips.value = listRecentTrips()
+}
 const formRef = ref<FormInstance>()
 const submitting = ref(false)
 const currentTrip = ref<TripDto | null>(null)
@@ -29,6 +34,8 @@ const currentTrip = ref<TripDto | null>(null)
 const committed = ref ( false )
 const parsingPref = ref(false)
 const prefHint =ref('')
+const parsedPrefText = ref('')
+const generating = ref(false)
 const candidateOpen=ref(false)
 const inputTab = ref<'manual' | 'paste'>('manual')
 const pasteText = ref('')
@@ -42,6 +49,7 @@ interface ImportRow {
   name: string
   requestedStartTime: string | null
   fixedBooking: boolean
+  mustVisit: boolean
   declaredCommuteMin: number | null
   transportMode: string | null
 }
@@ -137,6 +145,7 @@ function disabledDate(d: Date) {
 
 onMounted(() => {
   form.startDate = formatDate(new Date())
+  refreshRecentTrips()
 })
 
 const rules: FormRules = {
@@ -168,11 +177,158 @@ async function ensureDraftTrip(): Promise<TripDto> {
   const trip = await createTrip(buildCreatePayload())
   setTrip(trip)
   currentTrip.value = trip
+  refreshRecentTrips()
   return trip
 }
 
+// LLM 不可用时的本地关键词兜底（仅用于回填表单，最终仍由用户确认）
+function keywordFallbackFromText(text: string): {
+  pace?: Pace | null
+  budgetMin?: number | null
+  budgetMax?: number | null
+  tags: string[]
+} {
+  const out: { pace?: Pace; budgetMin?: number; budgetMax?: number; tags: string[] } = { tags: [] }
+  if (/轻松|悠闲|别太赶|休闲|慢点/.test(text)) out.pace = 'EASY'
+  else if (/紧凑|特种兵|多跑|赶一点/.test(text)) out.pace = 'COMPACT'
+  else if (/正常|标准|适中/.test(text)) out.pace = 'STANDARD'
+
+  const range = /(\d{2,4})\s*(?:元)?\s*(?:到|至|-|~|–|—)\s*(\d{2,4})/.exec(text)
+  if (range) {
+    let a = Number(range[1])
+    let b = Number(range[2])
+    if (a > b) [a, b] = [b, a]
+    if (a <= 5000 && b <= 5000) {
+      out.budgetMin = a
+      out.budgetMax = b
+    }
+  } else {
+    const around = /(?:人均|预算|每人)[^\d]{0,4}(\d{2,4})/.exec(text)
+    if (around) {
+      const c = Number(around[1])
+      if (c <= 5000) {
+        out.budgetMin = Math.max(0, Math.floor(c * 0.75))
+        out.budgetMax = Math.min(5000, Math.ceil(c * 1.25))
+      }
+    }
+  }
+  const words = ['博物馆', '历史街区', '历史建筑', '宗教', '园林', '自然风光', '公园', '美食',
+    '亲子', '观景', '城市地标', '夜游', '购物', '古镇', '寺庙', '美术馆', '艺术', '摄影']
+  for (const w of words) {
+    if (text.includes(w) && out.tags.length < 5) out.tags.push(w)
+  }
+  return out
+}
+
+function hasAnyPreference(p: { pace?: Pace | null; budgetMin?: number | null; budgetMax?: number | null; tags: string[] }) {
+  return !!p.pace || p.budgetMin != null || p.budgetMax != null || p.tags.length > 0
+}
+
+function applyParsedToForm(r: {
+  pace?: Pace | null
+  budgetMin?: number | null
+  budgetMax?: number | null
+  tags: string[]
+}) {
+  if (r.pace) form.pace = r.pace
+  if (r.budgetMin != null) form.budgetMin = r.budgetMin
+  if (r.budgetMax != null) form.budgetMax = r.budgetMax
+  if (form.budgetMin > form.budgetMax) {
+    const t = form.budgetMin
+    form.budgetMin = form.budgetMax
+    form.budgetMax = t
+  }
+  if (r.tags.length) form.tags = r.tags.slice(0, 5)
+}
+
+async function writePreferencesToDraft() {
+  if (!currentTrip.value || currentTrip.value.status === 'READY') return
+  const updated = await updateTripPreferences(currentTrip.value.id, genPreferences.value)
+  setTrip(updated)
+  currentTrip.value = updated
+  refreshRecentTrips()
+}
+
+// 点「AI 生成行程」/「AI 生成候选」时自动解析尚未解析的补充偏好，保证爱好能进入生成提示词
+async function ensurePreferencesParsedForGeneration() {
+  const text = form.extraPref.trim()
+  if (!text || text === parsedPrefText.value) return
+  parsingPref.value = true
+  try {
+    const r = await parsePreferencesText(text)
+    if (r.degraded) {
+      const fb = keywordFallbackFromText(text)
+      if (hasAnyPreference(fb)) {
+        applyParsedToForm(fb)
+        parsedPrefText.value = text
+        ElMessage.warning('模型不可用，已按关键词回填部分偏好，请确认后再生成')
+      } else {
+        ElMessage.warning('补充偏好未能解析，将按当前表单的节奏/预算/标签生成')
+      }
+      return
+    }
+    applyParsedToForm(r)
+    parsedPrefText.value = text
+  } catch {
+    // http.ts 已 toast；继续按当前表单偏好生成
+  } finally {
+    parsingPref.value = false
+  }
+}
+
+async function onOpenCandidates() {
+  if (!currentTrip.value) return
+  generating.value = true
+  try {
+    await ensurePreferencesParsedForGeneration()
+    await writePreferencesToDraft()
+    candidateOpen.value = true
+  } catch {
+    // http.ts 已 toast
+  } finally {
+    generating.value = false
+  }
+}
+
+function warnIfOriginMissing() {
+  if (!form.origin.trim()) {
+    ElMessage.warning('未填写出发地：通勤、单日跨度与时刻可能记为未知；建议填写出发地（如广州南站）')
+  }
+}
+
+async function onGenerateCandidates() {
+  if (!formRef.value) return
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+  if (!validateBudget()) return
+  const tooLong = form.tags.find(t => t.length > 32)
+  if (tooLong) {
+    ElMessage.warning('单个标签不超过 32 字')
+    return
+  }
+  generating.value = true
+  try {
+    warnIfOriginMissing()
+    await ensurePreferencesParsedForGeneration()
+    if (!currentTrip.value) {
+      const trip = await createTrip(buildCreatePayload())
+      setTrip(trip)
+      currentTrip.value = trip
+      refreshRecentTrips()
+    } else {
+      await writePreferencesToDraft()
+    }
+    committed.value = true
+    candidateOpen.value = true
+  } catch {
+    // http.ts 已 toast
+  } finally {
+    generating.value = false
+  }
+}
+
 // 解析偏好走独立端点：不建草稿、不动 currentTrip，只回填表单；
-// 用户点「开始校验」时才用解析后的表单创建行程
+// 用户点「保存草稿」或「AI 生成行程」时才用解析后的表单创建行程
 async function onParsePreferences() {
   if (!form.extraPref.trim()) {
     ElMessage.warning('请先填写补充偏好')
@@ -183,22 +339,23 @@ async function onParsePreferences() {
   try {
     const r = await parsePreferencesText(form.extraPref)
     if (r.degraded) {
-      // degraded：保留原文，不写回任何字段，也不阻塞流程
-      ElMessage.warning('解析失败，请手动选择节奏、预算与标签')
+      // degraded：先尝试本地关键词回填；仍无结果则保留原文，不写回任何字段
+      const fb = keywordFallbackFromText(form.extraPref)
+      if (hasAnyPreference(fb)) {
+        applyParsedToForm(fb)
+        parsedPrefText.value = form.extraPref.trim()
+        prefHint.value = '模型不可用，已按关键词回填，请确认'
+        ElMessage.warning(prefHint.value)
+      } else {
+        ElMessage.warning('解析失败，请手动选择节奏、预算与标签')
+      }
       return
     }
-    if (r.pace) form.pace = r.pace
-    if (r.budgetMin != null) form.budgetMin = r.budgetMin
-    if (r.budgetMax != null) form.budgetMax = r.budgetMax
-    if (form.budgetMin > form.budgetMax) {
-      const t = form.budgetMin
-      form.budgetMin = form.budgetMax
-      form.budgetMax = t
-    }
-    if (r.tags.length) form.tags = r.tags.slice(0, 5)
+    applyParsedToForm(r)
+    parsedPrefText.value = form.extraPref.trim()
 
     // 已有 import 草稿：把解析结果写回 DRAFT，保证校验/报告使用新偏好
-    if (currentTrip.value) {
+    if (currentTrip.value && currentTrip.value.status !== 'READY') {
       const prefs = overrideFromParse(r)
       if (Object.keys(prefs).length) {
         const updated = await updateTripPreferences(currentTrip.value.id, prefs)
@@ -207,7 +364,7 @@ async function onParsePreferences() {
       }
     }
 
-    prefHint.value = '已回填，请确认或修改后开始校验'
+    prefHint.value = '已回填，请确认或修改后生成/保存'
     ElMessage.success(prefHint.value)
   } catch {
     // 其余错误 http.ts 已 toast
@@ -233,6 +390,7 @@ async function onSubmit() {
 
   submitting.value = true
   try {
+    warnIfOriginMissing()
     // 解析/导入可能已建过草稿：直接复用，避免出现两个行程
     const hadDraft = !!currentTrip.value
     let trip = currentTrip.value
@@ -240,6 +398,7 @@ async function onSubmit() {
       trip = await createTrip(buildCreatePayload())
       setTrip(trip)
       currentTrip.value = trip
+      refreshRecentTrips()
       ElMessage.success('行程创建成功')
     } else {
       ElMessage.success(`已复用草稿行程（ID ${trip.id}）`)
@@ -273,11 +432,26 @@ async function refreshCurrent() {
   }
 }
 
+async function onOpenRecent(id: number) {
+  try {
+    const trip = await getTrip(id)
+    setTrip(trip)
+    currentTrip.value = trip
+    committed.value = true
+    candidateOpen.value = false
+    refreshRecentTrips()
+    ElMessage.success(`已载入行程 #${trip.id}`)
+  } catch {
+    // http.ts 已 toast
+  }
+}
+
 async function onLoadDemo() {
   loadingDemo.value = true
   try {
     const trip = await loadDemoTrip()
     currentTrip.value = trip
+    refreshRecentTrips()
     ElMessage.success(`演示行程已就绪（ID ${trip.id}），共 ${trip.dayPlans.length} 天`)
     router.push('/workspace/step2')
   } catch {
@@ -291,6 +465,7 @@ function onCandidatesSaved(trip: TripDto) {
   setTrip(trip)
   currentTrip.value = trip
   candidateOpen.value = false
+  refreshRecentTrips()
   ElMessage.success('候选已写入行程，即将进入步骤 2')
   router.push('/workspace/step2')
 }
@@ -333,6 +508,7 @@ async function onParsePaste() {
   }
   parsingPaste.value = true
   try {
+    warnIfOriginMissing()
     const trip = await ensureDraftTrip()
     const dto = await importTrip(trip.id, text)
     // 把 TripDto.dayPlans 展平成可编辑的 importRows；说明行解析的时刻/预约由后端带回
@@ -342,6 +518,7 @@ async function onParsePaste() {
           name: it.poiName,
           requestedStartTime: normalizeTime(it.requestedStartTime ?? null),
           fixedBooking: it.fixedBooking === true,
+          mustVisit: it.mustVisit === true,
           declaredCommuteMin: typeof it.declaredCommuteMin === 'number' ? it.declaredCommuteMin : null,
           transportMode: typeof it.transportMode === 'string' ? it.transportMode : null,
         })))
@@ -379,6 +556,17 @@ async function onConfirmImport() {
       return
     }
   }
+  for (const r of importRows.value) {
+    if (r.requestedStartTime && !/^([01]\d|2[0-3]):[0-5]\d$/.test(r.requestedStartTime.trim())) {
+      ElMessage.warning(`「${r.name}」的请求时刻格式应为 HH:mm`)
+      return
+    }
+    if (r.declaredCommuteMin != null
+        && (!Number.isFinite(Number(r.declaredCommuteMin)) || Number(r.declaredCommuteMin) < 0 || Number(r.declaredCommuteMin) > 600)) {
+      ElMessage.warning(`「${r.name}」的声明通勤时长应在 0–600 分钟`)
+      return
+    }
+  }
 
   savingImport.value = true
   try {
@@ -408,9 +596,10 @@ async function onConfirmImport() {
           .filter(r => r.dayNo === dayNo)
           .forEach((r, i) => {
             const node: TripItemInput = { dayNo, orderNo: i + 1, poiName: r.name.trim() }
-            if (r.requestedStartTime) node.requestedStartTime = r.requestedStartTime
+            if (r.requestedStartTime?.trim()) node.requestedStartTime = r.requestedStartTime.trim()
             if (r.fixedBooking) node.fixedBooking = true
-            if (r.declaredCommuteMin != null) node.declaredCommuteMin = r.declaredCommuteMin
+            if (r.mustVisit) node.mustVisit = true
+            if (r.declaredCommuteMin != null) node.declaredCommuteMin = Number(r.declaredCommuteMin)
             if (r.transportMode) node.transportMode = r.transportMode as TripItemInput['transportMode']
             items.push(node)
           })
@@ -419,6 +608,7 @@ async function onConfirmImport() {
     const locked = await updateTripItems(trip.id, {days, items, lock: true})
     setTrip(locked)
     currentTrip.value = locked
+    refreshRecentTrips()
     ElMessage.success('已写入行程，即将进入步骤 2')
     router.push('/workspace/step2')
   } catch {
@@ -471,9 +661,9 @@ function nextStep() {
         </div>
       </div>
       <div class="card-f">
-        <el-button @click="candidateOpen=true">生成候选</el-button>
+        <el-button type="primary" :loading="generating" @click="onOpenCandidates">AI 生成候选</el-button>
         <el-button @click="refreshCurrent">刷新</el-button>
-        <el-button type="primary" @click="nextStep">进入步骤 2 →</el-button>
+        <el-button @click="nextStep">进入步骤 2 →</el-button>
       </div>
     </div>
 
@@ -482,6 +672,19 @@ function nextStep() {
         载入演示行程（广州两日游）
       </el-button>
       <span class="demo-hint">使用 2.6 基线数据（含坐标），保存成功后直接进入步骤 2</span>
+    </div>
+
+    <div v-if="recentTrips.length" class="recent-bar">
+      <span class="recent-title">最近行程：</span>
+      <el-tag
+          v-for="r in recentTrips"
+          :key="r.id"
+          class="recent-item"
+          effect="plain"
+          @click="onOpenRecent(r.id)"
+      >
+        #{{ r.id }} {{ r.destinationCity }} · {{ r.startDate }} · {{ r.days }} 天
+      </el-tag>
     </div>
 
     <!-- 表单：手动填写 / 粘贴导入 -->
@@ -559,8 +762,8 @@ function nextStep() {
             </el-form-item>
             <el-form-item label="出发地">
               <el-input v-model="form.origin" placeholder="例如：广州南站（选填）" :disabled="!!currentTrip"/>
-              <div v-if="form.origin.trim()" class="field-hint">
-                手工输入仅含名称、无坐标，通勤判定将为 unknown；演示请用「载入演示行程」（已内置坐标）。
+              <div class="field-hint">
+                填写后将由高德按名称检索定位并计算通勤；不填出发地时通勤与时刻记为未知（MISSING_ORIGIN）。
               </div>
             </el-form-item>
           </div>
@@ -594,19 +797,29 @@ function nextStep() {
                 解析偏好
               </el-button>
               <span v-if="prefHint" class="pref-ok">{{ prefHint }}</span>
-              <span v-else class="field-hint">解析结果只回填表单，不会自动提交</span>
+              <span v-else class="field-hint">回填节奏/预算/标签；点「AI 生成行程」会自动解析并用于生成</span>
             </div>
           </el-form-item>
 
-          <el-button
-              type="primary"
-              size="large"
-              class="submit-btn"
-              :loading="submitting"
-              @click="onSubmit"
-          >
-            开始校验
-          </el-button>
+          <div class="submit-row">
+            <el-button
+                type="primary"
+                size="large"
+                class="generate-btn"
+                :loading="generating"
+                @click="onGenerateCandidates"
+            >
+              AI 生成行程
+            </el-button>
+            <el-button
+                size="large"
+                class="submit-btn"
+                :loading="submitting"
+                @click="onSubmit"
+            >
+              保存草稿
+            </el-button>
+          </div>
         </el-form>
       </el-tab-pane>
 
@@ -616,16 +829,42 @@ function nextStep() {
             :closable="false"
             show-icon
             title="格式：Day N：A → B → C"
-            description="每行一天，用 → 分隔行程项；可选的「说明：日期 时刻 名称（预约）」行会被忽略。"
+            description="每行一天，用 → 分隔。项后可加：时间 (09:30) 或 [10:00-12:00]（取开始时刻，也可写 [说明: 10:00-11:00]）、（预约）、[通勤 25 分]、[步行/打车/地铁]；也可另起一行写「说明：09:30 陈家祠（预约）通勤 25 分」。"
             style="margin-bottom:12px"
         />
+        <div class="paste-basic">
+          <el-form-item label="目的地">
+            <el-input v-model="form.destinationCity" maxlength="64" :disabled="!!currentTrip" />
+          </el-form-item>
+          <el-form-item label="开始日期">
+            <el-date-picker
+                v-model="form.startDate"
+                type="date"
+                :disabled-date="disabledDate"
+                :disabled="!!currentTrip"
+                format="YYYY-MM-DD"
+                value-format="YYYY-MM-DD"
+                placeholder="选择日期"
+                style="width:100%"
+            />
+          </el-form-item>
+          <el-form-item label="天数">
+            <el-select v-model="form.days" :disabled="!!currentTrip" style="width:100%">
+              <el-option v-for="d in 7" :key="d" :label="d" :value="d" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="出发地（选填，建议填写）" class="paste-origin-item">
+            <el-input v-model="form.origin" placeholder="例如：广州南站" :disabled="!!currentTrip" />
+            <div class="field-hint">填写后将由高德按名称检索定位并计算通勤；不填则时间轴与通勤规则记为未知（MISSING_ORIGIN）。</div>
+          </el-form-item>
+        </div>
         <el-input
             v-model="pasteText"
             type="textarea"
             :rows="6"
             :maxlength="PASTE_MAX_LEN"
             show-word-limit
-            placeholder="Day 1：陈家祠 → 上下九步行街 → 沙面"
+            placeholder="Day 1：陈家祠 [说明: 10:00-11:00] → 上下九步行街 → 沙面"
         />
         <div class="paste-bar">
           <el-button size="small" @click="fillSample">填入示例</el-button>
@@ -651,8 +890,43 @@ function nextStep() {
             </div>
             <div v-for="(r, i) in g.list" :key="r.key" class="imp-row">
               <span class="imp-idx">{{ i + 1 }}</span>
-              <el-input v-model="r.name" size="small" />
+              <el-input v-model="r.name" size="small" class="imp-name" />
               <el-button link type="danger" size="small" @click="removeImportRow(r)">删除</el-button>
+              <div class="imp-opts">
+                <el-input
+                    v-model="r.requestedStartTime"
+                    size="small"
+                    placeholder="请求时刻 HH:mm"
+                    maxlength="5"
+                    clearable
+                    style="width: 126px"
+                />
+                <el-checkbox v-model="r.fixedBooking" size="small">预约</el-checkbox>
+                <el-checkbox v-model="r.mustVisit" size="small">必去</el-checkbox>
+                <el-input-number
+                    v-model="r.declaredCommuteMin"
+                    size="small"
+                    :min="0"
+                    :max="600"
+                    :controls="false"
+                    placeholder="通勤分"
+                    style="width: 86px"
+                />
+                <el-select
+                    v-model="r.transportMode"
+                    size="small"
+                    placeholder="交通方式"
+                    clearable
+                    style="width: 110px"
+                >
+                  <el-option
+                      v-for="t in transportOptions"
+                      :key="t"
+                      :label="transportLabels[t]"
+                      :value="t"
+                  />
+                </el-select>
+              </div>
             </div>
           </div>
           <el-button type="primary" :loading="savingImport" @click="onConfirmImport">
@@ -677,7 +951,8 @@ function nextStep() {
 .panel-head h1 { font-size: 20px; margin: 0; }
 .panel-head p { font-size: 13px; color: var(--color-info, #909399); margin: 4px 0 20px; }
 .input-form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
-.submit-btn { width: 100%; height: 44px; font-size: 15px; }
+.submit-row { display: flex; gap: 12px; }
+.generate-btn, .submit-btn { flex: 1; height: 44px; font-size: 15px; }
 .draft-card { margin-top: 16px; }
 .card-h { padding: 13px 18px; border-bottom: 1px solid var(--el-border-color-lighter, #f0f2f5); display: flex; gap: 8px; font-weight: 600; }
 .card-h .sub { font-weight: 400; color: var(--color-info, #909399); font-size: 12px; }
@@ -685,16 +960,25 @@ function nextStep() {
 .card-f { padding: 12px 18px; border-top: 1px solid var(--el-border-color-lighter, #f0f2f5); display: flex; gap: 8px; justify-content: flex-end; }
 .day-brief { margin-top: 8px; padding: 8px 12px; background: var(--color-bg, #F5F7FA); border-radius: 6px; }
 .day-brief .hint { font-size: 12px; color: var(--color-info, #909399); margin-top: 2px; }
-.demo-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.demo-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .demo-hint { font-size: 12px; color: var(--color-info, #909399); }
+.recent-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.recent-title { font-size: 12px; color: var(--color-info, #909399); }
+.recent-item { cursor: pointer; }
 .field-hint { font-size : 12px ; color : #e6a23c ; line-height : 1.6 ; margin-top : 4px ; }
 .pref-row { display: flex; align-items: center; gap: 10px; margin-top: 8px;  }
 .pref-ok { font-size: 12px; color: #67C23A; }
 .input-tabs { margin-top: 4px; }
+.paste-basic { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px; margin-bottom: 4px; }
+.paste-origin-item { grid-column: 1 / -1; }
+.paste-origin-item :deep(.el-form-item__content),
+.paste-origin :deep(.el-form-item__content) { flex-direction: column; align-items: stretch; }
 .paste-bar { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
 .imp-day { margin-bottom: 12px; }
 .imp-day-head { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
 .imp-day-head .sub { font-size: 12px; color: var(--color-info, #909399); }
-.imp-row { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.imp-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 4px 0; }
 .imp-idx { width: 20px; text-align: right; font-size: 12px; color: var(--color-info, #909399); }
+.imp-name { flex: 1; min-width: 160px; }
+.imp-opts { flex-basis: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding-left: 28px; }
 </style>

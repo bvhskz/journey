@@ -12,6 +12,7 @@ import com.journey.domain.validation.data.RuleDataProvider;
 import com.journey.domain.validation.model.DayPlan;
 import com.journey.domain.validation.model.Finding;
 import com.journey.domain.validation.model.ItemRef;
+import com.journey.domain.validation.model.Origin;
 import com.journey.domain.validation.model.PlanItem;
 import com.journey.domain.validation.model.TripInput;
 import com.journey.domain.validation.util.TimeUtil;
@@ -61,12 +62,48 @@ public final class ScheduleEngine {
     }
 
     public ScheduleResult schedule(TripInput trip) {
+        TripInput effectiveTrip = resolveOrigin(trip);
         List<Finding> auxiliary = new ArrayList<>();
         List<DaySchedule> days = new ArrayList<>(trip.days().size());
         for (DayPlan day : trip.days()) {
-            days.add(scheduleDay(trip, day, auxiliary));
+            days.add(scheduleDay(effectiveTrip, day, auxiliary));
         }
         return new ScheduleResult(trip, days, auxiliary);
+    }
+
+    /**
+     * 出发地坐标补全：origin 只有名称、缺坐标且联网 provider 可用时，
+     * 用 POI 检索补坐标（与行程项坐标补全同一口径）；失败保持原样，由 R2.x 记 unknown。
+     */
+    private TripInput resolveOrigin(TripInput trip) {
+        if (trip == null || trip.origin() == null) {
+            return trip;
+        }
+        Origin origin = trip.origin();
+        if (origin.lng() != null && origin.lat() != null) {
+            return trip;
+        }
+        if (origin.name() == null || origin.name().isBlank()
+                || data == null || !data.supportsNetworkRules()) {
+            return trip;
+        }
+        PlanItem probe = new PlanItem(null, 0, null, origin.name().trim(),
+                null, null, null, null, null,
+                null, null, null, null, null, null, null,
+                null, null, List.of());
+        PoiLookup lookup = data.poiLookupOf(trip, probe);
+        if (lookup == null || !lookup.supported() || lookup.failed()) {
+            return trip;
+        }
+        for (PoiCandidate candidate : lookup.candidates()) {
+            if (candidate != null && candidate.lng() != null && candidate.lat() != null) {
+                return new TripInput(trip.tripId(), trip.destinationCity(), trip.pace(),
+                        trip.budgetMin(), trip.budgetMax(), trip.tags(),
+                        new Origin(origin.name(), candidate.lng(), candidate.lat()),
+                        trip.transportMode(), trip.days());
+            }
+        }
+        return trip;
     }
 
     private DaySchedule scheduleDay(TripInput trip, DayPlan day, List<Finding> auxiliary) {

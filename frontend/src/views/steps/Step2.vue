@@ -29,6 +29,43 @@ let retryTimer: number | undefined
 const job = computed(() => state.job)
 const stageIndex = computed(() => deriveStageIndex(job.value))
 
+const UNKNOWN_REASON_LABEL: Record<string, string> = {
+  AMAP_TIMEOUT: '高德接口超时',
+  AMAP_QUOTA: '高德配额用尽',
+  RATE_LIMITED: '触发限流',
+  MISSING_ORIGIN: '缺出发地',
+  MISSING_COORDINATES: '缺 POI 坐标',
+}
+
+const reportQuality = computed(() => {
+  const counts = { PASS: 0, WARN: 0, FAIL: 0, UNKNOWN: 0, NA: 0 }
+  let missingOrigin = false
+  const reasons = new Map<string, number>()
+  for (const f of state.report?.findings ?? []) {
+    if (f.level in counts) counts[f.level as keyof typeof counts]++
+    if (f.ruleCode === 'MISSING_ORIGIN') missingOrigin = true
+    if (f.level === 'UNKNOWN') {
+      const ev = (f.evidence ?? {}) as Record<string, unknown>
+      const raw = ev['unknownReason'] ?? ev['reason']
+      if (raw === 'MISSING_ORIGIN') missingOrigin = true
+      const label = typeof raw === 'string' && raw
+        ? (UNKNOWN_REASON_LABEL[raw] ?? raw)
+        : '未说明原因'
+      reasons.set(label, (reasons.get(label) ?? 0) + 1)
+    }
+  }
+  const total = state.report?.findings?.length ?? 0
+  const judged = counts.PASS + counts.WARN + counts.FAIL
+  return {
+    ...counts,
+    total,
+    judged,
+    ratio: total ? Math.round((judged / total) * 100) : 0,
+    missingOrigin,
+    unknownReasons: [...reasons.entries()].map(([label, count]) => ({ label, count })),
+  }
+})
+
 const progressStatus = computed(() => {
   switch (job.value?.status) {
     case 'FAILED': return 'exception'
@@ -220,6 +257,47 @@ onBeforeUnmount(() => {
     <div v-else class="card">
       <el-skeleton :rows="3" animated />
     </div>
+
+    <!-- 判定完整性：UNKNOWN/NA 过多时分数会虚高，明确提示可判定比例与原因 -->
+    <div v-if="state.report && reportQuality.total" class="card quality-card">
+      <div class="quality-head">
+        <b>判定完整性</b>
+        <el-tag :type="reportQuality.ratio >= 70 ? 'success' : 'warning'" effect="dark" size="small">
+          可判定 {{ reportQuality.judged }}/{{ reportQuality.total }}（{{ reportQuality.ratio }}%）
+        </el-tag>
+      </div>
+      <div class="quality-bar">
+        <div
+            class="quality-bar-fill"
+            :class="{ low: reportQuality.ratio < 70 }"
+            :style="{ width: `${reportQuality.ratio}%` }"
+        />
+      </div>
+      <p class="quality-counts">
+        PASS {{ reportQuality.PASS }} · WARN {{ reportQuality.WARN }} · FAIL {{ reportQuality.FAIL }} ·
+        UNKNOWN {{ reportQuality.UNKNOWN }} · N/A {{ reportQuality.NA }}
+      </p>
+      <p v-if="reportQuality.ratio < 70" class="quality-hint">
+        未知/不适用项不计分，当前分数不代表完整校验结果，请先补齐出发地/坐标等信息后重新校验。
+      </p>
+      <div v-if="reportQuality.missingOrigin" class="quality-warn">
+        <el-alert
+            type="warning"
+            :closable="false"
+            show-icon
+            title="未填写出发地"
+            description="通勤、单日跨度与时刻规则会记为未知/不适用；回步骤 1 填写出发地（如广州南站）后重新校验。"
+            style="flex:1"
+        />
+        <el-button type="warning" plain @click="router.push('/workspace/step1')">回步骤 1 补充</el-button>
+      </div>
+      <div v-if="reportQuality.unknownReasons.length" class="reason-row">
+        <span class="muted">未知原因：</span>
+        <el-tag v-for="r in reportQuality.unknownReasons" :key="r.label" size="small" type="info">
+          {{ r.label }} × {{ r.count }}
+        </el-tag>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -236,4 +314,14 @@ onBeforeUnmount(() => {
 .summary { color: var(--color-info, #909399); font-size: 13px; }
 .alert { margin: 12px 0; }
 .actions { margin-top: 16px; display: flex; gap: 10px; justify-content: flex-end; }
+.quality-card { margin-top: 16px; }
+.quality-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.quality-bar { height: 10px; background: #f0f2f5; border-radius: 5px; overflow: hidden; }
+.quality-bar-fill { height: 100%; background: #67C23A; transition: width .3s; }
+.quality-bar-fill.low { background: #E6A23C; }
+.quality-counts { font-size: 13px; color: #606266; margin: 10px 0 0; }
+.quality-hint { font-size: 12px; color: #E6A23C; margin: 6px 0 0; }
+.quality-warn { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.reason-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; font-size: 12px; }
+.muted { color: #909399; }
 </style>

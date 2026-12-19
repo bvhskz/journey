@@ -16,6 +16,8 @@ import java.util.regex.Pattern;
  * <pre>
  * Day 1：陈家祠 → 沙面 → 永庆坊
  * 第1天：陈家祠 → 沙面
+ * Day 1：陈家祠(09:30) → 广州塔 [16:00-18:00] → 永庆坊[声明通勤 25 分钟]
+ * Day 1：陈家祠 [说明: 10: 00-11: 00] → 广州塔（预约）
  * 说明：11-30 09:30 陈家祠（预约）
  * 说明：12-01 14:30 白云山
  * </pre>
@@ -23,7 +25,10 @@ import java.util.regex.Pattern;
  * <p><b>规则</b>：
  * <ul>
  *   <li>以「Day N」「第N天」「N日」开头的行开启新的一天，后续 POI 按箭头/顿号/逗号分隔</li>
- *   <li>「说明：」行可指定 {@code requestedStartTime}（HH:mm）与预约标记（{@code （预约）}）</li>
+ *   <li>项后的括号标注（{@code (...)} / {@code （...）} / {@code [...]} / {@code 【...】}）
+ *       可写请求时刻（单个 HH:mm 或 HH:mm-HH:mm 区间，取开始时刻）、（预约）、
+ *       「通勤 N 分」与交通方式；非指令括号（如「南越王博物院(王宫展区)」）原样保留在名称中</li>
+ *   <li>独立「说明：」行可指定 {@code requestedStartTime}（HH:mm）、预约标记、声明通勤与交通方式</li>
  *   <li><b>只解析用户输入</b>：{@code requestedStartTime} / {@code declaredCommuteMin} /
  *       {@code transportMode} 一律来自文本，<b>不得由模型生成</b></li>
  *   <li>逐行定位错误：{@code 第 N 行：无法识别字段 X}</li>
@@ -47,21 +52,32 @@ public final class PasteTripParser {
     private static final Pattern NOTE_LINE = Pattern.compile(
             "^\\s*(?:说明|备注|note|Note)\\s*[：:]\\s*(.*)$");
 
-    /** 说明行内的日期时刻：MM-DD HH:mm。 */
-    private static final Pattern NOTE_DATETIME = Pattern.compile(
-            "(\\d{1,2}-\\d{1,2})\\s+(\\d{1,2}:\\d{2})");
+    /** 行内标注括号：保留括号内文本供 {@link #parseDirective} 判断是否为指令。 */
+    private static final Pattern INLINE_NOTE = Pattern.compile(
+            "[（(\\[【]([^）)\\]】]*)[）)\\]】]");
 
-    /** 说明行内的时刻：HH:mm。 */
-    private static final Pattern NOTE_TIME = Pattern.compile("\\b(\\d{1,2}:\\d{2})\\b");
+    /** 标注内容开头的「说明/备注/note:」前缀。 */
+    private static final Pattern NOTE_LABEL = Pattern.compile(
+            "^(?:说明|备注|note|Note)\\s*[：:]\\s*");
+
+    /** 说明/标注内的日期时刻：MM-DD HH:mm。 */
+    private static final Pattern NOTE_DATETIME = Pattern.compile(
+            "(\\d{1,2})\\s*-\\s*(\\d{1,2})\\s+(\\d{1,2})\\s*[:：]\\s*(\\d{2})");
+
+    /** 时刻区间：HH:mm-HH:mm（取开始时刻）。 */
+    private static final Pattern NOTE_TIME_RANGE = Pattern.compile(
+            "(\\d{1,2})\\s*[:：]\\s*(\\d{2})\\s*[-~～–—至到]\\s*(\\d{1,2})\\s*[:：]\\s*(\\d{2})");
+
+    /** 单个时刻：HH:mm（允许冒号两侧空白，兼容全角冒号）。 */
+    private static final Pattern NOTE_TIME = Pattern.compile(
+            "(?<![\\d:])(\\d{1,2})\\s*[:：]\\s*(\\d{2})(?![\\d:])");
 
     /** 预约标记。 */
     private static final Pattern BOOKING = Pattern.compile("[（(]\\s*预约\\s*[)）]|预约");
 
-    /**
-     * 声明通勤：{@code 通勤25分} / {@code 通勤 25 分} / {@code 通勤25分钟} / {@code commute 25min}。
-     *
-     * <p>用于 R2.1（声明通勤偏差）比对，写入 {@code declaredCommuteMin}。
-     */
+    /** 必去标记。 */
+    private static final Pattern MUST_VISIT = Pattern.compile("[（(]\\s*必去\\s*[)）]|必去");
+
     /**
      * 声明通勤：{@code 通勤25分} / {@code 车程 25 分钟} / {@code commute 25min}。
      *
@@ -70,17 +86,18 @@ public final class PasteTripParser {
      * 只有带数字的「通勤/车程/commute N 分」才写 {@code declaredCommuteMin}。
      */
     private static final Pattern COMMUTE = Pattern.compile(
-            "(?:通勤|车程|commute)\\s*(\\d{1,3})\\s*(?:分钟|分|min)?",
+            "(?:声明)?(?:通勤|车程|commute)\\s*(\\d{1,3})\\s*(?:分钟|分|min)?",
             Pattern.CASE_INSENSITIVE);
 
     /**
      * 交通方式：{@code 交通:TRANSIT} / {@code 交通：步行} / {@code 打车} / {@code 地铁}。
      *
-     * <p>映射到契约三值 TRANSIT / WALKING / DRIVING；未声明时由调用方沿用行程级设置。
+     * <p>尾部要求空白、标点或结尾，避免把 POI 名称里的「步行街」误识别为步行方式。
      */
     private static final Pattern TRANSPORT = Pattern.compile(
-            "(?:(?:交通|方式|transport)\\s*[:：]?\\s*)?"
-                    + "(TRANSIT|WALKING|DRIVING|自驾|步行|走路|打车|驾车|开车|地铁|公交)",
+            "(?:(?:交通|方式|transport)\\s*[:：]\\s*)?"
+                    + "(TRANSIT|WALKING|DRIVING|自驾|步行|走路|打车|驾车|开车|地铁|公交)"
+                    + "(?=\\s|$|[，,。；;、）)\\]】])",
             Pattern.CASE_INSENSITIVE);
 
     /** POI 分隔符：箭头、顿号、逗号、分号、加号。 */
@@ -198,12 +215,19 @@ public final class PasteTripParser {
         String[] parts = SEPARATOR.split(segment);
         int runningTotal = total;
         for (String part : parts) {
-            String name = part.trim();
-            if (name.isEmpty()) {
+            String rawPart = part.trim();
+            if (rawPart.isEmpty()) {
                 continue;
             }
-            // 去掉可能混入的预约标记（该标记由说明行承担）
-            name = BOOKING.matcher(name).replaceAll("").trim();
+            Directive directive = new Directive();
+            String name = extractInlineDirectives(rawPart, directive, lineNo);
+            // 兜底：去掉可能残留的预约标记（旧格式或未带括号）
+            if (!directive.booking && BOOKING.matcher(name).find()) {
+                directive.booking = true;
+            }
+            if (directive.booking) {
+                name = BOOKING.matcher(name).replaceAll("").trim();
+            }
             if (name.isEmpty()) {
                 continue;
             }
@@ -223,68 +247,52 @@ public final class PasteTripParser {
                         "第 " + lineNo + " 行：行程项总数超过 " + MAX_ITEMS_TOTAL);
             }
             day.items().add(new ParsedItem(day.dayNo(), day.items().size() + 1, name,
-                    null, null, null, null));
+                    directive.time,
+                    directive.booking ? Boolean.TRUE : null,
+                    directive.mustVisit ? Boolean.TRUE : null,
+                    directive.commute,
+                    directive.transport));
         }
         return runningTotal;
     }
 
     /**
-     * 应用说明行：给当天最后一个未指定的项补时刻与预约标记。
-     *
-     * <p>说明行的名称若与某项匹配，则作用于该项；否则作用于当天最后一项。
+     * 提取行内指令标注：只有内容是时间/预约/通勤/交通指令时才剥离；
+     * 普通括号（如「南越王博物院(王宫展区)」）保留在名称中。
+     */
+    private static String extractInlineDirectives(String raw, Directive target, int lineNo) {
+        Matcher matcher = INLINE_NOTE.matcher(raw);
+        StringBuilder cleaned = new StringBuilder();
+        int last = 0;
+        while (matcher.find()) {
+            Directive parsed = parseDirective(matcher.group(1), lineNo);
+            if (parsed == null) {
+                continue;
+            }
+            target.merge(parsed);
+            cleaned.append(raw, last, matcher.start());
+            last = matcher.end();
+        }
+        cleaned.append(raw, last, raw.length());
+        return cleaned.toString().trim();
+    }
+
+    /**
+     * 应用说明行：给当天匹配名称（否则最后一项）的项补时刻、预约、通勤与交通方式。
      */
     private static void applyNote(ParsedDay day, String body, int lineNo) {
         if (day.items().isEmpty()) {
             throw new BizException(ErrorCode.UNPROCESSABLE,
                     "第 " + lineNo + " 行：无法识别字段「说明」（当天还没有景点）");
         }
-        String content = body.trim();
-        LocalTime time = null;
-        boolean booking = BOOKING.matcher(content).find();
-        Integer declaredCommute = null;
-        String transportMode = null;
-
-        Matcher transportMatcher = TRANSPORT.matcher(content);
-        if (transportMatcher.find()) {
-            transportMode = mapTransport(transportMatcher.group(1));
-            content = content.replace(transportMatcher.group(0), "").trim();
-        }
-
-        Matcher commuteMatcher = COMMUTE.matcher(content);
-        if (commuteMatcher.find()) {
-            try {
-                declaredCommute = Integer.parseInt(commuteMatcher.group(1));
-            } catch (NumberFormatException ex) {
-                declaredCommute = null;
-            }
-            if (declaredCommute != null
-                    && (declaredCommute < 0 || declaredCommute > MAX_COMMUTE_MIN)) {
-                throw new BizException(ErrorCode.UNPROCESSABLE,
-                        "第 " + lineNo + " 行：无法识别字段「通勤」（" + declaredCommute
-                                + " 分超出 0–" + MAX_COMMUTE_MIN + " 范围）");
-            }
-            content = content.replace(commuteMatcher.group(0), "").trim();
-        }
-
-        Matcher dateTime = NOTE_DATETIME.matcher(content);
-        if (dateTime.find()) {
-            time = parseTime(dateTime.group(2));
-            content = content.replace(dateTime.group(0), "").trim();
-        } else {
-            Matcher timeOnly = NOTE_TIME.matcher(content);
-            if (timeOnly.find()) {
-                time = parseTime(timeOnly.group(1));
-                content = content.replace(timeOnly.group(1), "").trim();
-            }
-        }
-        if (time == null && !booking && declaredCommute == null && transportMode == null) {
+        Directive directive = parseDirective(body, lineNo);
+        if (directive == null) {
             throw new BizException(ErrorCode.UNPROCESSABLE,
                     "第 " + lineNo + " 行：无法识别字段「说明」"
                             + "（需包含 HH:mm 时刻、（预约）、「通勤 N 分」或交通方式）");
         }
-        content = BOOKING.matcher(content).replaceAll("").trim();
 
-        // 定位目标项：按名称匹配，否则取最后一项
+        String content = directive.remaining;
         int target = day.items().size() - 1;
         if (!content.isEmpty()) {
             for (int i = 0; i < day.items().size(); i++) {
@@ -297,10 +305,98 @@ public final class PasteTripParser {
         }
         ParsedItem old = day.items().get(target);
         day.items().set(target, new ParsedItem(old.dayNo(), old.orderNo(), old.name(),
-                time != null ? time : old.requestedStartTime(),
-                booking ? Boolean.TRUE : old.fixedBooking(),
-                declaredCommute != null ? declaredCommute : old.declaredCommuteMin(),
-                transportMode != null ? transportMode : old.transportMode()));
+                directive.time != null ? directive.time : old.requestedStartTime(),
+                directive.booking ? Boolean.TRUE : old.fixedBooking(),
+                directive.mustVisit ? Boolean.TRUE : old.mustVisit(),
+                directive.commute != null ? directive.commute : old.declaredCommuteMin(),
+                directive.transport != null ? directive.transport : old.transportMode()));
+    }
+
+    /**
+     * 解析一段标注文本（行内括号内容或独立说明行内容）。
+     *
+     * @return 无任何可识别指令时返回 {@code null}（行内括号保留原样）
+     */
+    private static Directive parseDirective(String body, int lineNo) {
+        if (body == null) {
+            return null;
+        }
+        String content = body.trim();
+        content = NOTE_LABEL.matcher(content).replaceFirst("").trim();
+        Directive directive = new Directive();
+        boolean timeSeen = false;
+
+        Matcher dateTime = NOTE_DATETIME.matcher(content);
+        if (dateTime.find()) {
+            timeSeen = true;
+            directive.time = parseTime(dateTime.group(3), dateTime.group(4), lineNo, body);
+            content = remove(content, dateTime.group(0));
+        } else {
+            Matcher range = NOTE_TIME_RANGE.matcher(content);
+            if (range.find()) {
+                timeSeen = true;
+                directive.time = parseTime(range.group(1), range.group(2), lineNo, body);
+                content = remove(content, range.group(0));
+            } else {
+                Matcher timeOnly = NOTE_TIME.matcher(content);
+                if (timeOnly.find()) {
+                    timeSeen = true;
+                    directive.time = parseTime(timeOnly.group(1), timeOnly.group(2), lineNo, body);
+                    content = remove(content, timeOnly.group(0));
+                }
+            }
+        }
+
+        Matcher booking = BOOKING.matcher(content);
+        if (booking.find()) {
+            directive.booking = true;
+            content = booking.replaceAll("").trim();
+        }
+
+        Matcher mustVisit = MUST_VISIT.matcher(content);
+        if (mustVisit.find()) {
+            directive.mustVisit = true;
+            content = mustVisit.replaceAll("").trim();
+        }
+
+        Matcher transportMatcher = TRANSPORT.matcher(content);
+        if (transportMatcher.find()) {
+            directive.transport = mapTransport(transportMatcher.group(1));
+            content = remove(content, transportMatcher.group(0));
+        }
+
+        Matcher commuteMatcher = COMMUTE.matcher(content);
+        if (commuteMatcher.find()) {
+            int declaredCommute;
+            try {
+                declaredCommute = Integer.parseInt(commuteMatcher.group(1));
+            } catch (NumberFormatException ex) {
+                declaredCommute = -1;
+            }
+            if (declaredCommute < 0 || declaredCommute > MAX_COMMUTE_MIN) {
+                throw new BizException(ErrorCode.UNPROCESSABLE,
+                        "第 " + lineNo + " 行：无法识别字段「通勤」（" + commuteMatcher.group(1)
+                                + " 分超出 0–" + MAX_COMMUTE_MIN + " 范围）");
+            }
+            directive.commute = declaredCommute;
+            content = remove(content, commuteMatcher.group(0));
+        }
+
+        directive.remaining = content.trim();
+        boolean recognized = timeSeen || directive.booking || directive.mustVisit
+                || directive.transport != null || directive.commute != null;
+        if (!recognized) {
+            return null;
+        }
+        if (timeSeen && directive.time == null) {
+            throw new BizException(ErrorCode.UNPROCESSABLE,
+                    "第 " + lineNo + " 行：无法识别字段「时刻」（" + abbreviate(body.trim()) + "）");
+        }
+        return directive;
+    }
+
+    private static String remove(String content, String matched) {
+        return content.replace(matched, "").trim();
     }
 
     /** 中文/英文交通写法映射到契约三值。 */
@@ -317,18 +413,15 @@ public final class PasteTripParser {
         };
     }
 
-    private static LocalTime parseTime(String raw) {
-        String value = raw.trim();
-        int colon = value.indexOf(':');
-        String hh = value.substring(0, colon);
-        String mm = value.substring(colon + 1);
+    private static LocalTime parseTime(String rawHour, String rawMinute, int lineNo, String body) {
         int hour;
         int minute;
         try {
-            hour = Integer.parseInt(hh);
-            minute = Integer.parseInt(mm);
+            hour = Integer.parseInt(rawHour.trim());
+            minute = Integer.parseInt(rawMinute.trim());
         } catch (NumberFormatException ex) {
-            return null;
+            throw new BizException(ErrorCode.UNPROCESSABLE,
+                    "第 " + lineNo + " 行：无法识别字段「时刻」（" + abbreviate(body.trim()) + "）");
         }
         if (hour < 0 || hour > 23 || minute < 0 || minute > 59) {
             return null;
@@ -358,6 +451,33 @@ public final class PasteTripParser {
         return raw.length() <= 20 ? raw : raw.substring(0, 20) + "…";
     }
 
+    /** 一段标注解析出的指令字段。 */
+    private static final class Directive {
+        LocalTime time;
+        boolean booking;
+        boolean mustVisit;
+        Integer commute;
+        String transport;
+        String remaining = "";
+
+        void merge(Directive other) {
+            if (other == null) {
+                return;
+            }
+            if (time == null && other.time != null) {
+                time = other.time;
+            }
+            booking = booking || other.booking;
+            mustVisit = mustVisit || other.mustVisit;
+            if (commute == null && other.commute != null) {
+                commute = other.commute;
+            }
+            if (transport == null && other.transport != null) {
+                transport = other.transport;
+            }
+        }
+    }
+
     // ------------------------------------------------------------ 结果类型
 
     /** 解析结果。 */
@@ -383,9 +503,11 @@ public final class PasteTripParser {
     /**
      * 一个行程项：只保留用户输入字段。
      *
-     * @param requestedStartTime 来自说明行，可为 null
-     * @param fixedBooking       来自「（预约）」标记，可为 null
-     * @param declaredCommuteMin 阶段三语法暂不支持，保留字段
+     * @param requestedStartTime 来自行内标注或说明行，可为 null
+     * @param fixedBooking       来自「预约」标记，可为 null
+     * @param mustVisit          来自「必去」标记，可为 null
+     * @param declaredCommuteMin 来自「通勤 N 分」，可为 null
+     * @param transportMode      来自交通方式标注，可为 null
      */
     public record ParsedItem(
             int dayNo,
@@ -393,6 +515,7 @@ public final class PasteTripParser {
             String name,
             LocalTime requestedStartTime,
             Boolean fixedBooking,
+            Boolean mustVisit,
             Integer declaredCommuteMin,
             String transportMode
     ) {

@@ -101,7 +101,7 @@ public class TripImportService {
                     item.declaredCommuteMin(),
                     item.transportMode(),                    // 未声明时为 null，沿用行程级设置
                     item.fixedBooking(),
-                    Boolean.FALSE));                         // mustVisit：粘贴语法暂不支持
+                    Boolean.TRUE.equals(item.mustVisit())));
         }
         // v3：导入不锁定，status 保持 DRAFT，等用户确认后再 PUT items 锁定
         return new TripItemsUpdateReq(days, items, Boolean.FALSE);

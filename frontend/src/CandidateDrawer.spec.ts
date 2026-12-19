@@ -162,4 +162,24 @@ describe('CandidateDrawer', () => {
             expect(wrapper.text()).toContain('模型不可用，已使用模板候选')
             wrapper.unmount()
         })
+
+        it('展示本次生成使用的偏好摘要', async () => {
+            mock.generateCandidates.mockResolvedValue({
+                preferences: { pace: 'EASY', budgetMin: 150, budgetMax: 250, tags: ['博物馆'] },
+                degraded: false,
+                candidates: [candidate(1, 1, '陈家祠')],
+            })
+            const wrapper = mount(CandidateDrawer, {
+                props: {
+                    open: false, tripId: 1, days: 2,
+                    preferences: { pace: 'EASY', budgetMin: 150, budgetMax: 250, tags: ['博物馆'] },
+                },
+                global: { plugins: [ElementPlus] },
+            })
+            await wrapper.setProps({ open: true })
+            await flushPromises()
+
+            expect(wrapper.text()).toContain('本次生成偏好：轻松 · 人均 150–250 元/天 · 偏好：博物馆')
+            wrapper.unmount()
+        })
 })

@@ -11,6 +11,60 @@ type Report = components['schemas']['Report']
 
 const TRIP_KEY = 'journey.tripId'
 const JOB_KEY = 'journey.jobId'
+const RECENT_KEY = 'journey.recentTrips'
+const RECENT_LIMIT = 8
+
+export interface RecentTrip {
+    id: number
+    destinationCity: string
+    startDate: string
+    days: number
+    status: string
+    savedAt: number
+}
+
+function readRecentTrips(): RecentTrip[] {
+    try {
+        const raw = localStorage.getItem(RECENT_KEY)
+        if (!raw) return []
+        const parsed = JSON.parse(raw)
+        if (!Array.isArray(parsed)) return []
+        return parsed.filter((r): r is RecentTrip =>
+            r && typeof r.id === 'number' && r.id > 0)
+    } catch {
+        return []
+    }
+}
+
+function saveRecentTrips(list: RecentTrip[]) {
+    try {
+        localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_LIMIT)))
+    } catch {
+        // localStorage 不可用（隐私模式等）时忽略
+    }
+}
+
+function recordRecentTrip(trip: TripDto | null | undefined) {
+    if (!trip || typeof trip.id !== 'number' || trip.id <= 0) return
+    const rest = readRecentTrips().filter(r => r.id !== trip.id)
+    rest.unshift({
+        id: trip.id,
+        destinationCity: trip.destinationCity || '—',
+        startDate: trip.startDate || '',
+        days: typeof trip.days === 'number' ? trip.days : 0,
+        status: trip.status || '',
+        savedAt: Date.now(),
+    })
+    saveRecentTrips(rest)
+}
+
+function listRecentTrips(): RecentTrip[] {
+    return readRecentTrips()
+}
+
+function removeRecentTrip(id: number) {
+    saveRecentTrips(readRecentTrips().filter(r => r.id !== id))
+}
 
 function readId(key: string): number | null {
     const raw = sessionStorage.getItem(key)
@@ -121,6 +175,7 @@ function setTrip(trip: TripDto) {
     state.days = []
     state.findings = []
     saveIds()
+    recordRecentTrip(trip)
 }
 
 async function loadDemoTrip(): Promise<TripDto> {
@@ -134,6 +189,7 @@ async function ensureTrip(): Promise<TripDto | null> {
     if (!state.tripId) return null
     if (state.trip) return state.trip
     state.trip = await getTrip(state.tripId)
+    recordRecentTrip(state.trip)
     return state.trip
 }
 
@@ -228,5 +284,7 @@ export function useTripStore() {
         reset,
         setHighlight,
         clearHighlight,
+        listRecentTrips,
+        removeRecentTrip,
     }
 }

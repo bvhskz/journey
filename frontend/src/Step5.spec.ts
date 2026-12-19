@@ -333,7 +333,7 @@ describe('Step5 页面（4.7 真实接线）', () => {
         await vi.advanceTimersByTimeAsync(5000)
         await flushPromises()
         // 持久提示 + 可点按钮
-        expect(wrapper.text()).toContain('3 轮迭代未收敛')
+        expect(wrapper.text()).toContain('已执行 3 轮迭代仍未收敛')
         const btn = wrapper.findAll('.repair-row button')[0]
         expect(btn.text()).toBe('未收敛 · 重新修正')
         expect(btn.attributes('disabled')).toBeUndefined()
@@ -399,7 +399,7 @@ describe('Step5 页面（4.7 真实接线）', () => {
         const btn = wrapper.find('.repair-row button')
         expect(btn.text()).toBe('未收敛 · 重新修正')
         expect(btn.attributes('disabled')).toBeUndefined()
-        expect(wrapper.text()).toContain('3 轮迭代未收敛')
+        expect(wrapper.text()).toContain('已执行 3 轮迭代仍未收敛')
         await btn.trigger('click')
         await flushPromises()
         expect(submitRepairMock).toHaveBeenLastCalledWith(1, 103)

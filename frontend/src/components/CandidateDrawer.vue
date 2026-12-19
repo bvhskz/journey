@@ -57,6 +57,17 @@ const pickedCount = computed(() =>
     rows.value.filter(r => r.checked).length,
 )
 
+const paceLabels: Record<string, string> = { EASY: '轻松', STANDARD: '标准', COMPACT: '紧凑' }
+const prefSummary = computed(() => {
+  const p = props.preferences
+  if (!p) return ''
+  const parts: string[] = []
+  if (p.pace) parts.push(paceLabels[p.pace] ?? p.pace)
+  if (p.budgetMin != null && p.budgetMax != null) parts.push(`人均 ${p.budgetMin}–${p.budgetMax} 元/天`)
+  if (p.tags?.length) parts.push(`偏好：${p.tags.join('、')}`)
+  return parts.join(' · ')
+})
+
 async function load() {
   loading.value = true
   try {
@@ -186,11 +197,18 @@ async function onConfirm() {
 <template>
   <el-drawer
       :model-value="open"
-      title="生成候选"
+      title="AI 生成候选"
       size="560px"
       @update:model-value="setOpen"
   >
     <div v-loading="loading" class="cand-body">
+      <div v-if="prefSummary" class="cand-pref">本次生成偏好：{{ prefSummary }}</div>
+      <div v-else class="cand-pref muted">
+        未设置节奏/预算/偏好标签；可在步骤 1 的「偏好标签」或「补充偏好」填写后重新生成
+      </div>
+      <div class="cand-tip">
+        提示：AI 候选尚未校验，请确认是真实景点；写入行程后会在步骤 2/3 校验 POI 真实性、开放时间与通勤。
+      </div>
       <el-alert
           v-if="degraded"
           type="warning"
@@ -247,6 +265,9 @@ async function onConfirm() {
 
 <style scoped>
 .cand-body { min-height: 200px; }
+.cand-pref { font-size: 13px; background: #f5f7fa; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; }
+.cand-pref.muted { color: #e6a23c; }
+.cand-tip { font-size: 12px; color: #909399; line-height: 1.6; margin: -4px 0 12px; }
 .cand-empty { padding: 32px; text-align: center; color: var(--color-info, #909399); font-size: 13px; }
 .day-group { margin-bottom: 16px; }
 .day-head { display: flex; align-items: center; gap: 8px; padding: 6px 0; }

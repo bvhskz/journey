@@ -63,6 +63,33 @@ afterEach(() => {
     vi.useRealTimers()
 })
 
+describe('Step2 判定完整性', () => {
+    it('报告含 UNKNOWN/MISSING_ORIGIN 时展示可判定比例、原因与补充入口', async () => {
+        const store = useTripStore()
+        const report = {
+            runId: 9, tripId: 1,
+            findings: [
+                { ruleCode: 'R1.1', level: 'PASS', evidence: {}, penalty: 0, capped: false },
+                { ruleCode: 'R2.3', level: 'UNKNOWN', evidence: { unknownReason: 'MISSING_ORIGIN' }, penalty: 0, capped: false },
+                { ruleCode: 'MISSING_ORIGIN', level: 'WARN', evidence: {}, penalty: 0, capped: false },
+            ],
+            reportSnapshot: { days: [] },
+        }
+        store.state.report = report as never
+        store.state.findings = report.findings as never
+        store.state.jobId = 12
+        api.getValidationJob.mockResolvedValue({ jobId: 12, type: 'VALIDATE', stage: 'DONE', status: 'DONE', progress: 100 })
+        api.getReport.mockResolvedValue(report)
+
+        const wrapper = await mountStep2()
+        expect(wrapper.text()).toContain('可判定 2/3（67%）')
+        expect(wrapper.text()).toContain('未填写出发地')
+        expect(wrapper.text()).toContain('缺出发地 × 1')
+        expect(wrapper.findAll('button').some(b => b.text().includes('回步骤 1 补充'))).toBe(true)
+        wrapper.unmount()
+    })
+})
+
 describe('Step2 错误路径', () => {
     it('FAILED 展示错误码与重试按钮，重试带 force=true', async () => {
         api.submitValidation.mockResolvedValue({ jobId: 12 })

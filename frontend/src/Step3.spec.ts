@@ -138,6 +138,20 @@ describe('Step3 渲染 reportSnapshot', () => {
         wrapper.unmount()
     })
 
+    it('项级 UNKNOWN 展示 unknownReason 原因', async () => {
+        const store = useTripStore()
+        store.state.findings = [
+            {
+                itemRef: { dayNo: 1, orderNo: 2 }, ruleCode: 'R2.3', ruleVersion: '1.0.0',
+                level: 'UNKNOWN', evidence: { unknownReason: 'AMAP_TIMEOUT' },
+                penalty: 0, capped: false,
+            },
+        ]
+        const wrapper = await mountStep3()
+        expect(wrapper.text()).toContain('高德接口超时')
+        wrapper.unmount()
+    })
+
     it('定位项级规则后对应行出现 is-highlight 且无递归告警', async () => {
         const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
         const wrapper = await mountStep3()
@@ -232,6 +246,26 @@ describe('Step3 静态地图', () => {
         const md = mapVm(wrapper).mapDays
         expect(md[1].status).toBe('fallback')
         expect(md[1].src).toBe('/demo/static-map-day1.svg')
+        wrapper.unmount()
+    })
+
+    it('地图加载失败后可点击重试并成功加载', async () => {
+        vi.mocked(loadStaticMap)
+            .mockRejectedValueOnce(new Error('40401'))
+            .mockResolvedValueOnce('blob:map-retry')
+        const wrapper = await mountStep3()
+        mapVm(wrapper).switchMode('map')
+        await flushPromises()
+        expect(wrapper.text()).toContain('地图暂不可用')
+
+        const retry = wrapper.findAll('button').find(b => b.text().includes('重试加载地图'))
+        expect(retry).toBeTruthy()
+        await retry!.trigger('click')
+        await flushPromises()
+
+        expect(loadStaticMap).toHaveBeenCalledTimes(2)
+        expect(mapVm(wrapper).mapDays[1].status).toBe('ready')
+        expect(wrapper.find('.map-frame img').attributes('src')).toBe('blob:map-retry')
         wrapper.unmount()
     })
 
