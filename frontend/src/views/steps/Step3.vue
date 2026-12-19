@@ -5,7 +5,7 @@ import { ElMessage } from 'element-plus'
 import { useTripStore } from '@/store/trip'
 import { loadStaticMap } from '@/api/validation'
 import { LEVEL_LABEL, LEVEL_TAG, fmtClock, fmtSpan } from '@/constants'
-import type { FindingLevel, ReportItemVm } from '@/constants'
+import type { Finding, FindingLevel, ReportItemVm } from '@/constants'
 
 const router = useRouter()
 const { state, setHighlight, clearHighlight, ensureReport } = useTripStore()
@@ -13,7 +13,41 @@ const { state, setHighlight, clearHighlight, ensureReport } = useTripStore()
 const viewMode = ref<'list' | 'map'>('list')
 
 const ENV_LABEL: Record<string, string> = { INDOOR: '室内', OUTDOOR: '室外', UNKNOWN: '未知' }
+const UNKNOWN_REASON_LABEL: Record<string, string> = {
+  AMAP_TIMEOUT: '高德接口超时',
+  AMAP_QUOTA: '高德配额用尽',
+  RATE_LIMITED: '触发限流',
+  MISSING_ORIGIN: '缺出发地',
+  MISSING_COORDINATES: '缺 POI 坐标',
+}
 const WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+
+function unknownReasonOf(f: Finding): string | null {
+  if (f.level !== 'UNKNOWN') return null
+  const ev = (f.evidence ?? {}) as Record<string, unknown>
+  const raw = ev['unknownReason'] ?? ev['reason']
+  if (typeof raw !== 'string' || !raw) return '原因未知'
+  return UNKNOWN_REASON_LABEL[raw] ?? raw
+}
+
+function unknownSummary(fs: Finding[]): string {
+  const labels = new Set<string>()
+  for (const f of fs) {
+    if (f.level === 'UNKNOWN') {
+      const r = unknownReasonOf(f)
+      if (r) labels.add(r)
+    }
+  }
+  return [...labels].join(' / ')
+}
+
+function itemUnknownSummary(dayNo: number, orderNo: number): string {
+  return unknownSummary(itemFindings(dayNo, orderNo))
+}
+
+function dayUnknownSummary(dayNo: number): string {
+  return unknownSummary(dayFindings(dayNo))
+}
 
 function weekOf(date: string | null) {
   if (!date) return ''
@@ -144,6 +178,14 @@ function onMapImgError(dayNo: number) {
     : { status: 'unavailable', src: null }
 }
 
+function retryMap(dayNo: number) {
+  revokeMapSrc(dayNo)
+  const next = { ...mapDays.value }
+  delete next[dayNo]
+  mapDays.value = next
+  void loadMapFor(dayNo)
+}
+
 onBeforeUnmount(() => {
   for (const key of Object.keys(mapDays.value)) revokeMapSrc(Number(key))
 })
@@ -175,6 +217,14 @@ watch(viewMode, (mode) => {
           <span v-for="i in d.items" :key="i.itemId" class="poi-dot" @click="locate(d.dayNo, i.orderNo)">
             {{ i.orderNo }}. {{ i.poiName }}
           </span>
+          <el-button
+              v-if="mapDays[d.dayNo]?.status === 'fallback' || mapDays[d.dayNo]?.status === 'unavailable'"
+              size="small"
+              class="map-retry"
+              @click="retryMap(d.dayNo)"
+          >
+            重试加载地图
+          </el-button>
         </div>
         <el-skeleton v-if="mapDays[d.dayNo]?.status === 'loading'" class="map-skeleton" :rows="4" animated />
         <div v-else-if="mapDays[d.dayNo]?.status === 'ready' || mapDays[d.dayNo]?.status === 'fallback'" class="map-frame">
@@ -216,6 +266,9 @@ watch(viewMode, (mode) => {
           <el-tag v-for="(f, i) in dayFindings(d.dayNo)" :key="i" :type="LEVEL_TAG[f.level]" size="small" effect="dark">
             {{ f.ruleCode }} · {{ LEVEL_LABEL[f.level] }}
           </el-tag>
+          <span v-if="dayUnknownSummary(d.dayNo)" class="unknown-reason-inline">
+            未知原因：{{ dayUnknownSummary(d.dayNo) }}
+          </span>
         </div>
 
         <!-- key 里拼 highlight：el-table 的行 class 不会随 row-class-name 的输入变化重算，
@@ -248,11 +301,17 @@ watch(viewMode, (mode) => {
               <span v-if="!row.fixedBooking && !row.requestedStartTime">—</span>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="90">
+          <el-table-column label="状态" width="150">
             <template #default="{ row }">
               <el-tag :type="LEVEL_TAG[itemStatus(d.dayNo, row.orderNo)]" size="small" effect="dark">
                 {{ LEVEL_LABEL[itemStatus(d.dayNo, row.orderNo)] }}
               </el-tag>
+              <div
+                  v-if="itemStatus(d.dayNo, row.orderNo) === 'UNKNOWN'"
+                  class="unknown-reason"
+              >
+                {{ itemUnknownSummary(d.dayNo, row.orderNo) || '原因未知' }}
+              </div>
             </template>
           </el-table-column>
           <el-table-column label="项级规则" min-width="170">
@@ -260,6 +319,7 @@ watch(viewMode, (mode) => {
               <el-tag
                   v-for="(f, i) in itemFindings(d.dayNo, row.orderNo)" :key="i"
                   :type="LEVEL_TAG[f.level]" size="small" class="rule-chip" effect="dark"
+                  :title="f.level === 'UNKNOWN' ? (unknownReasonOf(f) ?? undefined) : undefined"
                   @click="locate(d.dayNo, row.orderNo)"
               >
                 {{ f.ruleCode }}
@@ -287,6 +347,9 @@ watch(viewMode, (mode) => {
 .day-span { color: var(--color-info, #909399); font-size: 13px; }
 .day-rules { margin-bottom: 10px; font-size: 13px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .rule-chip { cursor: pointer; margin-right: 4px; }
+.unknown-reason { font-size: 11px; color: #909399; line-height: 1.4; margin-top: 3px; }
+.unknown-reason-inline { font-size: 12px; color: #909399; }
+.map-retry { margin-left: auto; }
 .map-day-head { margin-bottom: 10px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .poi-dot { background: var(--color-bg, #f5f7fa); padding: 4px 10px; border-radius: 12px; font-size: 13px; cursor: pointer; }
 .map-frame { position: relative; aspect-ratio: 800 / 560; width: 100%; }

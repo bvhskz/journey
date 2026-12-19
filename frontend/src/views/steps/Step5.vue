@@ -128,6 +128,22 @@ const repairedNotConverged = computed(() =>
   repairedReport.value?.status === 'NOT_CONVERGED'
   && repairPhase.value !== 'QUEUED' && repairPhase.value !== 'RUNNING')
 
+function notConvergedReason(r: Report | null): string {
+  if (!r || r.status !== 'NOT_CONVERGED') return ''
+  const n = r.iterations ?? 0
+  const trace = r.repairTrace ?? []
+  const last = trace[trace.length - 1]
+  if (last && !last.accepted && (last.reason ?? '').includes('重复 stateHash')) {
+    return `修正因重复状态回滚停止（${n} 轮），请人工调整剩余 fail 项`
+  }
+  if (n < 3) {
+    return `修正执行 ${n} 轮后已无可执行动作，请人工调整剩余 fail 项`
+  }
+  return `已执行 ${n} 轮迭代仍未收敛，请人工调整剩余 fail 项`
+}
+
+const notConvergedText = computed(() => notConvergedReason(repairedReport.value))
+
 // 前端无法知道「有无可执行动作」，服务端预检；42201 时提示并刷新报告
 const canRepair = computed(() =>
   baseReport.value != null
@@ -261,7 +277,7 @@ async function finishRepair(newRunId?: number) {
     setCurrentReport(newReport)
     repairPhase.value = newReport.status === 'CONVERGED' ? 'DONE' : 'NOT_CONVERGED'
     if (repairPhase.value === 'NOT_CONVERGED') {
-      ElMessage.warning('3 轮迭代未收敛，请人工调整剩余 fail 项')
+      ElMessage.warning(notConvergedReason(newReport) || '修正未收敛，请人工调整剩余 fail 项')
     }
   } catch {
     // 报告读取失败：回退 phase 允许重试，避免按钮禁用卡住
@@ -451,7 +467,7 @@ onBeforeUnmount(() => {
             @click="startRepair"
           >{{ repairButtonText }}</el-button>
           <el-button v-if="repairPhase === 'FAILED'" @click="retryRepair">重试</el-button>
-          <span v-if="repairedNotConverged" class="warn-text">3 轮迭代未收敛，请人工调整剩余 fail 项</span>
+          <span v-if="repairedNotConverged" class="warn-text">{{ notConvergedText }}</span>
           <span v-if="repairPhase === 'FAILED'" class="fail-text">任务失败（错误码 {{ errorCode }}）</span>
         </div>
         <div class="muted small">修正将创建新的 run；未收敛的新 run 可再次作为修正起点</div>
