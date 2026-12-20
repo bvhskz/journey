@@ -46,6 +46,60 @@ gh workflow run deploy-pages.yml -R bvhskz/journey -f api_base_url=https://xxxx.
 
 也可以在 GitHub Actions 页面选择 `Deploy GitHub Pages` → Run workflow 填写 `api_base_url`。
 
+## 3.1 每次启动 Tunnel 地址都会变怎么办
+
+### 方案 A：固定地址（推荐长期演示）—— Cloudflare Named Tunnel
+
+需要有一个托管在 Cloudflare 的域名（如 `example.com`）。命名隧道绑定固定主机名后，地址不会变化，Pages 的 `JOURNEY_API_BASE_URL` 只需设置一次：
+
+```powershell
+cloudflared tunnel login
+cloudflared tunnel create journey-backend
+cloudflared tunnel route dns journey-backend api.example.com
+```
+
+在 `%USERPROFILE%\.cloudflared\config.yml` 写入：
+
+```yaml
+tunnel: journey-backend
+credentials-file: C:\Users\<用户名>\.cloudflared\<TUNNEL_ID>.json
+ingress:
+  - hostname: api.example.com
+    service: http://localhost:8080
+  - service: http_status:404
+```
+
+启动并设置一次 Pages 变量：
+
+```powershell
+cloudflared tunnel run journey-backend
+gh variable set JOURNEY_API_BASE_URL -b "https://api.example.com" -R bvhskz/journey
+gh workflow run deploy-pages.yml -R bvhskz/journey
+```
+
+以后只需保持后端与 `cloudflared tunnel run journey-backend` 运行，Pages 不用重新部署。
+
+### 方案 B：无自有域名时的固定地址 —— ngrok 免费静态域名
+
+注册 ngrok 账号并领取一个免费 static domain（形如 `xxxx.ngrok-free.app`），安装后：
+
+```powershell
+ngrok config add-authtoken <token>
+ngrok http --url=https://xxxx.ngrok-free.app 8080
+```
+
+然后把 `JOURNEY_API_BASE_URL` 设为该固定地址一次即可。
+
+### 方案 C：继续用 Quick Tunnel，但每次自动更新 Pages
+
+`deploy/start-demo.ps1` 会：检查本地后端 → 启动 `cloudflared tunnel --url http://localhost:8080` → 解析随机地址 → 校验 `/api/health` → 更新仓库 Variable 并触发 Pages 部署 → 等待部署完成：
+
+```powershell
+.\deploy\start-demo.ps1
+```
+
+保持窗口打开直到演示结束（按 Enter 停止 tunnel）。适合临时演示，地址仍会每次变化，但无需手工改 GitHub 设置。
+
 ## 4. 验证部署
 
 1. 打开 <https://bvhskz.github.io/journey/>；
