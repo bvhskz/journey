@@ -124,6 +124,34 @@
                     </execution>
                 </executions>
             </plugin>
+            <!-- 阶段六：校验引擎行覆盖率 ≥80% 证据，mvn test 生成 target/site/jacoco/。
+                 Windows 中文路径下 javaagent 的绝对 destfile 经 cmd 传递会乱码，exec 放 ASCII 临时目录，报告仍生成到 target/site/jacoco -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.16</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                        <configuration>
+                            <destFile>${java.io.tmpdir}/journey-jacoco.exec</destFile>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                        <configuration>
+                            <dataFile>${java.io.tmpdir}/journey-jacoco.exec</dataFile>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
 </project>
