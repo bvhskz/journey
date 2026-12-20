@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { components } from '@/api/types.gen'
 import { getReport, loadStaticMap } from '@/api/validation'
+import { assetUrl } from '@/api/runtimeConfig'
 import { useTripStore } from '@/store/trip'
 import { LEVEL_LABEL, LEVEL_TAG } from '@/constants'
 import type { Finding } from '@/constants'
@@ -359,14 +360,14 @@ function fallbackSrc(dayNo: number): string | null {
   const days = snap?.days ?? []
   if (days.length === 1) {
     const names = (days[0].items ?? []).map(i => i.poiName ?? '').join()
-    if (names.includes('石室圣心')) return '/demo/static-map-c03-day1.svg'
+    if (names.includes('石室圣心')) return assetUrl('/demo/static-map-c03-day1.svg')
     return null
   }
   if (days.length === 2 && (dayNo === 1 || dayNo === 2)) {
     const names = days.map(d => (d.items ?? []).map(i => i.poiName ?? '').join()).join()
     // 演示两日游特征 POI（与 /demo 兜底 SVG 内容对应）
     if (names.includes('沙面') || names.includes('陈家祠') || names.includes('白云山')) {
-      return `/demo/static-map-day${dayNo}.svg`
+      return assetUrl(`/demo/static-map-day${dayNo}.svg`)
     }
     return null
   }

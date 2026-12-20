@@ -193,6 +193,14 @@ traceId 透传、非法请求（405）与未知路径（404）的统一错误格
 
 > 当前基线（v0.5.0）：后端单元 533、集成 111（`mvn verify`，需 MySQL）；前端 Vitest 11 文件 102 例。设置 `AMAP_KEY` 时 `AmapMapAdapterLiveTest` 会执行真实高德冒烟（无 Key 自动跳过，CI 不带 Key）。
 
+## 部署（GitHub Pages）
+
+前端静态站使用 GitHub Pages 托管：<https://bvhskz.github.io/journey/>，工作流 `.github/workflows/deploy-pages.yml` 在 `main` 更新前端后自动构建部署；后端仍在本机运行，通过 Cloudflare Quick Tunnel 提供 HTTPS API。
+
+- 前端运行时从 `frontend/public/config.js` 读取 `apiBaseUrl`（由工作流按仓库 Variable `JOURNEY_API_BASE_URL` 或 `workflow_dispatch` 输入写入，不写入源码/凭据）
+- 后端需设置 `CORS_ALLOWED_ORIGINS=https://bvhskz.github.io`（可逗号追加本地来源）
+- 完整步骤、隧道启动与常见问题见 [deploy/github-pages.md](deploy/github-pages.md)
+
 ## 接口约定
 
 - 统一响应：`status` 成功为 0、失败为错误码；`message` 成功为空、失败不含密钥与堆栈；

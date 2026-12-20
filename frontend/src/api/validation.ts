@@ -1,5 +1,6 @@
 import type { components } from './types.gen'
 import { request } from './http'
+import { apiUrl } from './runtimeConfig'
 
 type TripDto = components['schemas']['TripDto']
 type TripItemsUpdateReq = components['schemas']['TripItemsUpdateReq']
@@ -49,7 +50,7 @@ export function getReport(tripId: number, runId?: number): Promise<Report> {
 export async function loadStaticMap(tripId: number, dayNo: number, runId?: number): Promise<string> {
     const q = new URLSearchParams({ dayNo: String(dayNo) })
     if (runId != null) q.set('runId', String(runId))
-    const res = await fetch(`/api/trips/${tripId}/static-map?${q}`)
+    const res = await fetch(apiUrl(`/api/trips/${tripId}/static-map?${q}`))
     if (!res.ok) {
         throw new Error(`MAP_HTTP_${res.status}`)
     }

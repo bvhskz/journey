@@ -3,6 +3,8 @@ import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 
 export default defineConfig({
+    // GitHub Pages 项目站点构建时传 VITE_BASE=/journey/；本地仍为根路径
+    base: process.env.VITE_BASE || '/',
     plugins: [vue()],
     resolve: {
         alias: {
