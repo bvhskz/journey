@@ -100,6 +100,32 @@ ngrok http --url=https://xxxx.ngrok-free.app 8080
 
 保持窗口打开直到演示结束（按 Enter 停止 tunnel）。适合临时演示，地址仍会每次变化，但无需手工改 GitHub 设置。
 
+## 3.2 队员各自连接自己的后端（共享同一个 Pages 地址）
+
+前端支持**按浏览器**覆盖后端地址：每个队员打开同一个 Pages 链接，在右上角点「后端」填写自己的后端地址，保存后仅写入本浏览器 `localStorage` 并重载，不会影响其他人，也无需重新部署 Pages。
+
+每个队员的步骤：
+
+1. 在本机启动自己的后端，`CORS_ALLOWED_ORIGINS` 必须包含 Pages 来源：
+   ```powershell
+   $env:CORS_ALLOWED_ORIGINS = "https://bvhskz.github.io"
+   # 其余 DB_URL / DB_USERNAME / DB_PASSWORD / FLYWAY_ENABLED / AMAP_KEY / LLM_API_KEY 按各自环境设置
+   mvn -s .mvn/settings.xml -f backend/pom.xml spring-boot:run
+   ```
+2. 启动自己的 Quick Tunnel（**不要更新全局 Pages 变量**）：
+   ```powershell
+   .\deploy\start-demo.ps1 -NoPagesUpdate
+   ```
+   或直接运行 `cloudflared tunnel --url http://localhost:8080`，复制输出的 `https://xxxx.trycloudflare.com`。
+3. 打开 <https://bvhskz.github.io/journey/> → 右上角点「后端」→ 填入自己的隧道地址 → **保存并重新载入**。
+4. 之后该浏览器内的页面标题会显示「后端 · 自定义」；所有 `/api/...`（包括邀请码验证、静态地图）都会请求你自己的后端。
+5. 要恢复页面默认后端：点右上角「后端」→「恢复页面默认」。
+
+注意：
+- 因 Pages 是 HTTPS，后端地址必须是 `https://` 隧道地址；直接填 `http://localhost:8080` 会被浏览器混合内容策略拦截。
+- 切换后端会清空本浏览器当前行程、报告、最近行程与邀请码会话，避免串到别的后端；后端地址覆盖本身会保留。
+- 共用同一个 Pages 默认地址时，不要在队员机器上运行不带 `-NoPagesUpdate` 的 `start-demo.ps1`（那会改写全局默认后端）。
+
 ## 4. 验证部署
 
 1. 打开 <https://bvhskz.github.io/journey/>；

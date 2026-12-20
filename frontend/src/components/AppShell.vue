@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import StepNav from './StepNav.vue'
 import InviteSessionBadge from './InviteSessionBadge.vue'
+import BackendSettingsBadge from './BackendSettingsBadge.vue'
 import BrandMark from './BrandMark.vue'
 import { useTripStore } from '@/store/trip'
 import { paceLabels, transportLabels } from '@/constants'
@@ -45,6 +46,7 @@ const tripSummary = computed(() => {
             </svg>
             <span>校验报告</span>
           </router-link>
+          <BackendSettingsBadge />
           <InviteSessionBadge />
         </div>
       </div>
