@@ -1,5 +1,6 @@
 import { ElMessage } from 'element-plus'
 import { clearInviteCode, getInviteCode } from './invite'
+import { apiUrl } from './runtimeConfig'
 
 interface ApiEnvelope<T> {
     status: number
@@ -73,7 +74,7 @@ export async function request<T>(
 
     let res: Response
     try {
-        res = await fetch(url, { ...init, headers, signal: controller.signal })
+        res = await fetch(apiUrl(url), { ...init, headers, signal: controller.signal })
     } catch (e) {
         if ((e as Error).name === 'AbortError') {
             const msg = `请求超时（${TIMEOUT_MS / 1000}s），请检查后端状态`

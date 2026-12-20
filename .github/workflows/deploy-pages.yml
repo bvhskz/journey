@@ -1,0 +1,82 @@
+name: Deploy GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "frontend/**"
+      - "docs/openapi.yaml"
+      - ".github/workflows/deploy-pages.yml"
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "后端 API 基址（如 https://xxxx.trycloudflare.com）；留空时使用仓库 Variable JOURNEY_API_BASE_URL"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: build frontend for GitHub Pages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.4.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate API types from contract
+        working-directory: frontend
+        run: pnpm gen:types
+
+      - name: Build frontend for project Pages base path
+        working-directory: frontend
+        env:
+          VITE_BASE: "/${{ github.event.repository.name }}/"
+        run: pnpm build
+
+      - name: Write runtime config.js
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url || vars.JOURNEY_API_BASE_URL }}
+          CONFIG_VERSION: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          node -e "const fs=require('fs'); const base=String(process.env.API_BASE_URL||'').trim().replace(/\/+$/,''); fs.writeFileSync('frontend/dist/config.js', 'window.__JOURNEY_CONFIG__ = ' + JSON.stringify({ apiBaseUrl: base }) + ';\n');"
+          node -e "const fs=require('fs'); const p='frontend/dist/index.html'; let h=fs.readFileSync(p,'utf8'); h=h.replace(/config\\.js(\\?[^\"']*)?/, 'config.js?v=' + process.env.CONFIG_VERSION); fs.writeFileSync(p,h);"
+          cat frontend/dist/config.js
+          grep -o 'config\.js[^"]*' frontend/dist/index.html || true
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy:
+    name: deploy GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

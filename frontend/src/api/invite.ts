@@ -1,3 +1,5 @@
+import { apiUrl } from './runtimeConfig'
+
 /**
  * 邀请码会话（M10）：仅运行时经 UI 输入持有，存 sessionStorage 独立 key。
  * 红线：不写源码常量、不进 bundle、不打印日志、不写 URL。
@@ -45,7 +47,7 @@ export function clearInviteCode(): void {
 // 校验邀请码：用 /api/admin/config（GET，需 X-Invite-Code）探测——200 有效 / 40101/40301 无效
 // 校验通过后才写入会话；网络/5xx 抛错且不写入，避免未验证会话被误标“已验证”
 export async function verifyInviteCode(code: string): Promise<boolean> {
-  const res = await fetch('/api/admin/config', {
+  const res = await fetch(apiUrl('/api/admin/config'), {
     headers: { 'X-Invite-Code': code },
   })
   if (res.ok) {
