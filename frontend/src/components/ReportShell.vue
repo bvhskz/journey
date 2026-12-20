@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import InviteSessionBadge from './InviteSessionBadge.vue'
+import BackendSettingsBadge from './BackendSettingsBadge.vue'
 import BrandMark from './BrandMark.vue'
 </script>
 
@@ -15,6 +16,7 @@ import BrandMark from './BrandMark.vue'
             </svg>
             <span>返回工作区</span>
           </router-link>
+          <BackendSettingsBadge />
           <InviteSessionBadge />
         </div>
       </div>
