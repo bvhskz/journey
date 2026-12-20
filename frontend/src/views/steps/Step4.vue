@@ -96,6 +96,18 @@ const filtered = computed(() => state.findings.filter(f => {
   return true
 }))
 
+const activeFilterCount = computed(() =>
+  (level.value !== 'ALL' ? 1 : 0)
+  + (day.value !== 'ALL' ? 1 : 0)
+  + (rule.value !== 'ALL' ? 1 : 0))
+
+function resetFilters() {
+  level.value = 'ALL'
+  day.value = 'ALL'
+  rule.value = 'ALL'
+  hidePass.value = true
+}
+
 const emptyText = computed(() =>
   hidePass.value && level.value === 'ALL'
     ? '未发现 FAIL / WARN / UNKNOWN / N/A 问题（PASS 已隐藏）'
@@ -142,113 +154,706 @@ function ruleLabel(code: string) {
 }
 </script>
 
-<template>
-  <div class="step4">
-    <div class="panel-head">
-      <h1>问题列表</h1>
-      <p>点击统计卡可按级别筛选；点「定位」跳到时间轴并高亮对应行程项</p>
-    </div>
 
-    <!-- 五统计卡 -->
-    <div class="stat-grid">
-      <div
-          v-for="l in LEVELS" :key="l"
-          class="stat-card"
-          :class="{ active: level === l }"
-          :style="{ borderTopColor: LEVEL_COLOR[l] }"
-          @click="toggleLevel(l)"
-      >
-        <div class="stat-num">{{ stats[l] }}</div>
-        <div class="stat-label">{{ LEVEL_LABEL[l] }}</div>
+<template>
+  <div class="step4 page-enter">
+    <div class="panel-head">
+      <div class="head-copy">
+        <span class="eyebrow">04 · 问题列表</span>
+        <h1>问题列表</h1>
+        <p>按级别查看校验结果，展开任意一项了解判定依据与修正建议。点「定位」可回到时间轴并高亮对应行程项。</p>
+      </div>
+      <div class="result-chip" aria-live="polite">
+        <span>当前显示</span>
+        <b>{{ filtered.length }}</b>
+        <span>/ {{ state.findings.length }} 条</span>
       </div>
     </div>
 
-    <!-- 筛选 -->
-    <div class="filters">
-      <el-select v-model="level" style="width: 140px">
-        <el-option label="全部级别" value="ALL" />
-        <el-option v-for="l in LEVELS" :key="l" :label="LEVEL_LABEL[l]" :value="l" />
-      </el-select>
-      <el-select v-model="day" style="width: 140px">
-        <el-option v-for="o in dayOptions" :key="o.value" :label="o.label" :value="o.value" />
-      </el-select>
-      <el-select v-model="rule" style="width: 220px">
-        <el-option
-            v-for="r in ruleOptions" :key="r"
-            :label="r === 'ALL' ? '全部规则' : `${r}${ruleLabel(r) ? ' ' + ruleLabel(r) : ''}`"
-            :value="r"
-        />
-      </el-select>
-      <el-checkbox v-model="hidePass" class="hide-pass">隐藏 PASS</el-checkbox>
-      <el-button @click="level = 'ALL'; day = 'ALL'; rule = 'ALL'">重置</el-button>
+    <!-- 五统计卡：点击即可按级别筛选 -->
+    <div class="stat-grid" role="group" aria-label="按判定级别筛选">
+      <button
+          v-for="l in LEVELS" :key="l"
+          type="button"
+          class="stat-card"
+          :class="{ active: level === l }"
+          :style="{ '--level-color': LEVEL_COLOR[l] }"
+          :aria-pressed="level === l"
+          @click="toggleLevel(l)"
+      >
+        <span class="stat-bar" aria-hidden="true" />
+        <span class="stat-num">{{ stats[l] }}</span>
+        <span class="stat-label">{{ LEVEL_LABEL[l] }}</span>
+      </button>
     </div>
 
-    <el-table :data="filtered" size="default" :empty-text="emptyText">
-      <el-table-column type="expand">
-        <template #default="{ row }">
-          <div class="detail">
-            <div class="detail-block">
-              <b>判定证据 facts</b>
-              <div v-for="(v, k) in row.evidence" :key="k" class="fact">
-                <span class="fact-key" :title="String(k)">{{ factLabel(String(k)) }}</span>
-                <span>{{ factValue(String(k), v) }}</span>
+    <section class="issues-card surface-card" aria-label="校验问题明细">
+      <!-- 筛选 -->
+      <div class="filters">
+        <div class="filter-lead">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 6h16M7 12h10M10 18h4" />
+          </svg>
+          <span>筛选条件</span>
+          <em v-if="activeFilterCount">{{ activeFilterCount }}</em>
+        </div>
+        <el-select v-model="level" class="filter-select" aria-label="按级别筛选" style="width: 132px">
+          <el-option label="全部级别" value="ALL" />
+          <el-option v-for="l in LEVELS" :key="l" :label="LEVEL_LABEL[l]" :value="l" />
+        </el-select>
+        <el-select v-model="day" class="filter-select" aria-label="按位置筛选" style="width: 132px">
+          <el-option v-for="o in dayOptions" :key="o.value" :label="o.label" :value="o.value" />
+        </el-select>
+        <el-select v-model="rule" class="filter-select filter-rule" aria-label="按规则筛选" style="width: 220px">
+          <el-option
+              v-for="r in ruleOptions" :key="r"
+              :label="r === 'ALL' ? '全部规则' : `${r}${ruleLabel(r) ? ' ' + ruleLabel(r) : ''}`"
+              :value="r"
+          />
+        </el-select>
+        <el-checkbox v-model="hidePass" class="hide-pass">隐藏通过（PASS）</el-checkbox>
+        <el-button class="reset-btn" :disabled="activeFilterCount === 0 && hidePass" @click="resetFilters">重置筛选</el-button>
+      </div>
+
+      <div class="issues-table">
+        <el-table :data="filtered" size="default" :empty-text="emptyText">
+          <el-table-column type="expand" width="42">
+            <template #default="{ row }">
+              <div class="detail">
+                <div class="detail-block">
+                  <div class="detail-title">
+                    <span>判定证据</span>
+                    <small>facts</small>
+                  </div>
+                  <div v-if="Object.keys(row.evidence ?? {}).length" class="fact-list">
+                    <div v-for="(v, k) in row.evidence" :key="k" class="fact">
+                      <span class="fact-key" :title="String(k)">{{ factLabel(String(k)) }}</span>
+                      <span class="fact-val">{{ factValue(String(k), v) }}</span>
+                    </div>
+                  </div>
+                  <p v-else class="muted">这条判定没有附加证据字段。</p>
+                </div>
+                <div class="detail-block advice-block">
+                  <div class="detail-title">
+                    <span>修正建议</span>
+                  </div>
+                  <p v-if="row.suggestion" class="suggestion-text">{{ row.suggestion }}</p>
+                  <p v-else class="muted">无需修正，保持当前安排即可。</p>
+                </div>
               </div>
-            </div>
-            <div class="detail-block">
-              <b>修正建议</b>
-              <p v-if="row.suggestion">{{ row.suggestion }}</p>
-              <p v-else class="muted">无需修正</p>
+            </template>
+          </el-table-column>
+
+          <el-table-column label="级别" width="92">
+            <template #default="{ row }">
+              <el-tag :type="LEVEL_TAG[row.level as FindingLevel]" size="small" effect="dark">
+                {{ LEVEL_LABEL[row.level as FindingLevel] }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="规则" width="212">
+            <template #default="{ row }">
+              <span class="rule-cell">
+                <b>{{ row.ruleCode }}</b>
+                <span v-if="ruleLabel(row.ruleCode)" class="rule-name">{{ ruleLabel(row.ruleCode) }}</span>
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column label="位置" min-width="150">
+            <template #default="{ row }">
+              <span class="place-text">{{ placeOf(row) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="扣分" width="122">
+            <template #default="{ row }">
+              <span class="penalty-cell" :class="{ zero: !row.penalty }">{{ row.penalty }}</span>
+              <el-tag v-if="row.capped" size="small" type="info">已封顶</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="104" align="right" fixed="right">
+            <template #default="{ row }">
+              <el-button
+                  size="small"
+                  :type="canLocate(row) ? 'primary' : 'default'"
+                  plain
+                  :disabled="!canLocate(row)"
+                  @click="locate(row)"
+              >定位</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <!-- 手机端用卡片替代宽表：证据与定位始终触手可及 -->
+      <div class="mobile-issue-list">
+        <div v-if="!filtered.length" class="mobile-empty">{{ emptyText }}</div>
+        <article
+            v-for="(f, idx) in filtered"
+            :key="`m-${f.ruleCode}-${f.itemRef?.dayNo ?? 't'}-${f.itemRef?.orderNo ?? 't'}-${idx}`"
+            class="mobile-issue"
+        >
+          <div class="mobile-issue-head">
+            <el-tag :type="LEVEL_TAG[f.level as FindingLevel]" size="small" effect="dark">
+              {{ LEVEL_LABEL[f.level as FindingLevel] }}
+            </el-tag>
+            <div class="mobile-rule">
+              <b>{{ f.ruleCode }}</b>
+              <span v-if="ruleLabel(f.ruleCode)">{{ ruleLabel(f.ruleCode) }}</span>
             </div>
           </div>
-        </template>
-      </el-table-column>
+          <div class="mobile-issue-meta">
+            <span>{{ placeOf(f) }}</span>
+            <span class="mobile-penalty" :class="{ zero: !f.penalty }">扣分 {{ f.penalty }}<template v-if="f.capped"> · 已封顶</template></span>
+          </div>
+          <p v-if="f.suggestion" class="mobile-suggestion">{{ f.suggestion }}</p>
+          <details class="mobile-details">
+            <summary>查看判定证据与建议</summary>
+            <div class="mobile-detail-body">
+              <div v-if="Object.keys(f.evidence ?? {}).length" class="mobile-facts">
+                <div v-for="(v, k) in f.evidence" :key="k" class="fact">
+                  <span class="fact-key" :title="String(k)">{{ factLabel(String(k)) }}</span>
+                  <span class="fact-val">{{ factValue(String(k), v) }}</span>
+                </div>
+              </div>
+              <p v-else class="muted">这条判定没有附加证据字段。</p>
+              <p class="mobile-detail-advice">
+                <b>修正建议：</b>{{ f.suggestion || '无需修正，保持当前安排即可。' }}
+              </p>
+            </div>
+          </details>
+          <div class="mobile-actions">
+            <el-button
+                size="small"
+                type="primary"
+                plain
+                round
+                :disabled="!canLocate(f)"
+                @click="locate(f)"
+            >{{ canLocate(f) ? '在时间轴中定位' : '无可定位的项目' }}</el-button>
+          </div>
+        </article>
+      </div>
 
-      <el-table-column label="级别" width="90">
-        <template #default="{ row }">
-          <el-tag :type="LEVEL_TAG[row.level as FindingLevel]" size="small" effect="dark">
-            {{ LEVEL_LABEL[row.level as FindingLevel] }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="规则" width="190">
-        <template #default="{ row }">
-          <b>{{ row.ruleCode }}</b>
-          <span v-if="ruleLabel(row.ruleCode)" class="rule-name">{{ ruleLabel(row.ruleCode) }}</span>
-        </template>
-      </el-table-column>
-      <el-table-column label="位置" min-width="150">
-        <template #default="{ row }">{{ placeOf(row) }}</template>
-      </el-table-column>
-      <el-table-column label="扣分" width="110">
-        <template #default="{ row }">
-          {{ row.penalty }}
-          <el-tag v-if="row.capped" size="small" type="info">已封顶</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="100">
-        <template #default="{ row }">
-          <el-button size="small" :disabled="!canLocate(row)" @click="locate(row)">定位</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+      <div class="table-foot">
+        <span>点击左侧箭头查看证据与修正建议；无具体项目的问题（行程级 / 日级）不能定位到单个地点。</span>
+      </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
-.step4 { max-width: 1100px; }
-.panel-head h1 { font-size: 20px; margin: 0; }
-.panel-head p { font-size: 13px; color: var(--color-info, #909399); margin: 4px 0 16px; }
-.stat-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 16px; }
-.stat-card { background: #fff; border: 1px solid var(--el-border-color-lighter, #ebeef5); border-top: 3px solid; border-radius: 6px; padding: 14px; text-align: center; cursor: pointer; }
-.stat-card.active { box-shadow: 0 0 0 2px #409eff33; }
-.stat-num { font-size: 24px; font-weight: 600; color: #303133; }
-.stat-label { font-size: 13px; color: #606266; margin-top: 4px; }
-.filters { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
-.hide-pass { margin-left: 2px; }
-.rule-name { font-size: 12px; color: #909399; margin-left: 6px; }
-.detail { padding: 8px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.detail-block b { display: block; margin-bottom: 6px; color: #303133; }
-.fact { display: flex; gap: 8px; font-size: 13px; line-height: 1.8; }
-.fact-key { color: #909399; min-width: 140px; }
-.muted { color: #909399; }
+.step4 {
+  width: 100%;
+}
+
+.result-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 8px 14px;
+  color: var(--ink-500);
+  font-size: 12px;
+  background: rgba(255, 254, 251, 0.74);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.result-chip b {
+  color: var(--brand-700);
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.stat-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 15px 16px 13px;
+  overflow: hidden;
+  color: var(--ink-700);
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  cursor: pointer;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.stat-card:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.stat-card.active {
+  border-color: var(--level-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--level-color) 16%, transparent), var(--shadow-sm);
+}
+
+.stat-bar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  background: var(--level-color);
+  opacity: 0.85;
+}
+
+.stat-num {
+  color: var(--ink-900);
+  font-size: 27px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.stat-label {
+  margin-top: 3px;
+  color: var(--ink-500);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.stat-card.active .stat-num,
+.stat-card.active .stat-label {
+  color: var(--ink-900);
+}
+
+.surface-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.issues-card {
+  overflow: hidden;
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 15px 18px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.filter-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 3px;
+  color: var(--ink-500);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.filter-lead svg {
+  width: 15px;
+  height: 15px;
+  color: var(--brand-600);
+}
+
+.filter-lead em {
+  display: grid;
+  width: 17px;
+  height: 17px;
+  color: var(--brand-700);
+  font-size: 10px;
+  font-style: normal;
+  background: var(--brand-100);
+  border-radius: 50%;
+  place-items: center;
+}
+
+.filter-select {
+  flex: none;
+}
+
+.hide-pass {
+  margin: 0 2px 0 3px;
+}
+
+.hide-pass :deep(.el-checkbox__label) {
+  color: var(--ink-500);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.reset-btn {
+  margin-left: auto;
+}
+
+.issues-table {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.issues-table :deep(.el-table) {
+  border-radius: 0;
+}
+
+.issues-table :deep(.el-table th.el-table__cell) {
+  border-radius: 0 !important;
+}
+
+.issues-table :deep(.el-table__body .el-table-fixed-column--right) {
+  background: var(--surface) !important;
+  box-shadow: -6px 0 12px -10px rgba(23, 39, 36, 0.25);
+}
+
+.issues-table :deep(.el-table__header .el-table-fixed-column--right) {
+  background: var(--surface-subtle) !important;
+}
+
+.mobile-issue-list {
+  display: none;
+}
+
+.mobile-empty {
+  padding: 28px 16px;
+  color: var(--ink-400);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.mobile-issue {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.mobile-issue:last-child {
+  border-bottom: 0;
+}
+
+.mobile-issue-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+
+.mobile-rule {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.mobile-rule b {
+  color: var(--ink-800);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.mobile-rule span {
+  color: var(--ink-500);
+  font-size: 11.5px;
+}
+
+.mobile-issue-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 7px;
+  color: var(--ink-500);
+  font-size: 11.5px;
+}
+
+.mobile-penalty {
+  color: var(--color-fail);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mobile-penalty.zero {
+  color: var(--ink-400);
+  font-weight: 500;
+}
+
+.mobile-suggestion {
+  padding: 8px 10px;
+  margin: 9px 0 0;
+  color: var(--ink-600);
+  font-size: 12px;
+  line-height: 1.65;
+  background: var(--brand-50);
+  border-radius: 8px;
+}
+
+.mobile-details {
+  margin-top: 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+}
+
+.mobile-details summary {
+  padding: 9px 10px;
+  color: var(--brand-700);
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+}
+
+.mobile-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.mobile-details summary::after {
+  float: right;
+  color: var(--ink-400);
+  content: '＋';
+}
+
+.mobile-details[open] summary::after {
+  content: '－';
+}
+
+.mobile-detail-body {
+  padding: 0 10px 10px;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.mobile-facts {
+  padding: 8px 9px;
+  background: var(--surface-subtle);
+  border-radius: 7px;
+}
+
+.mobile-detail-advice {
+  margin: 8px 0 0;
+  color: var(--ink-600);
+}
+
+.mobile-detail-advice b {
+  color: var(--accent-700);
+  font-weight: 700;
+}
+
+.mobile-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 9px;
+}
+
+.mobile-actions :deep(.el-button) {
+  margin: 0;
+}
+
+.rule-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.rule-cell b {
+  color: var(--ink-800);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.rule-name {
+  color: var(--ink-400);
+  font-size: 11.5px;
+}
+
+.place-text {
+  color: var(--ink-600);
+}
+
+.penalty-cell {
+  margin-right: 6px;
+  color: var(--color-fail);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.penalty-cell.zero {
+  color: var(--ink-400);
+  font-weight: 500;
+}
+
+.detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
+  gap: 24px;
+  padding: 8px 18px 14px 46px;
+}
+
+.detail-title {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin-bottom: 8px;
+  color: var(--ink-800);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.detail-title small {
+  color: var(--ink-400);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.fact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-sm);
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 10px;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.fact-key {
+  color: var(--ink-400);
+  overflow-wrap: anywhere;
+}
+
+.fact-val {
+  color: var(--ink-700);
+  word-break: break-word;
+}
+
+.advice-block {
+  padding: 12px 14px;
+  background: var(--brand-50);
+  border: 1px solid var(--brand-100);
+  border-radius: var(--radius-md);
+}
+
+.advice-block .detail-title {
+  margin-bottom: 5px;
+  color: var(--brand-700);
+}
+
+.suggestion-text {
+  margin: 0;
+  color: var(--ink-700);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.muted {
+  color: var(--ink-400);
+}
+
+.table-foot {
+  padding: 11px 18px 13px;
+  color: var(--ink-400);
+  font-size: 11.5px;
+  line-height: 1.55;
+  background: var(--surface-subtle);
+  border-top: 1px solid var(--line-soft);
+}
+
+@media (max-width: 860px) {
+  .stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .filters {
+    padding: 13px 14px;
+  }
+
+  .reset-btn {
+    margin-left: 0;
+  }
+
+  .issues-table :deep(.el-table) {
+    min-width: 840px;
+  }
+
+  .detail {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding-left: 18px;
+  }
+}
+
+@media (max-width: 560px) {
+  .result-chip {
+    display: none;
+  }
+
+  .stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .stat-card {
+    padding: 11px 11px 10px;
+  }
+
+  .stat-num {
+    font-size: 24px;
+  }
+
+  .filter-lead {
+    flex-basis: 100%;
+    margin-bottom: 2px;
+  }
+
+  .filter-select {
+    flex: 1 1 calc(50% - 5px);
+    width: calc(50% - 5px) !important;
+  }
+
+  .filter-rule {
+    flex-basis: 100%;
+    width: 100% !important;
+  }
+
+  .hide-pass {
+    flex: 1;
+  }
+
+  .fact {
+    grid-template-columns: 108px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .issues-table,
+  .table-foot {
+    display: none;
+  }
+
+  .mobile-issue-list {
+    display: block;
+  }
+}
 </style>

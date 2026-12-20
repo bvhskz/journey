@@ -12,7 +12,16 @@ type Report = components['schemas']['Report']
 const TRIP_KEY = 'journey.tripId'
 const JOB_KEY = 'journey.jobId'
 const RECENT_KEY = 'journey.recentTrips'
+const REPAIR_JOB_KEY = 'journey.repairJobId'
+const BASE_RUN_KEY = 'journey.baseRunId'
 const RECENT_LIMIT = 8
+
+function clearTripScopedKeys() {
+    try {
+        sessionStorage.removeItem(REPAIR_JOB_KEY)
+        sessionStorage.removeItem(BASE_RUN_KEY)
+    } catch { /* ignore */ }
+}
 
 export interface RecentTrip {
     id: number
@@ -167,6 +176,7 @@ function saveIds() {
 }
 
 function setTrip(trip: TripDto) {
+    if (state.tripId !== trip.id) clearTripScopedKeys()
     state.trip = trip
     state.tripId = trip.id
     state.jobId = null
@@ -256,6 +266,7 @@ function reset() {
     state.highlight = null
     sessionStorage.removeItem(TRIP_KEY)
     sessionStorage.removeItem(JOB_KEY)
+    clearTripScopedKeys()
 }
 
 export function useTripStore() {

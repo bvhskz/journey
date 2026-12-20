@@ -21,7 +21,7 @@ type PreferencesOverride = components['schemas']['PreferencesOverride']
 type TripItemInput = components['schemas']['TripItemInput']
 
 const router = useRouter()
-const { loadDemoTrip, setTrip, listRecentTrips } = useTripStore()
+const { loadDemoTrip, setTrip, listRecentTrips, reset: resetTrip } = useTripStore()
 const loadingDemo = ref(false)
 const recentTrips = ref<RecentTrip[]>([])
 function refreshRecentTrips() {
@@ -126,6 +126,65 @@ function overrideFromParse(r: {
 }
 
 const presetTags = ['历史街区', '博物馆', '亲子', '自然风光', '美食']
+const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+const paceShort: Record<Pace, string> = {
+  EASY: '轻松 · 7h',
+  STANDARD: '标准 · 9h',
+  COMPACT: '紧凑 · 11h',
+}
+
+// 右侧速览：录入阶段实时跟随表单，提交后改用已保存的草稿，避免误导
+const summary = computed(() => {
+  const t = committed.value && currentTrip.value ? currentTrip.value : null
+  const destination = (t?.destinationCity || form.destinationCity || '').trim() || '目的地待定'
+  const date = t?.startDate || form.startDate
+  const days = t?.days ?? form.days
+  const pace = (t?.pace as Pace | undefined) ?? form.pace
+  const transport = (t?.transportMode as TransportMode | undefined) ?? form.transportMode
+  const tags = (t?.tags?.length ? t.tags : form.tags) ?? []
+  return {
+    destination,
+    date,
+    days,
+    paceText: paceShort[pace] ?? pace,
+    transportText: transportLabels[transport] ?? transport,
+    budgetMin: t?.budgetMin ?? form.budgetMin,
+    budgetMax: t?.budgetMax ?? form.budgetMax,
+    tags,
+  }
+})
+
+const summaryDate = computed(() => {
+  const raw = summary.value.date
+  if (!raw) return '出发日期待定'
+  const d = new Date(`${raw}T00:00:00`)
+  if (Number.isNaN(d.getTime())) return raw
+  return `${raw} · ${WEEKDAYS[d.getDay()]}`
+})
+
+function toggleSuggestion(tag: string) {
+  const i = form.tags.indexOf(tag)
+  if (i >= 0) {
+    form.tags.splice(i, 1)
+    return
+  }
+  if (form.tags.length >= 5) {
+    ElMessage.warning('最多选择 5 个偏好标签')
+    return
+  }
+  form.tags.push(tag)
+}
+
+// 退出当前草稿预览，回到表单继续编辑（服务端草稿仍保留在「最近行程」）
+function startOver() {
+  resetTrip()
+  currentTrip.value = null
+  committed.value = false
+  candidateOpen.value = false
+  prefHint.value = ''
+  parsedPrefText.value = ''
+  refreshRecentTrips()
+}
 
 function formatDate(d: Date) {
   const y = d.getFullYear()
@@ -624,361 +683,1632 @@ function nextStep() {
 
 </script>
 
+
 <template>
-  <div class="step1-wrap">
+  <div class="step1-wrap page-enter">
     <div class="panel-head">
-      <h1>行程输入</h1>
-      <p>填写目的地与偏好，生成一份待校验的行程草稿</p>
+      <div class="head-copy">
+        <span class="eyebrow">01 · 行程输入</span>
+        <h1>把想去的地方，变成一份从容的行程</h1>
+        <p>告诉我们目的地、时间和游玩偏好。手动填写或粘贴已有计划都可以，接下来我们会逐项检查真实性与可行性。</p>
+      </div>
+      <ol class="head-guide" aria-label="使用步骤">
+        <li><b>1</b><span>填写需求</span></li>
+        <li><b>2</b><span>确认行程</span></li>
+        <li><b>3</b><span>开始校验</span></li>
+      </ol>
     </div>
 
-    <!-- 草稿预览区 -->
-    <div v-if="currentTrip && committed" class="card draft-card">
-      <div class="card-h">
-        <span>草稿预览</span>
-        <span class="sub">ID: {{ currentTrip.id }} · 状态: {{ currentTrip.status }}</span>
+    <section class="demo-banner" aria-label="演示行程入口">
+      <span class="demo-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21s6.5-5.5 6.5-11A6.5 6.5 0 0 0 5.5 10c0 5.5 6.5 11 6.5 11Z" />
+          <circle cx="12" cy="10" r="2.2" />
+          <path d="M17 4.5c1.2 0 2.2 1 2.2 2.2" />
+        </svg>
+      </span>
+      <div class="demo-copy">
+        <strong>第一次来？先用示例走一遍</strong>
+        <p>载入广州两日游基线行程（含坐标），直接体验校验、时间轴与自动修正。</p>
       </div>
-      <div class="card-b">
-        <p><b>{{ currentTrip.destinationCity }}</b> · {{ currentTrip.startDate }} · {{ currentTrip.days }} 天</p>
-        <p>节奏: {{ paceLabels[currentTrip.pace as Pace] || currentTrip.pace }} ·
-          预算: {{ currentTrip.budgetMin }}–{{ currentTrip.budgetMax }}</p>
-        <p>交通: {{ transportLabels[currentTrip.transportMode as TransportMode] || currentTrip.transportMode }}</p>
-        <p v-if="currentTrip.tags?.length">标签: {{ currentTrip.tags.join(', ') }}</p>
-        <p v-else>标签: 无</p>
-
-        <el-alert
-            v-if="!currentTrip.dayPlans?.some(d => d.items?.length)"
-            type="warning"
-            :closable="false"
-            show-icon
-            title="当前行程没有行程项"
-            description="校验前需要先保存行程项；演示请用上方「载入演示行程」"
-        />
-
-        <h4 style="margin-top:14px">天计划</h4>
-        <div v-for="dp in currentTrip.dayPlans" :key="dp.orderNo" class="day-brief">
-          <div>Day {{ dp.orderNo }} · {{ dp.date }} · 开始 {{ dp.dayStartTime || '—' }}</div>
-          <div class="hint">项目数: {{ dp.items?.length ?? 0 }}</div>
-        </div>
-      </div>
-      <div class="card-f">
-        <el-button type="primary" :loading="generating" @click="onOpenCandidates">AI 生成候选</el-button>
-        <el-button @click="refreshCurrent">刷新</el-button>
-        <el-button @click="nextStep">进入步骤 2 →</el-button>
-      </div>
-    </div>
-
-    <div class="demo-bar">
-      <el-button type="success" :loading="loadingDemo" @click="onLoadDemo">
+      <el-button type="success" :loading="loadingDemo" class="demo-btn" @click="onLoadDemo">
         载入演示行程（广州两日游）
       </el-button>
-      <span class="demo-hint">使用 2.6 基线数据（含坐标），保存成功后直接进入步骤 2</span>
-    </div>
+    </section>
 
-    <div v-if="recentTrips.length" class="recent-bar">
-      <span class="recent-title">最近行程：</span>
-      <el-tag
+    <section v-if="recentTrips.length" class="recent-section" aria-label="最近行程">
+      <div class="recent-head">
+        <span class="recent-title">继续最近行程</span>
+        <span class="recent-note">仅保存在本设备，最多 8 个</span>
+      </div>
+      <div class="recent-list">
+        <button
           v-for="r in recentTrips"
           :key="r.id"
+          type="button"
           class="recent-item"
-          effect="plain"
           @click="onOpenRecent(r.id)"
-      >
-        #{{ r.id }} {{ r.destinationCity }} · {{ r.startDate }} · {{ r.days }} 天
-      </el-tag>
+        >
+          <span class="recent-monogram" aria-hidden="true">{{ (r.destinationCity || '行').slice(0, 1) }}</span>
+          <span class="recent-info">
+            <strong>{{ r.destinationCity || '未命名行程' }}</strong>
+            <span>{{ r.startDate || '日期待定' }} · {{ r.days }} 天</span>
+          </span>
+          <span class="recent-state" :class="{ ready: r.status === 'READY' }">{{ r.status === 'READY' ? '已就绪' : '草稿' }}</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m9 5 7 7-7 7" />
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <div class="studio-grid">
+      <div class="studio-main">
+        <!-- 已提交的草稿：聚焦下一步操作，不再展示空白表单 -->
+        <section v-if="currentTrip && committed" class="draft-card surface-card" aria-label="草稿预览">
+          <div class="card-h">
+            <div class="card-h-main">
+              <span class="draft-kicker">草稿已生成</span>
+              <h2>{{ currentTrip.destinationCity }} · {{ currentTrip.days }} 天</h2>
+            </div>
+            <span class="sub">ID {{ currentTrip.id }} · {{ currentTrip.status }}</span>
+          </div>
+          <div class="card-b">
+            <div class="draft-facts">
+              <div><span>出发日期</span><b>{{ currentTrip.startDate || '—' }}</b></div>
+              <div><span>节奏</span><b>{{ paceLabels[currentTrip.pace as Pace] || currentTrip.pace || '—' }}</b></div>
+              <div><span>预算</span><b>¥{{ currentTrip.budgetMin ?? '—' }}–{{ currentTrip.budgetMax ?? '—' }}</b></div>
+              <div><span>交通</span><b>{{ transportLabels[currentTrip.transportMode as TransportMode] || currentTrip.transportMode || '—' }}</b></div>
+            </div>
+            <div class="draft-tags">
+              <span class="draft-label">偏好标签</span>
+              <template v-if="currentTrip.tags?.length">
+                <el-tag v-for="tag in currentTrip.tags" :key="tag" effect="plain" type="primary">{{ tag }}</el-tag>
+              </template>
+              <span v-else class="draft-muted">暂未添加</span>
+            </div>
+
+            <el-alert
+              v-if="!currentTrip.dayPlans?.some(d => d.items?.length)"
+              type="warning"
+              :closable="false"
+              show-icon
+              title="当前行程还没有具体行程项"
+              description="可以先点「AI 生成候选」挑选景点，或回到最近行程载入演示数据后再进入下一步。"
+            />
+
+            <div class="draft-plan-head">
+              <h3>天计划</h3>
+              <span>{{ currentTrip.dayPlans?.length ?? 0 }} 天已保存</span>
+            </div>
+            <div class="draft-days">
+              <div v-for="dp in currentTrip.dayPlans" :key="dp.orderNo" class="day-brief">
+                <span class="day-badge">D{{ dp.orderNo }}</span>
+                <div class="day-brief-copy">
+                  <b>Day {{ dp.orderNo }} · {{ dp.date }}</b>
+                  <span>开始 {{ dp.dayStartTime || '—' }}</span>
+                </div>
+                <span class="day-count">{{ dp.items?.length ?? 0 }} 项</span>
+              </div>
+              <div v-if="!currentTrip.dayPlans?.length" class="draft-empty">还没有天计划记录，点「刷新」或让 AI 帮你先列一份候选。</div>
+            </div>
+          </div>
+          <div class="card-f">
+            <el-button @click="startOver">重新填写</el-button>
+            <span class="card-f-spacer" />
+            <el-button @click="refreshCurrent">刷新</el-button>
+            <el-button @click="nextStep">进入步骤 2 →</el-button>
+            <el-button type="primary" :loading="generating" @click="onOpenCandidates">
+              <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3ZM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" />
+              </svg>
+              AI 生成候选
+            </el-button>
+          </div>
+        </section>
+
+        <section v-else class="input-card surface-card" aria-label="行程录入">
+          <div class="input-card-head">
+            <div>
+              <span class="eyebrow">新建行程</span>
+              <h2>选择一种录入方式</h2>
+            </div>
+            <span class="required-note"><i aria-hidden="true">*</i> 为必填项</span>
+          </div>
+
+          <el-tabs v-model="inputTab" class="input-tabs">
+            <el-tab-pane label="手动填写" name="manual">
+              <el-alert
+                v-if="currentTrip"
+                type="info"
+                :closable="false"
+                show-icon
+                :title="`草稿已生成（ID ${currentTrip.id}）`"
+                description="目的地、日期、天数、出发地与交通已固定；节奏、预算和标签的修改仍会写回草稿，用于校验与报告。"
+                class="inline-alert"
+              />
+              <el-form
+                ref="formRef"
+                :model="form"
+                :rules="rules"
+                label-position="top"
+                class="input-form"
+              >
+                <div class="form-section">
+                  <div class="form-section-head">
+                    <span class="section-index">01</span>
+                    <div><h3>目的地与时间</h3><p>先定下出发的框架</p></div>
+                  </div>
+                  <div class="row2">
+                    <el-form-item label="目的地" prop="destinationCity">
+                      <el-input v-model="form.destinationCity" size="large" maxlength="64" placeholder="例如：广州" :disabled="!!currentTrip" />
+                    </el-form-item>
+                    <el-form-item label="开始日期" prop="startDate">
+                      <el-date-picker
+                        v-model="form.startDate"
+                        type="date"
+                        size="large"
+                        :disabled-date="disabledDate"
+                        :disabled="!!currentTrip"
+                        format="YYYY-MM-DD"
+                        value-format="YYYY-MM-DD"
+                        placeholder="选择出发日期"
+                        style="width: 100%"
+                      />
+                    </el-form-item>
+                  </div>
+                  <div class="row2">
+                    <el-form-item label="天数" prop="days">
+                      <el-input-number
+                        v-model="form.days"
+                        size="large"
+                        :min="1"
+                        :max="7"
+                        :disabled="!!currentTrip"
+                        controls-position="right"
+                        style="width: 100%"
+                      />
+                      <span class="field-hint neutral">可选 1–7 天</span>
+                    </el-form-item>
+                    <el-form-item label="出发地">
+                      <el-input v-model="form.origin" size="large" placeholder="例如：广州南站（选填）" :disabled="!!currentTrip" />
+                      <span class="field-hint neutral">填写的名称会被检索定位，用于计算通勤；不填写时通勤与时刻可能记为未知。</span>
+                    </el-form-item>
+                  </div>
+                  <el-form-item label="交通方式">
+                    <el-select v-model="form.transportMode" size="large" style="width: 100%" :disabled="!!currentTrip">
+                      <el-option
+                        v-for="t in transportOptions"
+                        :key="t"
+                        :label="transportLabels[t]"
+                        :value="t"
+                      />
+                    </el-select>
+                  </el-form-item>
+                </div>
+
+                <div class="form-section">
+                  <div class="form-section-head">
+                    <span class="section-index">02</span>
+                    <div><h3>游玩偏好</h3><p>帮我们理解你想要的旅行节奏</p></div>
+                  </div>
+
+                  <el-form-item label="节奏">
+                    <el-radio-group v-model="form.pace" class="pace-group">
+                      <el-radio-button v-for="p in paceOptions" :key="p" :value="p">
+                        {{ paceLabels[p] }}
+                      </el-radio-button>
+                    </el-radio-group>
+                  </el-form-item>
+
+                  <div class="row2">
+                    <el-form-item label="预算下限（元/人·天）" prop="budgetMin">
+                      <el-input-number v-model="form.budgetMin" :min="0" :max="5000" :step="50" controls-position="right" style="width: 100%" />
+                    </el-form-item>
+                    <el-form-item label="预算上限（元/人·天）" prop="budgetMax">
+                      <el-input-number v-model="form.budgetMax" :min="0" :max="5000" :step="50" controls-position="right" style="width: 100%" />
+                    </el-form-item>
+                  </div>
+                  <p v-if="form.budgetMin > form.budgetMax" class="inline-warning">预算下限高于上限，请调整后再提交。</p>
+
+                  <el-form-item label="偏好标签（最多 5 个，单个不超过 32 字）">
+                    <el-select
+                      v-model="form.tags"
+                      multiple
+                      filterable
+                      allow-create
+                      collapse-tags
+                      collapse-tags-tooltip
+                      :max-collapse-tags="2"
+                      :multiple-limit="5"
+                      placeholder="选择或输入标签"
+                      style="width: 100%"
+                    >
+                      <el-option v-for="tag in presetTags" :key="tag" :label="tag" :value="tag" />
+                    </el-select>
+                    <div class="tag-suggestions" aria-label="快速添加偏好标签">
+                      <span class="suggest-label">灵感</span>
+                      <button
+                        v-for="tag in presetTags"
+                        :key="`suggest-${tag}`"
+                        type="button"
+                        class="tag-suggestion"
+                        :class="{ active: form.tags.includes(tag) }"
+                        :aria-pressed="form.tags.includes(tag)"
+                        @click="toggleSuggestion(tag)"
+                      >
+                        {{ tag }}
+                      </button>
+                    </div>
+                  </el-form-item>
+
+                  <el-form-item label="补充偏好（选填）">
+                    <el-input
+                      v-model="form.extraPref"
+                      type="textarea"
+                      :rows="3"
+                      resize="vertical"
+                      placeholder="例如：轻松点、别太赶，喜欢园林和博物馆，人均 200 左右"
+                    />
+                    <div class="pref-row">
+                      <el-button size="small" :loading="parsingPref" @click="onParsePreferences">解析偏好</el-button>
+                      <span v-if="prefHint" class="pref-ok">{{ prefHint }}</span>
+                      <span v-else class="field-hint neutral">自动回填节奏、预算与标签；点「AI 生成行程」时也会先解析这段文字。</span>
+                    </div>
+                  </el-form-item>
+                </div>
+
+                <div class="submit-area">
+                  <div class="submit-row">
+                    <el-button
+                      type="primary"
+                      size="large"
+                      class="generate-btn"
+                      :loading="generating"
+                      @click="onGenerateCandidates"
+                    >
+                      <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3ZM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" />
+                      </svg>
+                      AI 生成行程
+                    </el-button>
+                    <el-button
+                      size="large"
+                      class="submit-btn"
+                      :loading="submitting"
+                      @click="onSubmit"
+                    >
+                      保存草稿
+                    </el-button>
+                  </div>
+                  <p class="submit-helper">AI 生成后会先列出可调整的候选，再由你确认写入；保存草稿不会自动开始校验。</p>
+                </div>
+              </el-form>
+            </el-tab-pane>
+
+            <el-tab-pane label="粘贴导入" name="paste">
+              <el-alert
+                type="info"
+                :closable="false"
+                show-icon
+                title="每行写一天，例如：Day 1：陈家祠 → 沙面"
+                description="项后可以补充时间 (09:30) 或 [10:00-12:00]、（预约）、[通勤 25 分]、[步行/打车/地铁]；也支持另起一行写「说明」。解析后可逐项修改再写入。"
+                class="inline-alert"
+              />
+              <div class="paste-basic">
+                <el-form-item label="目的地">
+                  <el-input v-model="form.destinationCity" maxlength="64" :disabled="!!currentTrip" />
+                </el-form-item>
+                <el-form-item label="开始日期">
+                  <el-date-picker
+                    v-model="form.startDate"
+                    type="date"
+                    :disabled-date="disabledDate"
+                    :disabled="!!currentTrip"
+                    format="YYYY-MM-DD"
+                    value-format="YYYY-MM-DD"
+                    placeholder="选择日期"
+                    style="width: 100%"
+                  />
+                </el-form-item>
+                <el-form-item label="天数">
+                  <el-select v-model="form.days" :disabled="!!currentTrip" style="width: 100%">
+                    <el-option v-for="d in 7" :key="d" :label="d" :value="d" />
+                  </el-select>
+                </el-form-item>
+                <el-form-item label="出发地（选填，建议填写）" class="paste-origin-item">
+                  <el-input v-model="form.origin" placeholder="例如：广州南站" :disabled="!!currentTrip" />
+                  <span class="field-hint neutral">填写后将由高德按名称检索定位并计算通勤；不填则时间轴与通勤规则记为未知（MISSING_ORIGIN）。</span>
+                </el-form-item>
+              </div>
+              <el-input
+                v-model="pasteText"
+                type="textarea"
+                :rows="6"
+                resize="vertical"
+                :maxlength="PASTE_MAX_LEN"
+                show-word-limit
+                placeholder="Day 1：陈家祠 [说明: 10:00-11:00] → 上下九步行街 → 沙面"
+                class="paste-area"
+              />
+              <div class="paste-bar">
+                <el-button size="small" @click="fillSample">填入示例</el-button>
+                <el-button size="small" type="primary" :loading="parsingPaste" @click="onParsePaste">解析行程</el-button>
+                <span class="field-hint neutral">上限 {{ PASTE_MAX_LEN }} 字，超限不会提交</span>
+              </div>
+
+              <el-alert
+                v-if="pasteError"
+                type="error"
+                :closable="false"
+                show-icon
+                :title="pasteError"
+                description="原文已保留，请按提示行号修改后重新解析。"
+                class="inline-alert"
+              />
+
+              <div v-if="importRows.length" class="imp-list">
+                <div class="imp-list-head">
+                  <div><b>解析结果</b><span>共 {{ importRows.length }} 项，可直接修改名称和选项</span></div>
+                  <span class="imp-edit-hint">已解析，请确认</span>
+                </div>
+                <div v-for="g in importGrouped" :key="g.dayNo" class="imp-day">
+                  <div class="imp-day-head">
+                    <b>Day {{ g.dayNo }}</b>
+                    <span class="sub">{{ g.list.length }}/10</span>
+                  </div>
+                  <div v-for="(r, i) in g.list" :key="r.key" class="imp-row">
+                    <span class="imp-idx">{{ i + 1 }}</span>
+                    <el-input v-model="r.name" size="small" class="imp-name" placeholder="行程项名称" />
+                    <el-button link type="danger" size="small" @click="removeImportRow(r)">删除</el-button>
+                    <div class="imp-opts">
+                      <el-input
+                        v-model="r.requestedStartTime"
+                        size="small"
+                        placeholder="请求时刻 HH:mm"
+                        maxlength="5"
+                        clearable
+                        style="width: 126px"
+                      />
+                      <el-checkbox v-model="r.fixedBooking" size="small">预约</el-checkbox>
+                      <el-checkbox v-model="r.mustVisit" size="small">必去</el-checkbox>
+                      <el-input-number
+                        v-model="r.declaredCommuteMin"
+                        size="small"
+                        :min="0"
+                        :max="600"
+                        :controls="false"
+                        placeholder="通勤分"
+                        style="width: 86px"
+                      />
+                      <el-select
+                        v-model="r.transportMode"
+                        size="small"
+                        placeholder="交通方式"
+                        clearable
+                        style="width: 110px"
+                      >
+                        <el-option
+                          v-for="t in transportOptions"
+                          :key="t"
+                          :label="transportLabels[t]"
+                          :value="t"
+                        />
+                      </el-select>
+                    </div>
+                  </div>
+                </div>
+                <div class="imp-confirm-row">
+                  <el-button type="primary" :loading="savingImport" @click="onConfirmImport">确认并写入行程</el-button>
+                  <span class="field-hint neutral">写入后会进入步骤 2 开始校验</span>
+                </div>
+              </div>
+            </el-tab-pane>
+          </el-tabs>
+        </section>
+      </div>
+
+      <aside class="studio-side">
+        <section class="summary-card surface-card" aria-label="当前行程速览">
+          <div class="summary-top">
+            <span class="eyebrow">行程速览</span>
+            <span class="summary-live"><i aria-hidden="true" />实时预览</span>
+          </div>
+          <h2>{{ summary.destination }}</h2>
+          <p class="summary-date">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3.5" y="5" width="17" height="16" rx="2.5" />
+              <path d="M8 3v4M16 3v4M3.5 10h17" />
+            </svg>
+            {{ summaryDate }}
+          </p>
+          <div class="summary-facts">
+            <div><span>天数</span><b>{{ summary.days }} 天</b></div>
+            <div><span>节奏</span><b>{{ summary.paceText }}</b></div>
+            <div><span>交通</span><b>{{ summary.transportText }}</b></div>
+          </div>
+          <div class="summary-budget">
+            <div><span>预算范围</span><small>元 / 人 · 天</small></div>
+            <b>¥{{ summary.budgetMin }}<i>–</i>¥{{ summary.budgetMax }}</b>
+          </div>
+          <div class="summary-tags">
+            <span class="summary-label">偏好标签</span>
+            <div v-if="summary.tags.length" class="summary-tag-list">
+              <span v-for="tag in summary.tags" :key="tag">{{ tag }}</span>
+            </div>
+            <span v-else class="summary-empty">还没有添加，可直接点选左侧的灵感词</span>
+          </div>
+          <p class="summary-tip">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m5 12.5 4.2 4.2L19 6.8" />
+            </svg>
+            这些信息只用于生成与校验，提交前都可以修改。
+          </p>
+        </section>
+
+        <section class="next-steps-card surface-card" aria-label="接下来会发生什么">
+          <h3>接下来会发生什么</h3>
+          <ol class="next-list">
+            <li>
+              <span>1</span>
+              <div><b>确认行程项</b><p>AI 候选或粘贴解析的结果，都可以逐项增删、调整。</p></div>
+            </li>
+            <li>
+              <span>2</span>
+              <div><b>检查真实与可行</b><p>逐项核对地点、开放时间、通勤、预算与偏好。</p></div>
+            </li>
+            <li>
+              <span>3</span>
+              <div><b>看评分并优化</b><p>查看扣分原因，必要时一键修正并比较前后变化。</p></div>
+            </li>
+          </ol>
+        </section>
+      </aside>
     </div>
 
-    <!-- 表单：手动填写 / 粘贴导入 -->
-    <el-tabs v-model="inputTab" class="input-tabs">
-      <el-tab-pane label="手动填写" name="manual">
-        <el-alert
-            v-if="currentTrip"
-            type="info"
-            :closable="false"
-            show-icon
-            :title="`草稿已生成（ID ${currentTrip.id}）`"
-            description="目的地/日期/天数/出发地/交通已固定；节奏、预算、标签的修改会写回草稿并用于校验与报告。"
-            style="margin-bottom:12px"
-        />
-        <el-form
-            v-show="!committed"
-            ref="formRef"
-            :model="form"
-            :rules="rules"
-            label-position="top"
-            class="input-form"
-        >
-          <div class="row2">
-            <el-form-item label="目的地" prop="destinationCity">
-              <el-input v-model="form.destinationCity" maxlength="64" placeholder="例如：广州" :disabled="!!currentTrip"/>
-            </el-form-item>
-            <el-form-item label="开始日期" prop="startDate"
-            :disable="!!currentTrip">
-              <el-date-picker
-                  v-model="form.startDate"
-                  type="date"
-                  :disabled-date="disabledDate"
-                  format="YYYY-MM-DD"
-                  value-format="YYYY-MM-DD"
-                  placeholder="选择日期"
-                  style="width:100%"
-              />
-            </el-form-item>
-          </div>
-
-          <div class="row2">
-            <el-form-item label="天数" prop="days">
-              <el-select v-model="form.days" style="width:100%" :disabled="!!currentTrip">
-                <el-option v-for="d in 7" :key="d" :label="d" :value="d" />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="节奏">
-              <el-radio-group v-model="form.pace">
-                <el-radio-button v-for="p in paceOptions" :key="p" :value="p">
-                  {{ paceLabels[p] }}
-                </el-radio-button>
-              </el-radio-group>
-            </el-form-item>
-          </div>
-
-          <div class="row2">
-            <el-form-item label="预算下限（元/天·人）" prop="budgetMin">
-              <el-input-number v-model="form.budgetMin" :min="0" :max="5000" :step="50" style="width:100%" />
-            </el-form-item>
-            <el-form-item label="预算上限（元/天·人）" prop="budgetMax">
-              <el-input-number v-model="form.budgetMax" :min="0" :max="5000" :step="50" style="width:100%" />
-            </el-form-item>
-          </div>
-
-          <div class="row2">
-            <el-form-item label="交通方式">
-              <el-select v-model="form.transportMode" style="width:100%" :disabled="!!currentTrip">
-                <el-option
-                    v-for="t in transportOptions"
-                    :key="t"
-                    :label="transportLabels[t]"
-                    :value="t"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item label="出发地">
-              <el-input v-model="form.origin" placeholder="例如：广州南站（选填）" :disabled="!!currentTrip"/>
-              <div class="field-hint">
-                填写后将由高德按名称检索定位并计算通勤；不填出发地时通勤与时刻记为未知（MISSING_ORIGIN）。
-              </div>
-            </el-form-item>
-          </div>
-
-          <el-form-item label="偏好标签（最多 5 个，单个不超过 32 字）">
-            <el-select
-                v-model="form.tags"
-                multiple
-                filterable
-                allow-create
-                collapse-tags
-                collapse-tags-tooltip
-                :max-collapse-tags="2"
-                :multiple-limit="5"
-                placeholder="选择或输入标签"
-                style="width:100%"
-            >
-              <el-option v-for="tag in presetTags" :key="tag" :label="tag" :value="tag" />
-            </el-select>
-          </el-form-item>
-
-          <el-form-item label="补充偏好（选填）">
-            <el-input
-                v-model="form.extraPref"
-                type="textarea"
-                :rows="3"
-                placeholder="例如：轻松点、别太赶，喜欢园林和博物馆，人均 200 左右"
-            />
-            <div class="pref-row">
-              <el-button size="small" :loading="parsingPref" @click="onParsePreferences">
-                解析偏好
-              </el-button>
-              <span v-if="prefHint" class="pref-ok">{{ prefHint }}</span>
-              <span v-else class="field-hint">回填节奏/预算/标签；点「AI 生成行程」会自动解析并用于生成</span>
-            </div>
-          </el-form-item>
-
-          <div class="submit-row">
-            <el-button
-                type="primary"
-                size="large"
-                class="generate-btn"
-                :loading="generating"
-                @click="onGenerateCandidates"
-            >
-              AI 生成行程
-            </el-button>
-            <el-button
-                size="large"
-                class="submit-btn"
-                :loading="submitting"
-                @click="onSubmit"
-            >
-              保存草稿
-            </el-button>
-          </div>
-        </el-form>
-      </el-tab-pane>
-
-      <el-tab-pane label="粘贴导入" name="paste">
-        <el-alert
-            type="info"
-            :closable="false"
-            show-icon
-            title="格式：Day N：A → B → C"
-            description="每行一天，用 → 分隔。项后可加：时间 (09:30) 或 [10:00-12:00]（取开始时刻，也可写 [说明: 10:00-11:00]）、（预约）、[通勤 25 分]、[步行/打车/地铁]；也可另起一行写「说明：09:30 陈家祠（预约）通勤 25 分」。"
-            style="margin-bottom:12px"
-        />
-        <div class="paste-basic">
-          <el-form-item label="目的地">
-            <el-input v-model="form.destinationCity" maxlength="64" :disabled="!!currentTrip" />
-          </el-form-item>
-          <el-form-item label="开始日期">
-            <el-date-picker
-                v-model="form.startDate"
-                type="date"
-                :disabled-date="disabledDate"
-                :disabled="!!currentTrip"
-                format="YYYY-MM-DD"
-                value-format="YYYY-MM-DD"
-                placeholder="选择日期"
-                style="width:100%"
-            />
-          </el-form-item>
-          <el-form-item label="天数">
-            <el-select v-model="form.days" :disabled="!!currentTrip" style="width:100%">
-              <el-option v-for="d in 7" :key="d" :label="d" :value="d" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="出发地（选填，建议填写）" class="paste-origin-item">
-            <el-input v-model="form.origin" placeholder="例如：广州南站" :disabled="!!currentTrip" />
-            <div class="field-hint">填写后将由高德按名称检索定位并计算通勤；不填则时间轴与通勤规则记为未知（MISSING_ORIGIN）。</div>
-          </el-form-item>
-        </div>
-        <el-input
-            v-model="pasteText"
-            type="textarea"
-            :rows="6"
-            :maxlength="PASTE_MAX_LEN"
-            show-word-limit
-            placeholder="Day 1：陈家祠 [说明: 10:00-11:00] → 上下九步行街 → 沙面"
-        />
-        <div class="paste-bar">
-          <el-button size="small" @click="fillSample">填入示例</el-button>
-          <el-button size="small" type="primary" :loading="parsingPaste" @click="onParsePaste">解析</el-button>
-          <span class="field-hint">上限 {{ PASTE_MAX_LEN }} 字，超限不发请求</span>
-        </div>
-
-        <el-alert
-            v-if="pasteError"
-            type="error"
-            :closable="false"
-            show-icon
-            :title="pasteError"
-            description="原文已保留，请按提示行号修改后重新解析"
-            style="margin-bottom:12px"
-        />
-
-        <div v-if="importRows.length" class="imp-list">
-          <div v-for="g in importGrouped" :key="g.dayNo" class="imp-day">
-            <div class="imp-day-head">
-              <b>Day {{ g.dayNo }}</b>
-              <span class="sub">{{ g.list.length }}/10</span>
-            </div>
-            <div v-for="(r, i) in g.list" :key="r.key" class="imp-row">
-              <span class="imp-idx">{{ i + 1 }}</span>
-              <el-input v-model="r.name" size="small" class="imp-name" />
-              <el-button link type="danger" size="small" @click="removeImportRow(r)">删除</el-button>
-              <div class="imp-opts">
-                <el-input
-                    v-model="r.requestedStartTime"
-                    size="small"
-                    placeholder="请求时刻 HH:mm"
-                    maxlength="5"
-                    clearable
-                    style="width: 126px"
-                />
-                <el-checkbox v-model="r.fixedBooking" size="small">预约</el-checkbox>
-                <el-checkbox v-model="r.mustVisit" size="small">必去</el-checkbox>
-                <el-input-number
-                    v-model="r.declaredCommuteMin"
-                    size="small"
-                    :min="0"
-                    :max="600"
-                    :controls="false"
-                    placeholder="通勤分"
-                    style="width: 86px"
-                />
-                <el-select
-                    v-model="r.transportMode"
-                    size="small"
-                    placeholder="交通方式"
-                    clearable
-                    style="width: 110px"
-                >
-                  <el-option
-                      v-for="t in transportOptions"
-                      :key="t"
-                      :label="transportLabels[t]"
-                      :value="t"
-                  />
-                </el-select>
-              </div>
-            </div>
-          </div>
-          <el-button type="primary" :loading="savingImport" @click="onConfirmImport">
-            确认并写入行程
-          </el-button>
-        </div>
-      </el-tab-pane>
-    </el-tabs>
-
     <CandidateDrawer
-        v-model:open="candidateOpen"
-        :trip-id="currentTrip?.id ?? 0"
-        :days="currentTrip?.days ?? 2"
-        :preferences="genPreferences"
-        @saved="onCandidatesSaved"
+      v-model:open="candidateOpen"
+      :trip-id="currentTrip?.id ?? 0"
+      :days="currentTrip?.days ?? 2"
+      :preferences="genPreferences"
+      @saved="onCandidatesSaved"
     />
   </div>
 </template>
 
 <style scoped>
-.step1-wrap { max-width: 800px; }
-.panel-head h1 { font-size: 20px; margin: 0; }
-.panel-head p { font-size: 13px; color: var(--color-info, #909399); margin: 4px 0 20px; }
-.input-form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
-.submit-row { display: flex; gap: 12px; }
-.generate-btn, .submit-btn { flex: 1; height: 44px; font-size: 15px; }
-.draft-card { margin-top: 16px; }
-.card-h { padding: 13px 18px; border-bottom: 1px solid var(--el-border-color-lighter, #f0f2f5); display: flex; gap: 8px; font-weight: 600; }
-.card-h .sub { font-weight: 400; color: var(--color-info, #909399); font-size: 12px; }
-.card-b { padding: 18px; }
-.card-f { padding: 12px 18px; border-top: 1px solid var(--el-border-color-lighter, #f0f2f5); display: flex; gap: 8px; justify-content: flex-end; }
-.day-brief { margin-top: 8px; padding: 8px 12px; background: var(--color-bg, #F5F7FA); border-radius: 6px; }
-.day-brief .hint { font-size: 12px; color: var(--color-info, #909399); margin-top: 2px; }
-.demo-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-.demo-hint { font-size: 12px; color: var(--color-info, #909399); }
-.recent-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
-.recent-title { font-size: 12px; color: var(--color-info, #909399); }
-.recent-item { cursor: pointer; }
-.field-hint { font-size : 12px ; color : #e6a23c ; line-height : 1.6 ; margin-top : 4px ; }
-.pref-row { display: flex; align-items: center; gap: 10px; margin-top: 8px;  }
-.pref-ok { font-size: 12px; color: #67C23A; }
-.input-tabs { margin-top: 4px; }
-.paste-basic { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px; margin-bottom: 4px; }
-.paste-origin-item { grid-column: 1 / -1; }
-.paste-origin-item :deep(.el-form-item__content),
-.paste-origin :deep(.el-form-item__content) { flex-direction: column; align-items: stretch; }
-.paste-bar { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
-.imp-day { margin-bottom: 12px; }
-.imp-day-head { display: flex; gap: 8px; align-items: center; padding: 4px 0; }
-.imp-day-head .sub { font-size: 12px; color: var(--color-info, #909399); }
-.imp-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding: 4px 0; }
-.imp-idx { width: 20px; text-align: right; font-size: 12px; color: var(--color-info, #909399); }
-.imp-name { flex: 1; min-width: 160px; }
-.imp-opts { flex-basis: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; padding-left: 28px; }
+.step1-wrap {
+  width: 100%;
+}
+
+.head-guide {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  margin: 0;
+  list-style: none;
+  background: rgba(255, 254, 251, 0.72);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+
+.head-guide li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-500);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.head-guide li + li::before {
+  width: 18px;
+  height: 1px;
+  margin-right: 4px;
+  content: '';
+  background: var(--line-strong);
+}
+
+.head-guide b {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  color: var(--brand-700);
+  font-size: 11px;
+  background: var(--brand-50);
+  border-radius: 50%;
+  place-items: center;
+}
+
+.surface-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.demo-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  background: linear-gradient(105deg, #f9f4e7 0%, #fffdf8 58%, #f1f8f5 100%);
+  border: 1px solid #e8ddc7;
+  border-radius: var(--radius-lg);
+}
+
+.demo-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  color: var(--accent-600);
+  background: rgba(255, 255, 255, 0.74);
+  border: 1px solid var(--accent-200);
+  border-radius: 13px;
+  place-items: center;
+}
+
+.demo-icon svg {
+  width: 23px;
+  height: 23px;
+}
+
+.demo-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.demo-copy strong {
+  display: block;
+  color: var(--ink-800);
+  font-size: 14px;
+}
+
+.demo-copy p {
+  margin: 2px 0 0;
+  color: var(--ink-500);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.demo-btn {
+  flex: none;
+  border-radius: 999px;
+}
+
+.recent-section {
+  margin-bottom: 20px;
+}
+
+.recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+
+.recent-title {
+  color: var(--ink-700);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.recent-note {
+  color: var(--ink-400);
+  font-size: 11.5px;
+}
+
+.recent-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.recent-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 11px;
+  color: var(--ink-700);
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.recent-item:hover {
+  border-color: var(--brand-300);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.recent-monogram {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  color: var(--brand-700);
+  font-size: 13px;
+  font-weight: 800;
+  background: var(--brand-50);
+  border-radius: 10px;
+  place-items: center;
+}
+
+.recent-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.recent-info strong {
+  overflow: hidden;
+  color: var(--ink-800);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-info span {
+  margin-top: 1px;
+  overflow: hidden;
+  color: var(--ink-400);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-state {
+  flex: none;
+  padding: 2px 7px;
+  color: var(--ink-500);
+  font-size: 10.5px;
+  background: var(--surface-muted);
+  border-radius: 999px;
+}
+
+.recent-state.ready {
+  color: var(--brand-700);
+  background: var(--brand-50);
+}
+
+.recent-item > svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--ink-300);
+}
+
+.studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  gap: 24px;
+}
+
+.studio-main {
+  min-width: 0;
+}
+
+.studio-side {
+  position: sticky;
+  top: 92px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.input-card {
+  padding: 24px 26px 26px;
+}
+
+.input-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 8px;
+}
+
+.input-card-head h2 {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.required-note {
+  flex: none;
+  padding-top: 5px;
+  color: var(--ink-400);
+  font-size: 11.5px;
+}
+
+.required-note i {
+  color: var(--color-fail);
+  font-style: normal;
+}
+
+.input-tabs {
+  margin-top: 0;
+}
+
+.input-tabs :deep(.el-tabs__header) {
+  margin-bottom: 22px;
+}
+
+.input-tabs :deep(.el-tabs__item) {
+  height: 40px;
+  padding: 0 15px;
+  font-size: 13.5px;
+}
+
+.form-section {
+  padding-bottom: 6px;
+  margin-bottom: 20px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.form-section:last-of-type {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.form-section-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.section-index {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  margin-top: 1px;
+  color: var(--brand-700);
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--brand-50);
+  border: 1px solid var(--brand-100);
+  border-radius: 9px;
+  place-items: center;
+}
+
+.form-section-head h3 {
+  margin: 0;
+  color: var(--ink-800);
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.form-section-head p {
+  margin: 1px 0 0;
+  color: var(--ink-400);
+  font-size: 12px;
+}
+
+.input-form .row2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 16px;
+}
+
+.field-hint {
+  display: block;
+  margin-top: 5px;
+  color: var(--ink-400);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.field-hint.neutral {
+  color: var(--ink-400);
+}
+
+.inline-warning {
+  margin: -10px 0 14px;
+  color: var(--color-warn);
+  font-size: 12px;
+}
+
+.pace-group {
+  display: flex;
+  width: 100%;
+}
+
+.pace-group :deep(.el-radio-button) {
+  flex: 1;
+}
+
+.pace-group :deep(.el-radio-button__inner) {
+  width: 100%;
+  padding: 10px 10px;
+  font-size: 13px;
+}
+
+.tag-suggestions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.suggest-label {
+  margin-right: 2px;
+  color: var(--ink-400);
+  font-size: 11.5px;
+}
+
+.tag-suggestion {
+  padding: 4px 10px;
+  color: var(--ink-500);
+  font-size: 12px;
+  line-height: 1.45;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+.tag-suggestion:hover {
+  color: var(--brand-700);
+  border-color: var(--brand-300);
+}
+
+.tag-suggestion.active {
+  color: var(--brand-700);
+  font-weight: 650;
+  background: var(--brand-50);
+  border-color: var(--brand-200);
+}
+
+.pref-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-top: 9px;
+}
+
+.pref-row .field-hint {
+  flex: 1;
+  min-width: 180px;
+  margin-top: 0;
+}
+
+.pref-ok {
+  color: var(--brand-600);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.inline-alert {
+  margin-bottom: 16px;
+}
+
+.submit-area {
+  padding-top: 6px;
+}
+
+.submit-row {
+  display: flex;
+  gap: 10px;
+}
+
+.generate-btn,
+.submit-btn {
+  flex: 1;
+  height: 46px;
+  margin: 0;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+}
+
+.btn-icon {
+  width: 17px;
+  height: 17px;
+  margin-right: 6px;
+  flex: none;
+}
+
+.submit-helper {
+  margin: 10px 0 0;
+  color: var(--ink-400);
+  font-size: 11.5px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.draft-card {
+  overflow: hidden;
+}
+
+.card-h {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 26px 18px;
+  background: linear-gradient(120deg, var(--brand-50), transparent 70%);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.card-h-main {
+  min-width: 0;
+}
+
+.draft-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--brand-700);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.draft-kicker::before {
+  width: 6px;
+  height: 6px;
+  content: '';
+  background: var(--brand-500);
+  border-radius: 50%;
+}
+
+.card-h h2 {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+.card-h .sub {
+  flex: none;
+  padding-top: 4px;
+  color: var(--ink-400);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.card-b {
+  padding: 22px 26px;
+}
+
+.draft-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.draft-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 11px 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+}
+
+.draft-facts span {
+  color: var(--ink-400);
+  font-size: 11.5px;
+}
+
+.draft-facts b {
+  overflow: hidden;
+  color: var(--ink-800);
+  font-size: 13px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.draft-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 16px;
+}
+
+.draft-label {
+  margin-right: 2px;
+  color: var(--ink-500);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.draft-muted {
+  color: var(--ink-400);
+  font-size: 12px;
+}
+
+.draft-plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20px 0 10px;
+}
+
+.draft-plan-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.draft-plan-head span {
+  color: var(--ink-400);
+  font-size: 11.5px;
+}
+
+.draft-days {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.day-brief {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+}
+
+.day-badge {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  color: var(--brand-700);
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--brand-50);
+  border-radius: 10px;
+  place-items: center;
+}
+
+.day-brief-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.day-brief-copy b {
+  color: var(--ink-800);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.day-brief-copy span {
+  color: var(--ink-400);
+  font-size: 11.5px;
+}
+
+.day-count {
+  flex: none;
+  color: var(--ink-500);
+  font-size: 12px;
+}
+
+.draft-empty {
+  padding: 14px;
+  color: var(--ink-400);
+  font-size: 12.5px;
+  text-align: center;
+  background: var(--surface-subtle);
+  border-radius: var(--radius-md);
+}
+
+.card-f {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px 26px 18px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.card-f-spacer {
+  flex: 1;
+}
+
+.card-f :deep(.el-button) {
+  margin: 0;
+}
+
+.paste-basic {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 14px;
+}
+
+.paste-origin-item {
+  grid-column: 1 / -1;
+}
+
+.paste-area {
+  margin-top: 2px;
+}
+
+.paste-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin: 11px 0 14px;
+}
+
+.paste-bar .field-hint {
+  flex: 1;
+  min-width: 160px;
+  margin-top: 0;
+}
+
+.imp-list {
+  padding-top: 6px;
+}
+
+.imp-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.imp-list-head > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.imp-list-head b {
+  color: var(--ink-800);
+  font-size: 14px;
+}
+
+.imp-list-head span {
+  color: var(--ink-400);
+  font-size: 11.5px;
+}
+
+.imp-edit-hint {
+  flex: none;
+  padding: 3px 9px;
+  color: var(--brand-700) !important;
+  font-weight: 650;
+  background: var(--brand-50);
+  border-radius: 999px;
+}
+
+.imp-day {
+  margin-bottom: 12px;
+}
+
+.imp-day-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 6px;
+}
+
+.imp-day-head .sub {
+  color: var(--ink-400);
+  font-size: 11.5px;
+}
+
+.imp-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 10px;
+  margin-bottom: 6px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+}
+
+.imp-idx {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  color: var(--ink-500);
+  font-size: 11.5px;
+  font-weight: 650;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  place-items: center;
+}
+
+.imp-name {
+  flex: 1;
+  min-width: 160px;
+}
+
+.imp-opts {
+  display: flex;
+  flex: 0 0 100%;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding-left: 32px;
+}
+
+.imp-confirm-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.imp-confirm-row .field-hint {
+  margin-top: 0;
+}
+
+.summary-card {
+  position: relative;
+  padding: 22px 22px 18px;
+  overflow: hidden;
+}
+
+.summary-card::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 4px;
+  content: '';
+  background: linear-gradient(90deg, var(--brand-600), var(--brand-400) 55%, var(--accent-200));
+}
+
+.summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.summary-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-400);
+  font-size: 11px;
+}
+
+.summary-live i {
+  width: 5px;
+  height: 5px;
+  background: var(--brand-400);
+  border-radius: 50%;
+}
+
+.summary-card h2 {
+  margin: 0 0 5px;
+  overflow-wrap: anywhere;
+  color: var(--ink-900);
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.25;
+}
+
+.summary-date {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 18px;
+  color: var(--ink-500);
+  font-size: 12.5px;
+}
+
+.summary-date svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--brand-600);
+}
+
+.summary-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 0 14px;
+  margin-bottom: 14px;
+  border-top: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.summary-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.summary-facts span,
+.summary-label,
+.summary-budget span,
+.summary-budget small {
+  color: var(--ink-400);
+  font-size: 11px;
+}
+
+.summary-facts b {
+  overflow: hidden;
+  color: var(--ink-800);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary-budget {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 15px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.summary-budget > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.summary-budget b {
+  color: var(--ink-800);
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.summary-budget b i {
+  margin: 0 3px;
+  color: var(--ink-300);
+  font-style: normal;
+  font-weight: 400;
+}
+
+.summary-tags {
+  min-height: 58px;
+}
+
+.summary-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.summary-tag-list span {
+  padding: 4px 9px;
+  color: var(--brand-700);
+  font-size: 11.5px;
+  background: var(--brand-50);
+  border: 1px solid var(--brand-100);
+  border-radius: 999px;
+}
+
+.summary-empty {
+  display: block;
+  margin-top: 6px;
+  color: var(--ink-400);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.summary-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding-top: 13px;
+  margin: 15px 0 0;
+  color: var(--ink-400);
+  font-size: 11px;
+  line-height: 1.55;
+  border-top: 1px dashed var(--line);
+}
+
+.summary-tip svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 15px;
+  margin-top: 1px;
+  color: var(--brand-500);
+}
+
+.next-steps-card {
+  padding: 18px 20px 14px;
+}
+
+.next-steps-card h3 {
+  margin: 0 0 14px;
+  color: var(--ink-800);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.next-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.next-list li {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 14px;
+}
+
+.next-list li:last-child {
+  padding-bottom: 2px;
+}
+
+.next-list li:not(:last-child)::after {
+  position: absolute;
+  top: 25px;
+  bottom: 1px;
+  left: 10px;
+  width: 1px;
+  content: '';
+  background: var(--line);
+}
+
+.next-list li > span {
+  display: grid;
+  width: 21px;
+  height: 21px;
+  flex: 0 0 21px;
+  color: var(--brand-700);
+  font-size: 10.5px;
+  font-weight: 800;
+  background: var(--brand-50);
+  border-radius: 50%;
+  place-items: center;
+}
+
+.next-list b {
+  display: block;
+  margin-top: 1px;
+  color: var(--ink-700);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.next-list p {
+  margin: 2px 0 0;
+  color: var(--ink-400);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+@media (max-width: 1040px) {
+  .studio-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .studio-side {
+    position: static;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .next-steps-card {
+    height: 100%;
+  }
+}
+
+@media (max-width: 800px) {
+  .head-guide {
+    display: none;
+  }
+
+  .demo-banner {
+    flex-wrap: wrap;
+  }
+
+  .demo-copy {
+    flex-basis: calc(100% - 60px);
+  }
+
+  .demo-btn {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .draft-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .input-card {
+    padding: 18px 16px 20px;
+  }
+
+  .input-card-head {
+    margin-bottom: 6px;
+  }
+
+  .input-form .row2,
+  .paste-basic {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .pace-group :deep(.el-radio-button__inner) {
+    padding: 9px 5px;
+    font-size: 12px;
+  }
+
+  .submit-row {
+    flex-direction: column-reverse;
+  }
+
+  .generate-btn,
+  .submit-btn {
+    width: 100%;
+  }
+
+  .studio-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card-h,
+  .card-b,
+  .card-f {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+
+  .card-f-spacer {
+    display: none;
+  }
+
+  .card-f :deep(.el-button) {
+    flex: 1 1 auto;
+  }
+
+  .imp-opts {
+    padding-left: 0;
+  }
+
+  .recent-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 </style>

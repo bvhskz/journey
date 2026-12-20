@@ -88,6 +88,29 @@ describe('Step2 判定完整性', () => {
         expect(wrapper.findAll('button').some(b => b.text().includes('回步骤 1 补充'))).toBe(true)
         wrapper.unmount()
     })
+
+    it('N/A 不计入可判定比例分母', async () => {
+        const store = useTripStore()
+        const report = {
+            runId: 10, tripId: 1,
+            findings: [
+                { ruleCode: 'R1.1', level: 'PASS', evidence: {}, penalty: 0, capped: false },
+                { ruleCode: 'R2.1', level: 'NA', evidence: {}, penalty: 0, capped: false },
+                { ruleCode: 'R4.1', level: 'NA', evidence: {}, penalty: 0, capped: false },
+            ],
+            reportSnapshot: { days: [] },
+        }
+        store.state.report = report as never
+        store.state.findings = report.findings as never
+        store.state.jobId = 12
+        api.getValidationJob.mockResolvedValue({ jobId: 12, type: 'VALIDATE', stage: 'DONE', status: 'DONE', progress: 100 })
+        api.getReport.mockResolvedValue(report)
+
+        const wrapper = await mountStep2()
+        expect(wrapper.text()).toContain('可判定 1/1（100%）')
+        expect(wrapper.text()).not.toContain('未知项不计分')
+        wrapper.unmount()
+    })
 })
 
 describe('Step2 错误路径', () => {

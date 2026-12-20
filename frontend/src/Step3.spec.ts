@@ -102,6 +102,16 @@ describe('trip store', () => {
         setHighlight(1, 3)
         expect(state.highlight).toBe(first)
     })
+
+    it('切换行程时清理上一个行程的 baseRunId / repairJobId', () => {
+        sessionStorage.setItem('journey.baseRunId', '123')
+        sessionStorage.setItem('journey.repairJobId', '88')
+        const store = useTripStore()
+        store.state.tripId = 90
+        store.setTrip({ id: 91, destinationCity: '广州', startDate: '2026-12-20', days: 2 } as never)
+        expect(sessionStorage.getItem('journey.baseRunId')).toBeNull()
+        expect(sessionStorage.getItem('journey.repairJobId')).toBeNull()
+    })
 })
 
 describe('Step3 渲染 reportSnapshot', () => {
