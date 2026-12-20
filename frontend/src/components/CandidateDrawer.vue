@@ -198,16 +198,31 @@ async function onConfirm() {
   <el-drawer
       :model-value="open"
       title="AI 生成候选"
-      size="560px"
+      size="600px"
+      class="cand-drawer"
       @update:model-value="setOpen"
   >
+    <template #header>
+      <div class="cand-drawer-head">
+        <span class="cand-eyebrow">AI 行程候选</span>
+        <h2>AI 生成候选</h2>
+        <p>逐项确认想保留的地点，也可以调整顺序或更换所属天。</p>
+      </div>
+    </template>
+
     <div v-loading="loading" class="cand-body">
-      <div v-if="prefSummary" class="cand-pref">本次生成偏好：{{ prefSummary }}</div>
+      <div v-if="prefSummary" class="cand-pref">
+        <span class="cand-pref-label">本次生成偏好：</span>{{ prefSummary }}
+      </div>
       <div v-else class="cand-pref muted">
         未设置节奏/预算/偏好标签；可在步骤 1 的「偏好标签」或「补充偏好」填写后重新生成
       </div>
       <div class="cand-tip">
-        提示：AI 候选尚未校验，请确认是真实景点；写入行程后会在步骤 2/3 校验 POI 真实性、开放时间与通勤。
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 10.5v5M12 7.5v.1" />
+        </svg>
+        <span>AI 候选尚未校验，请确认是真实景点；写入行程后会在步骤 2/3 校验 POI 真实性、开放时间与通勤。</span>
       </div>
       <el-alert
           v-if="degraded"
@@ -220,32 +235,59 @@ async function onConfirm() {
       />
 
       <div v-if="!loading && !rows.length" class="cand-empty">
-        暂无候选，请点击下方按钮重新生成
+        <span class="cand-empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 7.5h16M4 12h16M4 16.5h10" />
+          </svg>
+        </span>
+        <strong>还没有生成出候选</strong>
+        <p>可以调整偏好后，点击下方「重新生成」再试一次。</p>
       </div>
 
       <div v-for="g in grouped" :key="g.dayNo" class="day-group">
         <div class="day-head">
-          <b>Day {{ g.dayNo }}</b>
+          <span class="day-pill">Day {{ g.dayNo }}</span>
           <span class="sub">{{ g.list.length }}/10</span>
-          <el-button link type="primary" size="small" @click="addRow(g.dayNo)">添加一项</el-button>
+          <span class="day-head-line" aria-hidden="true" />
+          <el-button link type="primary" size="small" class="add-btn" @click="addRow(g.dayNo)">＋ 添加一项</el-button>
         </div>
 
         <div v-for="(row, idx) in g.list" :key="row.key" class="cand-row">
-          <el-checkbox v-model="row.checked" />
-          <el-input v-model="row.name" size="small" placeholder="行程项名称" class="cand-name" />
-          <el-tag v-if="row.cityHint" size="small" type="info">{{ row.cityHint }}</el-tag>
-          <div class="cand-ops">
-            <el-button link size="small" :disabled="idx === 0" @click="move(row, -1)">↑</el-button>
-            <el-button link size="small" :disabled="idx === g.list.length - 1" @click="move(row, 1)">↓</el-button>
-            <el-select
-                :model-value="row.dayNo"
-                size="small"
-                style="width: 78px"
-                @change="setRowDay(row, $event)"
-            >
-              <el-option v-for="d in dayOptions" :key="d" :label="`Day ${d}`" :value="d" />
-            </el-select>
-            <el-button link type="danger" size="small" @click="removeRow(row)">删除</el-button>
+          <el-checkbox v-model="row.checked" class="cand-check" :aria-label="`保留 ${row.name || '这一项'}`" />
+          <div class="cand-main">
+            <el-input v-model="row.name" size="default" placeholder="行程项名称" class="cand-name" />
+            <div class="cand-sub">
+              <el-tag v-if="row.cityHint" size="small" type="info">{{ row.cityHint }}</el-tag>
+              <span v-else class="cand-sub-empty">来自 AI 候选</span>
+              <div class="cand-ops">
+                <button
+                  type="button"
+                  class="move-btn"
+                  :disabled="idx === 0"
+                  title="上移"
+                  aria-label="上移这一项"
+                  @click="move(row, -1)"
+                >↑</button>
+                <button
+                  type="button"
+                  class="move-btn"
+                  :disabled="idx === g.list.length - 1"
+                  title="下移"
+                  aria-label="下移这一项"
+                  @click="move(row, 1)"
+                >↓</button>
+                <el-select
+                    :model-value="row.dayNo"
+                    size="small"
+                    class="day-select"
+                    style="width: 86px"
+                    @change="setRowDay(row, $event)"
+                >
+                  <el-option v-for="d in dayOptions" :key="d" :label="`Day ${d}`" :value="d" />
+                </el-select>
+                <el-button link type="danger" size="small" @click="removeRow(row)">删除</el-button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -253,8 +295,8 @@ async function onConfirm() {
 
     <template #footer>
       <div class="cand-foot">
-        <span class="sub">已选 {{ pickedCount }} 项</span>
-        <div>
+        <span class="cand-picked"><b>{{ pickedCount }}</b> 项已选择</span>
+        <div class="cand-foot-actions">
           <el-button :loading="loading" @click="load">重新生成</el-button>
           <el-button type="primary" :loading="saving" @click="onConfirm">确认并写入行程</el-button>
         </div>
@@ -264,17 +306,147 @@ async function onConfirm() {
 </template>
 
 <style scoped>
-.cand-body { min-height: 200px; }
-.cand-pref { font-size: 13px; background: #f5f7fa; border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; }
-.cand-pref.muted { color: #e6a23c; }
-.cand-tip { font-size: 12px; color: #909399; line-height: 1.6; margin: -4px 0 12px; }
-.cand-empty { padding: 32px; text-align: center; color: var(--color-info, #909399); font-size: 13px; }
-.day-group { margin-bottom: 16px; }
-.day-head { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
-.day-head .sub { font-size: 12px; color: var(--color-info, #909399); }
-.cand-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
-.cand-name { flex: 1; }
-.cand-ops { display: flex; align-items: center; gap: 2px; }
-.cand-foot { display: flex; align-items: center; justify-content: space-between; }
-.cand-foot .sub { font-size: 12px; color: var(--color-info, #909399); }
+.cand-drawer-head { min-width: 0; }
+.cand-eyebrow {
+  color: var(--brand-600);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+.cand-drawer-head h2 {
+  margin: 3px 0 3px;
+  color: var(--ink-900);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+}
+.cand-drawer-head p {
+  margin: 0;
+  color: var(--ink-500);
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+.cand-body { min-height: 240px; }
+.cand-pref {
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  color: var(--ink-700);
+  font-size: 12.5px;
+  line-height: 1.6;
+  background: var(--brand-50);
+  border: 1px solid var(--brand-100);
+  border-radius: var(--radius-md);
+}
+.cand-pref-label { color: var(--brand-700); font-weight: 700; }
+.cand-pref.muted { color: var(--accent-700); background: var(--accent-50); border-color: var(--accent-100); }
+.cand-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0 0 16px;
+  color: var(--ink-500);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.cand-tip svg { width: 16px; height: 16px; flex: 0 0 16px; margin-top: 2px; color: var(--brand-600); }
+.cand-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 36px 16px;
+  color: var(--ink-500);
+  text-align: center;
+  background: var(--surface-subtle);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+}
+.cand-empty-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 10px;
+  color: var(--brand-600);
+  background: var(--brand-50);
+  border-radius: 13px;
+  place-items: center;
+}
+.cand-empty-icon svg { width: 23px; height: 23px; }
+.cand-empty strong { color: var(--ink-800); font-size: 13.5px; }
+.cand-empty p { margin: 3px 0 0; color: var(--ink-400); font-size: 12px; }
+.day-group {
+  margin-bottom: 18px;
+  padding: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-lg);
+}
+.day-head { display: flex; align-items: center; gap: 8px; padding: 1px 2px 10px; }
+.day-pill {
+  padding: 4px 10px;
+  color: var(--brand-700);
+  font-size: 12px;
+  font-weight: 800;
+  background: var(--brand-50);
+  border-radius: 999px;
+}
+.day-head .sub { color: var(--ink-400); font-size: 11.5px; }
+.day-head-line { flex: 1; height: 1px; margin: 0 2px; background: var(--line); }
+.add-btn { margin: 0 !important; font-size: 12px; }
+.cand-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  margin-top: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+}
+.cand-check { height: 36px; margin-right: 0; }
+.cand-main { flex: 1; min-width: 0; }
+.cand-name { width: 100%; }
+.cand-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin-top: 7px;
+}
+.cand-sub-empty { color: var(--ink-400); font-size: 11px; }
+.cand-ops { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.move-btn {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--ink-500);
+  font-size: 14px;
+  line-height: 1;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  place-items: center;
+  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+.move-btn:hover:not(:disabled) { color: var(--brand-700); background: var(--brand-50); border-color: var(--brand-100); }
+.move-btn:disabled { color: var(--ink-300); cursor: not-allowed; opacity: 0.55; }
+.day-select { margin: 0 4px; }
+.cand-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cand-picked { color: var(--ink-500); font-size: 12px; white-space: nowrap; }
+.cand-picked b { color: var(--brand-700); font-size: 15px; }
+.cand-foot-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.cand-foot-actions :deep(.el-button) { margin: 0; }
+
+@media (max-width: 560px) {
+  .cand-foot { flex-direction: column; align-items: stretch; }
+  .cand-foot-actions { justify-content: stretch; }
+  .cand-foot-actions :deep(.el-button) { flex: 1; }
+  .cand-row { padding: 8px; }
+  .cand-ops { width: 100%; margin-top: 2px; }
+}
 </style>

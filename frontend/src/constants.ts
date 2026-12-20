@@ -6,6 +6,20 @@ export type JobStatusDto = components['schemas']['JobStatusDto']
 export type Finding = components['schemas']['Finding']
 export type FindingLevel = components['schemas']['FindingLevel']
 export type Environment = components['schemas']['Environment']
+export type Pace = components['schemas']['Pace']
+export type TransportMode = components['schemas']['TransportMode']
+
+export const paceLabels: Record<Pace, string> = {
+    EASY: '轻松（7h）',
+    STANDARD: '标准（9h）',
+    COMPACT: '紧凑（11h）',
+}
+
+export const transportLabels: Record<TransportMode, string> = {
+    TRANSIT: '公共交通',
+    DRIVING: '驾车',
+    WALKING: '步行',
+}
 
 // 五节点导航（展示口径，由 status/stage 推导，不代表后端真实阶段粒度）
 export const UI_STAGES = ['受理任务', 'POI 解析', '时间轴调度', '规则判定', '生成报告'] as const

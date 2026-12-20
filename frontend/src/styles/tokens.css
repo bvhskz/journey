@@ -1,28 +1,147 @@
 :root {
-    /* 主色体系 */
-    --color-primary: #409EFF;
-    --color-primary-hover: #79BBFF;
-    --color-primary-dark: #337ECC;
-    --color-primary-weak: #ECF5FF;
+  /* 品牌色：松石绿，传达可靠、从容的旅行规划体验 */
+  --brand-50: #f0f8f5;
+  --brand-100: #dcefe8;
+  --brand-200: #b6ded1;
+  --brand-300: #85c7b4;
+  --brand-400: #4aa891;
+  --brand-500: #248573;
+  --brand-600: #176b5a;
+  --brand-700: #145649;
+  --brand-800: #123f38;
+  --brand-900: #0e302c;
 
-    /* 语义色 */
-    --color-pass: #67C23A;
-    --color-pass-weak: #F0F9EB;
-    --color-warn: #E6A23C;
-    --color-warn-weak: #FDF6EC;
-    --color-fail: #F56C6C;
-    --color-fail-weak: #FEF0F0;
-    --color-info: #909399;
-    --color-na: #C0C4CC;
+  /* 辅助暖色：用于重点动作、提示与少量强调 */
+  --accent-50: #fdf4ec;
+  --accent-100: #fae7d8;
+  --accent-200: #f5cfb3;
+  --accent-500: #c97545;
+  --accent-600: #ad5f35;
+  --accent-700: #8c4a29;
 
-    /* 背景 */
-    --color-bg: #F5F7FA;
-    --color-card: #FFFFFF;
+  /* 语义色 */
+  --color-primary: var(--brand-600);
+  --color-primary-hover: var(--brand-500);
+  --color-primary-dark: var(--brand-700);
+  --color-primary-weak: var(--brand-50);
+  --color-pass: #39845a;
+  --color-pass-weak: #edf7f0;
+  --color-warn: #bb772b;
+  --color-warn-weak: #fdf5e8;
+  --color-fail: #c65447;
+  --color-fail-weak: #fbefed;
+  --color-info: #6f817c;
+  --color-info-weak: #eff3f2;
+  --color-na: #9aa7a3;
 
-    /* Element Plus 主题覆盖 */
-    --el-color-primary: var(--color-primary);
-    --el-color-success: var(--color-pass);
-    --el-color-warning: var(--color-warn);
-    --el-color-danger: var(--color-fail);
-    --el-color-info: var(--color-info);
+  /* 文字与表面 */
+  --ink-900: #172724;
+  --ink-800: #21332f;
+  --ink-700: #344741;
+  --ink-500: #667a74;
+  --ink-400: #869790;
+  --ink-300: #a7b3ae;
+  --surface-page: #f5f2ea;
+  --surface: #fffefb;
+  --surface-subtle: #faf8f3;
+  --surface-muted: #f3f0e8;
+  --surface-deep: var(--brand-800);
+  --color-bg: var(--surface-page);
+  --color-card: var(--surface);
+  --line: #e2ddd2;
+  --line-soft: #ece7dd;
+  --line-strong: #cfc8ba;
+
+  /* 阴影、圆角与布局 */
+  --shadow-xs: 0 1px 2px rgba(23, 39, 36, 0.04);
+  --shadow-sm: 0 6px 20px rgba(23, 39, 36, 0.055);
+  --shadow-md: 0 16px 40px rgba(23, 39, 36, 0.08);
+  --shadow-brand: 0 12px 28px rgba(20, 86, 73, 0.18);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --content-max: 1280px;
+  --font-sans: 'HarmonyOS Sans SC', 'MiSans', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Optima', 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', var(--font-sans);
+
+  /* Element Plus 主题变量覆盖 */
+  --el-color-primary: var(--brand-600);
+  --el-color-primary-light-3: #4d9284;
+  --el-color-primary-light-5: #80b3a8;
+  --el-color-primary-light-7: #b5d4cc;
+  --el-color-primary-light-8: #cee2dd;
+  --el-color-primary-light-9: #e8f2ef;
+  --el-color-primary-dark-2: var(--brand-700);
+  --el-color-success: var(--color-pass);
+  --el-color-success-light-3: #68a17e;
+  --el-color-success-light-5: #92bfa1;
+  --el-color-success-light-7: #bdd9c7;
+  --el-color-success-light-8: #d5e6da;
+  --el-color-success-light-9: #eaf4ed;
+  --el-color-success-dark-2: #2d6948;
+  --el-color-warning: var(--color-warn);
+  --el-color-warning-light-3: #cd985b;
+  --el-color-warning-light-5: #dbb58d;
+  --el-color-warning-light-7: #e9d3bb;
+  --el-color-warning-light-8: #f1e1ce;
+  --el-color-warning-light-9: #f9f0e4;
+  --el-color-warning-dark-2: #965f22;
+  --el-color-danger: var(--color-fail);
+  --el-color-danger-light-3: #d47c72;
+  --el-color-danger-light-5: #e1a19a;
+  --el-color-danger-light-7: #edc5c1;
+  --el-color-danger-light-8: #f3d6d3;
+  --el-color-danger-light-9: #f9eae8;
+  --el-color-danger-dark-2: #9e4338;
+  --el-color-error: var(--color-fail);
+  --el-color-info: var(--color-info);
+  --el-color-info-light-3: #8a9995;
+  --el-color-info-light-5: #adb8b4;
+  --el-color-info-light-7: #d0d6d4;
+  --el-color-info-light-8: #e1e5e4;
+  --el-color-info-light-9: #eff2f1;
+  --el-color-info-dark-2: #596964;
+  --el-bg-color: var(--surface);
+  --el-bg-color-page: var(--surface-page);
+  --el-bg-color-overlay: var(--surface);
+  --el-fill-color-blank: #ffffff;
+  --el-fill-color: var(--surface-muted);
+  --el-fill-color-light: var(--surface-subtle);
+  --el-fill-color-lighter: var(--surface-subtle);
+  --el-fill-color-extra-light: var(--surface-subtle);
+  --el-fill-color-dark: #ebe7de;
+  --el-fill-color-darker: #e1dcd2;
+  --el-border-color: var(--line-strong);
+  --el-border-color-light: var(--line);
+  --el-border-color-lighter: var(--line-soft);
+  --el-border-color-extra-light: #f1ede5;
+  --el-text-color-primary: var(--ink-900);
+  --el-text-color-regular: var(--ink-700);
+  --el-text-color-secondary: var(--ink-500);
+  --el-text-color-placeholder: #94a29c;
+  --el-text-color-disabled: #a4afa9;
+  --el-border-radius-base: 10px;
+  --el-border-radius-small: 8px;
+  --el-border-radius-round: 999px;
+  --el-box-shadow-light: var(--shadow-sm);
+  --el-box-shadow: var(--shadow-md);
+  --el-box-shadow-lighter: var(--shadow-xs);
+  --el-font-family: var(--font-sans);
+  --el-font-size-base: 14px;
+  --el-component-size: 36px;
+  --el-component-size-large: 44px;
+  --el-component-size-small: 30px;
+  --el-input-text-color: var(--ink-900);
+  --el-input-border-color: var(--line-strong);
+  --el-input-hover-border-color: #a7bbb4;
+  --el-input-focus-border-color: var(--brand-500);
+  --el-input-bg-color: #ffffff;
+  --el-input-placeholder-color: #94a29c;
+  --el-input-border-radius: 10px;
+  --el-disabled-bg-color: var(--surface-muted);
+  --el-disabled-text-color: var(--ink-400);
+  --el-disabled-border-color: var(--line);
+  --el-mask-color: rgba(255, 254, 251, 0.82);
+  --el-overlay-color-lighter: rgba(14, 32, 28, 0.48);
 }

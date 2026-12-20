@@ -91,6 +91,43 @@ const score = computed(() => displayReport.value?.score ?? null)
 const runStatus = computed(() => displayReport.value?.status ?? null)
 const scoreNull = computed(() => displayReport.value != null && score.value == null && runStatus.value == null)
 const iterations = computed(() => displayReport.value?.iterations ?? 0)
+const displayFailCount = computed(() =>
+  (displayReport.value?.findings ?? []).filter(f => f.level === 'FAIL').length)
+const displayWarnCount = computed(() =>
+  (displayReport.value?.findings ?? []).filter(f => f.level === 'WARN').length)
+const displayFindings = computed(() => displayReport.value?.findings ?? [])
+const judgedCount = computed(() =>
+  displayFindings.value.filter(f => f.level === 'PASS' || f.level === 'WARN' || f.level === 'FAIL').length)
+const judgedRatio = computed(() =>
+  displayFindings.value.length ? Math.round((judgedCount.value / displayFindings.value.length) * 100) : 0)
+// 未判定项不扣分：可判定比例偏低时，不能给出“很从容”的结论，避免高分误导
+const qualityLimited = computed(() =>
+  displayFindings.value.length > 0 && judgedRatio.value < 70)
+const scorePercent = computed(() => score.value == null ? 0 : Math.max(0, Math.min(100, score.value)))
+const scoreTone = computed(() => {
+  if (score.value == null) return 'none'
+  if (score.value >= 85) return 'good'
+  if (score.value >= 70) return 'mid'
+  return 'low'
+})
+const scoreLabel = computed(() => {
+  if (score.value == null) return '评分尚未生成'
+  if (qualityLimited.value) return '部分信息未能判定，评分仅供参考'
+  if (score.value >= 90) return '这份安排很从容'
+  if (score.value >= 75) return '整体可行，还可以更顺'
+  if (score.value >= 60) return '有几处值得留意'
+  return '建议先处理主要问题'
+})
+const scoreRing = computed(() => {
+  const ringColor = scoreTone.value === 'good'
+    ? '#8bd7ba'
+    : scoreTone.value === 'mid'
+      ? '#f0c37a'
+      : scoreTone.value === 'low'
+        ? '#f09a8f'
+        : 'rgba(255, 255, 255, 0.28)'
+  return `conic-gradient(${ringColor} ${scorePercent.value}%, rgba(255, 255, 255, 0.13) 0)`
+})
 
 const top3 = computed(() => buildTop3(ledger.value))
 const maxPenalty = computed(() => Math.max(1, ...top3.value.map(r => r.penalty)))
@@ -373,74 +410,181 @@ onBeforeUnmount(() => {
 })
 </script>
 
+
 <template>
-  <div class="step5" v-loading="loading">
+  <div class="step5 page-enter" v-loading="loading">
     <div class="panel-head">
-      <h1>评分与修正</h1>
-      <p>score = round(clamp(100 − ΣcappedPenalty, 0, 100))；封顶：同一规则同一天最多计 2 次，trip 级规则最多 1 次；第 3 条起仅展示不扣分；unknown / N-A 不扣</p>
+      <div class="head-copy">
+        <span class="eyebrow">05 · 评分与修正</span>
+        <h1>评分与修正</h1>
+        <p>先看整体得分和主要扣分项，再决定是否自动修正。每一步调整都会保留在轨迹中，方便你随时比较和回看。</p>
+      </div>
+      <el-button
+          v-if="displayReport"
+          class="report-jump"
+          round
+          @click="router.push('/report')"
+      >
+        查看完整报告
+        <svg class="jump-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 12h14M13 6l6 6-6 6" />
+        </svg>
+      </el-button>
     </div>
 
     <!-- 无报告/未校验空态 -->
-    <div v-if="!displayReport" class="section empty-state">
-      <p>{{ loadError ?? '暂无报告：请先完成校验' }}</p>
-      <el-button type="primary" @click="router.push('/workspace/step1')">返回步骤 1</el-button>
+    <div v-if="!displayReport" class="section empty-state surface-card">
+      <span class="empty-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 19V9M12 19V5M19 19v-8" />
+          <path d="M3 19h18" />
+        </svg>
+      </span>
+      <h2>暂无报告</h2>
+      <p>{{ loadError ?? '暂无报告：请先完成校验，再回来查看评分与修正建议。' }}</p>
+      <el-button type="primary" size="large" @click="router.push('/workspace/step1')">返回步骤 1</el-button>
     </div>
 
     <template v-else>
-      <!-- 评分卡 -->
-      <div class="score-card">
-        <div class="score-num">
-          <template v-if="scoreNull">待评分</template>
-          <template v-else>{{ score ?? '—' }}<span class="score-denom">/100</span></template>
-        </div>
-        <div class="score-side">
-          <el-tag v-if="runStatus === 'CONVERGED'" type="success" effect="dark">已收敛 CONVERGED</el-tag>
-          <el-tag v-else-if="runStatus === 'NOT_CONVERGED'" type="danger" effect="dark">未收敛 NOT_CONVERGED</el-tag>
-          <el-tag v-else type="info">—</el-tag>
-          <div class="muted">迭代次数：{{ iterations }}</div>
-          <div class="muted small">当前 Run #{{ displayReport.runId }}</div>
-        </div>
-      </div>
-
-      <!-- 主要扣分 Top3 -->
-      <div class="section">
-        <h2>主要扣分 Top3</h2>
-        <div v-if="top3.length === 0" class="empty">满分 🎉 无实际扣分项</div>
-        <div
-          v-for="row in top3" :key="row.ruleCode"
-          class="top3-row" @click="goStep4ByRule(row.ruleCode)"
-        >
-          <span class="top3-rule">{{ row.ruleCode }}</span>
-          <div class="top3-bar-wrap">
-            <div class="top3-bar" :style="{ width: `${(row.penalty / maxPenalty) * 100}%` }" />
+      <!-- 评分主卡 -->
+      <section class="score-card" :class="`score-${scoreTone}`" aria-label="综合评分">
+        <div class="score-ring-wrap">
+          <div class="score-ring" :style="{ background: scoreRing }">
+            <div class="score-ring-inner">
+              <div class="score-num">
+                <template v-if="scoreNull">待评分</template>
+                <template v-else>{{ score ?? '—' }}<span class="score-denom">/100</span></template>
+              </div>
+              <span class="score-caption">{{ scoreNull ? '历史报告暂无评分' : '综合可行性评分' }}</span>
+            </div>
           </div>
-          <span class="top3-penalty">-{{ row.penalty }}（{{ row.count }} 次）</span>
         </div>
-        <div class="muted small">点击横条跳转步骤 4 并按该规则筛选</div>
+
+        <div class="score-main">
+          <span class="score-eyebrow">当前版本 · Run #{{ displayReport.runId }}</span>
+          <h2>{{ scoreLabel }}</h2>
+          <div class="score-tags">
+            <el-tag v-if="runStatus === 'CONVERGED'" type="success" effect="dark" round>已收敛 CONVERGED</el-tag>
+            <el-tag v-else-if="runStatus === 'NOT_CONVERGED'" type="danger" effect="dark" round>未收敛 NOT_CONVERGED</el-tag>
+            <el-tag v-else type="info" round>—</el-tag>
+            <span class="score-run-meta">修正迭代 {{ iterations }} 次</span>
+          </div>
+          <div v-if="qualityLimited" class="score-caution" role="note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 8v5M12 16.5v.1M10.2 4.3 2.9 17a2 2 0 0 0 1.7 3h14.8a2 2 0 0 0 1.7-3L13.8 4.3a2 2 0 0 0-3.6 0Z" />
+            </svg>
+            <span>可判定 {{ judgedCount }}/{{ displayFindings.length }}（{{ judgedRatio }}%）。未判定 / 不适用项不计分，建议先补齐出发地、地图或坐标信息，再重新校验。</span>
+          </div>
+          <div class="score-stats">
+            <div>
+              <span>剩余失败项</span>
+              <b class="stat-danger">{{ displayFailCount }}</b>
+            </div>
+            <div>
+              <span>警告</span>
+              <b class="stat-warn">{{ displayWarnCount }}</b>
+            </div>
+            <div>
+              <span>修正迭代</span>
+              <b>{{ iterations }} <small>次</small></b>
+            </div>
+          </div>
+        </div>
+
+        <p class="score-formula">
+          评分口径：score = clamp(100 − Σ实际扣分, 0, 100)。封顶项、UNKNOWN 与 NA 项实际扣 0。
+        </p>
+      </section>
+
+      <div class="insight-grid">
+        <!-- 主要扣分 Top3 -->
+        <section class="section top3-card surface-card">
+          <div class="section-head">
+            <div>
+              <span class="eyebrow">优先处理</span>
+              <h2>主要扣分 Top3</h2>
+            </div>
+            <span class="section-note">点击横条可查看对应规则的问题</span>
+          </div>
+          <div v-if="top3.length === 0" class="top3-empty">
+            <span aria-hidden="true">{{ qualityLimited ? '!' : '✓' }}</span>
+            <div>
+              <b>{{ qualityLimited ? '暂无实际扣分项' : '满分，无实际扣分项' }}</b>
+              <p v-if="qualityLimited">未判定项不计分，暂不能据此判断行程质量；建议补齐出发地或坐标信息后重新校验。</p>
+              <p v-else>这份行程在当前规则下表现很好，可以直接查看报告。</p>
+            </div>
+          </div>
+          <button
+              v-for="(row, i) in top3" :key="row.ruleCode"
+              type="button"
+              class="top3-row"
+              @click="goStep4ByRule(row.ruleCode)"
+          >
+            <span class="top3-rank">{{ i + 1 }}</span>
+            <span class="top3-rule">{{ row.ruleCode }}</span>
+            <span class="top3-bar-wrap" aria-hidden="true">
+              <span class="top3-bar" :style="{ width: `${(row.penalty / maxPenalty) * 100}%` }" />
+            </span>
+            <span class="top3-penalty">−{{ row.penalty }}<small>{{ row.count }} 次</small></span>
+          </button>
+        </section>
+
+        <!-- 一键修正（真实流程） -->
+        <section class="section repair-section surface-card">
+          <div class="repair-head">
+            <span class="repair-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z" />
+                <path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z" />
+              </svg>
+            </span>
+            <div>
+              <span class="eyebrow">自动优化</span>
+              <h2>一键修正</h2>
+            </div>
+          </div>
+          <p class="repair-desc">系统会按规则尝试替换、调整时段或重新排序，并只保留更优的结果。修正会创建一个新的 Run，不会覆盖原版本。</p>
+          <div class="repair-row">
+            <el-button
+              type="primary" size="large"
+              :disabled="!canRepair"
+              :loading="repairPhase === 'QUEUED' || repairPhase === 'RUNNING'"
+              @click="startRepair"
+            >{{ repairButtonText }}</el-button>
+            <el-button v-if="repairPhase === 'FAILED'" @click="retryRepair">重试</el-button>
+          </div>
+          <p v-if="repairedNotConverged" class="warn-text">{{ notConvergedText }}</p>
+          <p v-if="repairPhase === 'FAILED'" class="fail-text">任务失败（错误码 {{ errorCode }}）</p>
+          <p class="repair-foot">未收敛的新版本可以再次作为修正起点；也可以先到问题列表查看具体原因。</p>
+        </section>
       </div>
 
       <!-- 扣分账本 -->
-      <div class="section">
+      <section class="section ledger-section surface-card">
         <div class="section-head">
-          <h2>扣分账本</h2>
-          <el-button size="small" @click="showLedger = !showLedger">{{ showLedger ? '收起' : '展开' }}</el-button>
+          <div>
+            <span class="eyebrow">每一分的去向</span>
+            <h2>扣分账本</h2>
+          </div>
+          <el-button size="small" round @click="showLedger = !showLedger">{{ showLedger ? '收起账本' : '展开账本' }}</el-button>
         </div>
         <el-table
           v-if="showLedger" :data="ledger" size="small" empty-text="账本为空：无扣分项"
+          class="ledger-table"
           @row-click="goStep4ByRow"
         >
-          <el-table-column label="级别" width="90">
+          <el-table-column label="级别" width="92">
             <template #default="{ row }">
               <el-tag :type="LEVEL_TAG[row.entry.level as FindingLevel]" size="small" effect="dark">
                 {{ LEVEL_LABEL[row.entry.level as FindingLevel] }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="entry.ruleCode" label="规则" width="120" />
+          <el-table-column prop="entry.ruleCode" label="规则" width="112" />
           <el-table-column label="位置" min-width="160">
             <template #default="{ row }">{{ placeOf(row.entry) }}</template>
           </el-table-column>
-          <el-table-column label="原始 penalty" width="110">
+          <el-table-column label="原始 penalty" width="120">
             <template #default="{ row }">{{ row.entry.penalty ?? 0 }}</template>
           </el-table-column>
           <el-table-column label="封顶" width="110">
@@ -450,82 +594,703 @@ onBeforeUnmount(() => {
             </template>
           </el-table-column>
           <el-table-column label="实际扣分" width="100">
-            <template #default="{ row }">{{ row.actualPenalty }}</template>
+            <template #default="{ row }"><b class="ledger-actual">{{ row.actualPenalty }}</b></template>
           </el-table-column>
         </el-table>
-        <div class="muted small">账本逐条对应步骤 4 的 findings，点击行可追溯筛选；封顶以后端 capped 标记为准</div>
-      </div>
-
-      <!-- 一键修正（真实流程） -->
-      <div class="section repair-section">
-        <h2>一键修正</h2>
-        <div class="repair-row">
-          <el-button
-            type="primary" size="large"
-            :disabled="!canRepair"
-            :loading="repairPhase === 'QUEUED' || repairPhase === 'RUNNING'"
-            @click="startRepair"
-          >{{ repairButtonText }}</el-button>
-          <el-button v-if="repairPhase === 'FAILED'" @click="retryRepair">重试</el-button>
-          <span v-if="repairedNotConverged" class="warn-text">{{ notConvergedText }}</span>
-          <span v-if="repairPhase === 'FAILED'" class="fail-text">任务失败（错误码 {{ errorCode }}）</span>
-        </div>
-        <div class="muted small">修正将创建新的 run；未收敛的新 run 可再次作为修正起点</div>
-      </div>
+        <p class="ledger-note">账本逐条对应步骤 4 的判定，点击任意一行可带着规则和位置跳转查看；是否封顶以后端标记为准。</p>
+      </section>
 
       <!-- 前后对比 -->
-      <div class="section" v-if="repairedReport">
+      <section class="section compare-section surface-card" v-if="repairedReport">
         <div class="section-head">
-          <h2>修正前后对比</h2>
+          <div>
+            <span class="eyebrow">修正效果</span>
+            <h2>修正前后对比</h2>
+          </div>
           <el-radio-group :model-value="compareVersion" @update:model-value="switchVersion($event as 'base' | 'fixed')">
             <el-radio-button value="base">修正前（Run #{{ baseReport?.runId }}）</el-radio-button>
             <el-radio-button value="fixed">修正后版本（Run #{{ repairedReport.runId }}）</el-radio-button>
           </el-radio-group>
         </div>
         <div class="compare-grid">
-          <div class="compare-item"><span class="muted">score</span><b>{{ baseReport?.score }} → {{ repairedReport.score }}</b></div>
-          <div class="compare-item"><span class="muted">剩余 fail</span><b>{{ baseReport?.findings.filter(f => f.level === 'FAIL').length ?? 0 }} → {{ repairedReport.findings.filter(f => f.level === 'FAIL').length }}</b></div>
-          <div class="compare-item"><span class="muted">+分</span><b class="plus">+{{ (repairedReport.score ?? 0) - (baseReport?.score ?? 0) }}</b></div>
-          <div class="compare-item"><span class="muted">状态</span><b>{{ repairedReport.status === 'CONVERGED' ? '已收敛' : '未收敛' }}</b></div>
+          <div class="compare-item compare-emphasis">
+            <span class="muted">分数变化</span>
+            <b>{{ baseReport?.score }} <i>→</i> {{ repairedReport.score }}</b>
+          </div>
+          <div class="compare-item">
+            <span class="muted">剩余失败项</span>
+            <b>{{ baseReport?.findings.filter(f => f.level === 'FAIL').length ?? 0 }} <i>→</i> {{ repairedReport.findings.filter(f => f.level === 'FAIL').length }}</b>
+          </div>
+          <div class="compare-item">
+            <span class="muted">提升</span>
+            <b class="plus">+{{ (repairedReport.score ?? 0) - (baseReport?.score ?? 0) }}</b>
+          </div>
+          <div class="compare-item">
+            <span class="muted">收敛状态</span>
+            <b>{{ repairedReport.status === 'CONVERGED' ? '已收敛' : '未收敛' }}</b>
+          </div>
         </div>
-      </div>
+      </section>
 
       <!-- 迭代轨迹：仅修正后版本展示 -->
-      <div class="section">
-        <h2>迭代轨迹</h2>
+      <section class="section trace-section surface-card">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">过程可追溯</span>
+            <h2>迭代轨迹</h2>
+          </div>
+          <span class="section-note">{{ compareVersion === 'fixed' ? '本次修正记录' : '当前版本自带记录' }}</span>
+        </div>
         <RepairTraceTable :trace="trace" />
-      </div>
+      </section>
     </template>
   </div>
 </template>
 
 <style scoped>
-.step5 { max-width: 1100px; }
-.panel-head h1 { font-size: 20px; margin: 0; }
-.panel-head p { font-size: 13px; color: var(--color-info, #909399); margin: 4px 0 16px; }
-.score-card { display: flex; align-items: center; gap: 20px; background: #fff; border: 1px solid var(--el-border-color-lighter, #ebeef5); border-radius: 8px; padding: 18px 24px; margin-bottom: 20px; }
-.score-num { font-size: 44px; font-weight: 700; color: #303133; }
-.score-denom { font-size: 18px; color: #909399; margin-left: 4px; }
-.score-side { display: flex; flex-direction: column; gap: 6px; }
-.section { background: #fff; border: 1px solid var(--el-border-color-lighter, #ebeef5); border-radius: 8px; padding: 16px 20px; margin-bottom: 16px; }
-.section h2 { font-size: 16px; margin: 0 0 12px; }
-.section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.section-head h2 { margin: 0; }
-.empty-state { text-align: center; padding: 32px; }
-.top3-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; cursor: pointer; }
-.top3-row:hover .top3-rule { color: #409eff; }
-.top3-rule { width: 60px; font-weight: 600; }
-.top3-bar-wrap { flex: 1; background: #f0f2f5; border-radius: 4px; height: 16px; overflow: hidden; }
-.top3-bar { height: 100%; background: linear-gradient(90deg, #f56c6c, #e6a23c); border-radius: 4px; transition: width .3s; }
-.top3-penalty { width: 110px; text-align: right; font-size: 13px; color: #606266; }
-.repair-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.warn-text { color: #e6a23c; font-size: 13px; }
-.fail-text { color: #f56c6c; font-size: 13px; }
-.compare-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-.compare-item { background: #f8f9fb; border-radius: 6px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-.compare-item .plus { color: #67c23a; }
-.empty { color: #909399; font-size: 13px; padding: 12px 0; }
-.muted { color: #909399; }
-.small { font-size: 12px; margin-top: 8px; }
-@media (max-width: 1366px) { .compare-grid { grid-template-columns: repeat(2, 1fr); } }
+.step5 {
+  width: 100%;
+}
+
+.report-jump {
+  gap: 5px;
+  background: rgba(255, 254, 251, 0.78);
+  border-color: var(--line);
+}
+
+.jump-icon {
+  width: 15px;
+  height: 15px;
+  margin-left: 5px;
+}
+
+.surface-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 46px 24px;
+  text-align: center;
+}
+
+.empty-icon {
+  display: grid;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 14px;
+  color: var(--brand-600);
+  background: var(--brand-50);
+  border: 1px solid var(--brand-100);
+  border-radius: 17px;
+  place-items: center;
+}
+
+.empty-icon svg {
+  width: 28px;
+  height: 28px;
+}
+
+.empty-state h2 {
+  margin: 0 0 6px;
+  color: var(--ink-900);
+  font-size: 21px;
+  font-weight: 750;
+}
+
+.empty-state p {
+  max-width: 46ch;
+  margin: 0 0 18px;
+  color: var(--ink-500);
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+/* 评分主卡：深松石绿背景 + 环形分数 */
+.score-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 28px;
+  padding: 28px 30px 46px;
+  margin-bottom: 18px;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(560px 260px at 88% 0%, rgba(125, 202, 179, 0.28), transparent 70%),
+    linear-gradient(125deg, #0f3a34 0%, #14564a 58%, #1b6c5b 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 22px;
+  box-shadow: 0 18px 40px rgba(15, 58, 52, 0.2);
+}
+
+.score-card::after {
+  position: absolute;
+  top: -42px;
+  right: -20px;
+  width: 210px;
+  height: 210px;
+  content: '';
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 50%;
+  box-shadow: 0 0 0 28px rgba(255, 255, 255, 0.035), 0 0 0 62px rgba(255, 255, 255, 0.02);
+  pointer-events: none;
+}
+
+.score-ring-wrap {
+  position: relative;
+  z-index: 1;
+}
+
+.score-ring {
+  display: grid;
+  width: 154px;
+  height: 154px;
+  padding: 9px;
+  border-radius: 50%;
+  place-items: center;
+}
+
+.score-ring-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  background: #123f38;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  box-shadow: inset 0 4px 18px rgba(0, 0, 0, 0.24);
+}
+
+.score-num {
+  color: #fff;
+  font-size: 44px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.score-denom {
+  margin-left: 3px;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.score-caption {
+  margin-top: 4px;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+
+.score-main {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.score-eyebrow {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+}
+
+.score-main h2 {
+  margin: 5px 0 10px;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(23px, 2.7vw, 31px);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.score-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.score-tags :deep(.el-tag) {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.score-run-meta {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 12px;
+}
+
+.score-caution {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  max-width: 550px;
+  padding: 8px 11px;
+  margin: -4px 0 14px;
+  color: #ffe0ad;
+  font-size: 11.5px;
+  line-height: 1.6;
+  background: rgba(240, 176, 94, 0.15);
+  border: 1px solid rgba(247, 205, 146, 0.26);
+  border-radius: 10px;
+}
+
+.score-caution svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  margin-top: 1px;
+}
+
+.score-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+}
+
+.score-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.score-stats span {
+  color: rgba(255, 255, 255, 0.56);
+  font-size: 11px;
+}
+
+.score-stats b {
+  color: #fff;
+  font-size: 18px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.score-stats b.stat-danger { color: #ffb4a9; }
+.score-stats b.stat-warn { color: #f4cd8c; }
+.score-stats small { color: rgba(255, 255, 255, 0.55); font-size: 11px; font-weight: 500; }
+
+.score-formula {
+  position: absolute;
+  right: 30px;
+  bottom: 15px;
+  left: 30px;
+  z-index: 1;
+  padding-top: 11px;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.48);
+  font-size: 11px;
+  line-height: 1.5;
+  border-top: 1px solid rgba(255, 255, 255, 0.11);
+}
+
+.insight-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.03fr) minmax(0, 0.97fr);
+  align-items: stretch;
+  gap: 18px;
+  margin-bottom: 18px;
+}
+
+.section {
+  padding: 22px 24px;
+  margin-bottom: 18px;
+}
+
+.insight-grid .section {
+  height: 100%;
+  margin-bottom: 0;
+}
+
+.section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+
+.section-head h2 {
+  margin: 3px 0 0;
+  color: var(--ink-900);
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.section-note {
+  padding-top: 3px;
+  color: var(--ink-400);
+  font-size: 11.5px;
+}
+
+.top3-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.top3-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 11px 10px;
+  color: var(--ink-700);
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.top3-row + .top3-row {
+  margin-top: 5px;
+}
+
+.top3-row:hover {
+  background: var(--brand-50);
+  border-color: var(--brand-100);
+}
+
+.top3-rank {
+  display: grid;
+  width: 23px;
+  height: 23px;
+  flex: 0 0 23px;
+  color: var(--brand-700);
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--brand-50);
+  border-radius: 7px;
+  place-items: center;
+}
+
+.top3-row:hover .top3-rank {
+  color: #fff;
+  background: var(--brand-600);
+}
+
+.top3-rule {
+  width: 46px;
+  flex: 0 0 46px;
+  color: var(--ink-800);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.top3-bar-wrap {
+  flex: 1;
+  height: 13px;
+  overflow: hidden;
+  background: var(--surface-muted);
+  border-radius: 999px;
+}
+
+.top3-bar {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #e6a657, #d4755e);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.top3-penalty {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 5px;
+  width: 88px;
+  flex: 0 0 88px;
+  color: var(--ink-700);
+  font-size: 13px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.top3-penalty small {
+  color: var(--ink-400);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.top3-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  color: var(--ink-600);
+  background: var(--brand-50);
+  border: 1px solid var(--brand-100);
+  border-radius: var(--radius-md);
+}
+
+.top3-empty > span {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  color: var(--brand-700);
+  font-weight: 800;
+  background: var(--surface);
+  border-radius: 50%;
+  place-items: center;
+}
+
+.top3-empty b {
+  display: block;
+  color: var(--brand-700);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.top3-empty p {
+  margin: 2px 0 0;
+  color: var(--ink-500);
+  font-size: 11.5px;
+}
+
+.repair-section {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(150deg, #fffaf3 0%, var(--surface) 70%);
+  border-color: #eee1cf;
+}
+
+.repair-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 12px;
+}
+
+.repair-head h2 {
+  margin: 2px 0 0;
+  color: var(--ink-900);
+  font-size: 18px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.repair-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  color: var(--accent-600);
+  background: var(--accent-100);
+  border: 1px solid var(--accent-200);
+  border-radius: 13px;
+  place-items: center;
+}
+
+.repair-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.repair-desc {
+  margin: 0 0 16px;
+  color: var(--ink-500);
+  font-size: 12.5px;
+  line-height: 1.7;
+}
+
+.repair-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.repair-row :deep(.el-button:first-child) {
+  min-width: 148px;
+  margin: 0;
+}
+
+.repair-row :deep(.el-button) {
+  margin: 0;
+}
+
+.warn-text,
+.fail-text {
+  margin: 10px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.warn-text { color: var(--color-warn); }
+.fail-text { color: var(--color-fail); }
+
+.repair-foot {
+  margin: 13px 0 0;
+  color: var(--ink-400);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.ledger-table :deep(tbody tr) {
+  cursor: pointer;
+}
+
+.ledger-actual {
+  color: var(--ink-800);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-note {
+  margin: 11px 0 0;
+  color: var(--ink-400);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.compare-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 13px 15px;
+  font-size: 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-md);
+}
+
+.compare-item b {
+  color: var(--ink-800);
+  font-size: 18px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-item b i {
+  color: var(--ink-300);
+  font-style: normal;
+  font-weight: 400;
+}
+
+.compare-item .plus { color: var(--brand-600); }
+
+.compare-emphasis {
+  background: var(--brand-50);
+  border-color: var(--brand-100);
+}
+
+.muted {
+  color: var(--ink-400);
+  font-size: 11.5px;
+}
+
+.trace-section :deep(.trace-foot) {
+  line-height: 1.6;
+}
+
+@media (max-width: 1060px) {
+  .score-card {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .insight-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .score-formula {
+    position: static;
+    grid-column: 1 / -1;
+    padding-top: 13px;
+    margin-top: -4px;
+  }
+
+  .score-card {
+    padding-bottom: 26px;
+  }
+}
+
+@media (max-width: 760px) {
+  .report-jump {
+    display: none;
+  }
+
+  .score-card {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 18px;
+    padding: 24px 20px 22px;
+    text-align: center;
+  }
+
+  .score-main h2 {
+    margin-top: 4px;
+  }
+
+  .score-eyebrow {
+    display: block;
+  }
+
+  .score-tags,
+  .score-stats {
+    justify-content: center;
+  }
+
+  .score-formula {
+    text-align: left;
+  }
+
+  .section {
+    padding: 18px 16px;
+  }
+
+  .top3-row {
+    gap: 8px;
+    padding: 10px 6px;
+  }
+
+  .top3-bar-wrap {
+    min-width: 48px;
+  }
+
+  .top3-penalty {
+    width: 76px;
+    flex-basis: 76px;
+    font-size: 12px;
+  }
+
+  .ledger-section {
+    overflow-x: auto;
+  }
+
+  .ledger-table {
+    min-width: 680px;
+  }
+
+  .compare-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 </style>

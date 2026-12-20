@@ -1,16 +1,25 @@
 <script setup lang="ts">
 import InviteSessionBadge from './InviteSessionBadge.vue'
+import BrandMark from './BrandMark.vue'
 </script>
 
 <template>
   <div class="report-shell">
-    <header class="report-header no-print">
-      <h1>智能行程助手</h1>
-      <div class="header-right">
-        <el-link type="primary" href="#/workspace/step1">返回工作区</el-link>
-        <InviteSessionBadge />
+    <header class="topbar no-print">
+      <div class="topbar-inner">
+        <BrandMark />
+        <div class="topbar-actions">
+          <router-link to="/workspace/step1" class="topbar-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 12H5M11 18l-6-6 6-6" />
+            </svg>
+            <span>返回工作区</span>
+          </router-link>
+          <InviteSessionBadge />
+        </div>
       </div>
     </header>
+
     <main class="report-main">
       <router-view />
     </main>
@@ -19,36 +28,42 @@ import InviteSessionBadge from './InviteSessionBadge.vue'
 
 <style scoped>
 .report-shell {
+  position: relative;
   min-height: 100vh;
-  background: var(--color-bg);
-  padding: 2rem;
-}
-.report-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-.report-header h1 {
-  margin: 0;
-  font-size: 1.5rem;
-}
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.report-main {
-  background: var(--color-card);
-  border-radius: 8px;
-  padding: 2rem;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  overflow-x: clip;
+  background:
+    radial-gradient(1040px 500px at 92% -12%, rgba(196, 229, 219, 0.6), transparent 68%),
+    radial-gradient(720px 360px at -6% 20%, rgba(245, 224, 198, 0.38), transparent 70%),
+    var(--surface-page);
 }
 
-/* 打印（M9）：隐藏页头导航与邀请码控件，只保留报告主体 */
+.report-main {
+  width: 100%;
+  max-width: var(--content-max);
+  padding: 30px 24px 72px;
+  margin: 0 auto;
+}
+
+@media (max-width: 720px) {
+  .report-main {
+    padding: 20px 14px 52px;
+  }
+}
+
 @media print {
-  .report-header, .report-header * { display: none !important; }
-  .report-shell { padding: 0; background: #fff; }
-  .report-main { box-shadow: none; border-radius: 0; padding: 0; }
+  .no-print,
+  .no-print * {
+    display: none !important;
+  }
+
+  .report-shell {
+    min-height: auto;
+    background: #fff;
+  }
+
+  .report-main {
+    max-width: none;
+    padding: 0;
+  }
 }
 </style>

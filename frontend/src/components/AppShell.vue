@@ -1,21 +1,60 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import StepNav from './StepNav.vue'
 import InviteSessionBadge from './InviteSessionBadge.vue'
+import BrandMark from './BrandMark.vue'
+import { useTripStore } from '@/store/trip'
+import { paceLabels, transportLabels } from '@/constants'
+
+const route = useRoute()
+const { state } = useTripStore()
+
+const currentTitle = computed(() => (route.meta?.title as string | undefined) ?? '行程工作台')
+
+const tripSummary = computed(() => {
+  const t = state.trip
+  if (t) {
+    const pace = paceLabels[t.pace as keyof typeof paceLabels] ?? t.pace
+    const transport = transportLabels[t.transportMode as keyof typeof transportLabels] ?? t.transportMode
+    return {
+      place: t.destinationCity || `行程 #${t.id}`,
+      meta: `${t.days ?? '—'} 天 · ${pace ?? '—'} · ${transport ?? '—'}`,
+    }
+  }
+  if (state.tripId) return { place: `行程 #${state.tripId}`, meta: '载入后自动更新行程摘要' }
+  return null
+})
 </script>
 
 <template>
   <div class="app-shell">
-    <header class="app-header">
-      <h1>智能行程助手</h1>
-      <div class="header-right">
-        <el-link type="primary" href="#/report">校验报告</el-link>
-        <InviteSessionBadge />
+    <header class="topbar">
+      <div class="topbar-inner">
+        <BrandMark />
+        <div class="topbar-actions">
+          <div v-if="tripSummary" class="topbar-trip">
+            <span class="trip-dot" aria-hidden="true" />
+            <span class="trip-place">{{ tripSummary.place }}</span>
+            <span class="trip-meta">{{ tripSummary.meta }}</span>
+          </div>
+          <router-link to="/report" class="topbar-link">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 3.5h7l4 4V20a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20V5A1.5 1.5 0 0 1 7.5 3.5Z" />
+              <path d="M14 3.5V8h4M9 12h6M9 16h4" />
+            </svg>
+            <span>校验报告</span>
+          </router-link>
+          <InviteSessionBadge />
+        </div>
       </div>
     </header>
-    <nav class="app-nav">
+
+    <div class="workspace-bar">
       <StepNav />
-    </nav>
-    <main class="app-main">
+    </div>
+
+    <main class="app-main" :aria-label="currentTitle">
       <router-view />
     </main>
   </div>
@@ -23,27 +62,81 @@ import InviteSessionBadge from './InviteSessionBadge.vue'
 
 <style scoped>
 .app-shell {
+  position: relative;
   min-height: 100vh;
-  background: var(--color-bg);
-  padding: 2rem;
+  overflow-x: clip;
+  background:
+    radial-gradient(1000px 480px at 88% -8%, rgba(196, 229, 219, 0.55), transparent 68%),
+    radial-gradient(720px 360px at -5% 22%, rgba(245, 224, 198, 0.42), transparent 70%),
+    var(--surface-page);
 }
 
-.app-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-
-.app-header h1 {
-  margin: 0;
-  font-size: 1.5rem;
+.workspace-bar {
+  width: 100%;
+  max-width: var(--content-max);
+  padding: 22px 24px 0;
+  margin: 0 auto;
 }
 
 .app-main {
-  background: var(--color-card);
-  border-radius: 8px;
-  padding: 2rem;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  width: 100%;
+  max-width: var(--content-max);
+  padding: 24px 24px 72px;
+  margin: 0 auto;
+}
+
+.topbar-trip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 300px;
+  padding: 7px 12px;
+  margin-right: 4px;
+  color: var(--ink-600);
+  font-size: 12px;
+  line-height: 1.4;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+}
+
+.trip-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  background: var(--brand-500);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgba(36, 133, 115, 0.12);
+}
+
+.trip-place {
+  overflow: hidden;
+  color: var(--ink-800);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trip-meta {
+  overflow: hidden;
+  color: var(--ink-400);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .topbar-trip {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .workspace-bar {
+    padding: 14px 14px 0;
+  }
+
+  .app-main {
+    padding: 18px 14px 52px;
+  }
 }
 </style>

@@ -12,6 +12,12 @@ const { state, setHighlight, clearHighlight, ensureReport } = useTripStore()
 
 const viewMode = ref<'list' | 'map'>('list')
 
+const timelineStats = computed(() => ({
+  days: state.days.length,
+  items: state.days.reduce((n, d) => n + (d.items?.length ?? 0), 0),
+  attention: state.findings.filter(f => f.level === 'FAIL' || f.level === 'WARN' || f.level === 'UNKNOWN').length,
+}))
+
 const ENV_LABEL: Record<string, string> = { INDOOR: '室内', OUTDOOR: '室外', UNKNOWN: '未知' }
 const UNKNOWN_REASON_LABEL: Record<string, string> = {
   AMAP_TIMEOUT: '高德接口超时',
@@ -197,26 +203,49 @@ watch(viewMode, (mode) => {
 })
 </script>
 
-<template>
-  <div class="step3">
-    <div class="panel-head">
-      <h1>时间轴</h1>
-      <p>点击规则标签可定位并高亮对应行程项</p>
-    </div>
 
-    <el-radio-group :model-value="viewMode" class="switch" @change="switchMode">
-      <el-radio-button value="list">列表</el-radio-button>
-      <el-radio-button value="map">地图</el-radio-button>
-    </el-radio-group>
+<template>
+  <div class="step3 page-enter">
+    <div class="panel-head">
+      <div class="head-copy">
+        <span class="eyebrow">03 · 时间轴</span>
+        <h1>时间轴</h1>
+        <p>按天查看出发时刻、游览时长与通勤安排。点击规则标签，可以直接定位到对应行程项。</p>
+      </div>
+      <div class="view-tools">
+        <div v-if="state.days.length" class="timeline-summary" aria-label="时间轴摘要">
+          <span><b>{{ timelineStats.days }}</b> 天</span>
+          <i aria-hidden="true" />
+          <span><b>{{ timelineStats.items }}</b> 个地点</span>
+          <i aria-hidden="true" />
+          <span :class="{ attention: timelineStats.attention > 0 }"><b>{{ timelineStats.attention }}</b> 条待关注</span>
+        </div>
+        <el-radio-group :model-value="viewMode" class="switch view-switch" aria-label="时间轴显示方式" @change="switchMode">
+          <el-radio-button value="list">列表</el-radio-button>
+          <el-radio-button value="map">地图</el-radio-button>
+        </el-radio-group>
+      </div>
+    </div>
 
     <!-- 地图：真实 /static-map，失败按场景降级 /demo SVG 或「地图暂不可用」 -->
     <template v-if="viewMode === 'map'">
       <div v-for="d in state.days" :key="d.dayNo" class="card map-box">
         <div class="map-day-head">
-          <b>Day {{ d.dayNo }}</b>
-          <span v-for="i in d.items" :key="i.itemId" class="poi-dot" @click="locate(d.dayNo, i.orderNo)">
-            {{ i.orderNo }}. {{ i.poiName }}
-          </span>
+          <div class="map-day-title">
+            <span class="day-number">Day {{ d.dayNo }}</span>
+            <span v-if="d.date" class="map-date">{{ d.date }} {{ weekOf(d.date) }}</span>
+          </div>
+          <div class="poi-list">
+            <button
+                v-for="i in d.items"
+                :key="i.itemId"
+                type="button"
+                class="poi-dot"
+                @click="locate(d.dayNo, i.orderNo)"
+            >
+              <span>{{ i.orderNo }}</span>{{ i.poiName }}
+            </button>
+          </div>
           <el-button
               v-if="mapDays[d.dayNo]?.status === 'fallback' || mapDays[d.dayNo]?.status === 'unavailable'"
               size="small"
@@ -240,35 +269,62 @@ watch(viewMode, (mode) => {
           v-else-if="mapDays[d.dayNo]?.status === 'unavailable'"
           description="地图暂不可用"
           :image-size="80"
-        />
+        >
+          <template #extra>
+            <p class="map-empty-tip">可以重试加载，或切回列表查看完整的行程信息。</p>
+          </template>
+        </el-empty>
+        <p v-if="mapDays[d.dayNo]?.status === 'ready'" class="map-caption">点击上方地点名称可回到列表并定位到对应行程项。</p>
       </div>
-      <el-empty v-if="!state.days.length" description="暂无报告数据，无法生成地图" />
+      <el-empty v-if="!state.days.length" description="暂无报告数据，无法生成地图">
+        <el-button type="primary" @click="router.push('/workspace/step2')">去步骤 2 校验</el-button>
+      </el-empty>
     </template>
 
     <template v-else>
       <div v-if="tripFindings.length" class="card trip-rules">
-        <b>行程级规则：</b>
+        <span class="rules-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 7h16M4 12h16M4 17h10" />
+          </svg>
+          行程级规则
+        </span>
         <el-tag v-for="(f, i) in tripFindings" :key="i" :type="LEVEL_TAG[f.level]" size="small" effect="dark">
           {{ f.ruleCode }} · {{ LEVEL_LABEL[f.level] }}
         </el-tag>
       </div>
 
-      <el-empty v-if="!state.days.length" description="暂无报告数据，请先完成步骤 2 的校验" />
+      <el-empty v-if="!state.days.length" description="暂无报告数据，请先完成步骤 2 的校验">
+        <el-button type="primary" @click="router.push('/workspace/step2')">去步骤 2 校验</el-button>
+      </el-empty>
 
       <div v-for="d in state.days" :key="d.dayNo" class="card day-card">
         <div class="day-head">
-          <span class="day-title">Day {{ d.dayNo }} · {{ d.date ?? '—' }} {{ weekOf(d.date) }}</span>
+          <div class="day-heading">
+            <span class="day-number">第 {{ d.dayNo }} 天</span>
+            <div class="day-heading-copy">
+              <span class="day-title">{{ d.date ?? '—' }} {{ weekOf(d.date) }}</span>
+              <span class="day-start">开始 {{ fmtClock(d.dayStartTime) }}</span>
+            </div>
+          </div>
           <span class="day-span">总跨度 {{ fmtSpan(d.daySpanMin) }}</span>
         </div>
 
         <div v-if="dayFindings(d.dayNo).length" class="day-rules">
-          日级规则：
+          <span class="rules-label">日级规则</span>
           <el-tag v-for="(f, i) in dayFindings(d.dayNo)" :key="i" :type="LEVEL_TAG[f.level]" size="small" effect="dark">
             {{ f.ruleCode }} · {{ LEVEL_LABEL[f.level] }}
           </el-tag>
           <span v-if="dayUnknownSummary(d.dayNo)" class="unknown-reason-inline">
             未知原因：{{ dayUnknownSummary(d.dayNo) }}
           </span>
+        </div>
+
+        <div class="mobile-scroll-hint" aria-hidden="true">
+          <span>左右滑动查看完整信息</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4" />
+          </svg>
         </div>
 
         <!-- key 里拼 highlight：el-table 的行 class 不会随 row-class-name 的输入变化重算，
@@ -279,22 +335,26 @@ watch(viewMode, (mode) => {
             :row-class-name="rowClassOf(d.dayNo)"
             size="small">
           <el-table-column prop="orderNo" label="#" width="50" />
-          <el-table-column prop="poiName" label="名称" min-width="140" />
-          <el-table-column label="起止时刻" width="120">
+          <el-table-column prop="poiName" label="名称" min-width="150">
             <template #default="{ row }">
-              {{ fmtClock(row.computedStartTime) }} ~ {{ fmtClock(row.computedEndTime) }}
+              <span class="poi-name">{{ row.poiName }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="通勤/声明" width="110">
+          <el-table-column label="起止时刻" width="128">
+            <template #default="{ row }">
+              <span class="clock-text">{{ fmtClock(row.computedStartTime) }} ~ {{ fmtClock(row.computedEndTime) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="通勤 / 声明" width="116">
             <template #default="{ row }">{{ row.commuteMin ?? '—' }} / {{ row.declaredCommuteMin ?? '—' }} 分</template>
           </el-table-column>
-          <el-table-column label="游览" width="80">
+          <el-table-column label="游览" width="84">
             <template #default="{ row }">{{ row.durationMin }} 分</template>
           </el-table-column>
           <el-table-column label="环境" width="80">
             <template #default="{ row }">{{ ENV_LABEL[row.environment ?? 'UNKNOWN'] }}</template>
           </el-table-column>
-          <el-table-column label="预约" width="110">
+          <el-table-column label="预约" width="118">
             <template #default="{ row }">
               <el-tag v-if="row.fixedBooking" type="danger" size="small">固定预约</el-tag>
               <span v-if="row.requestedStartTime">{{ row.requestedStartTime }}</span>
@@ -330,35 +390,420 @@ watch(viewMode, (mode) => {
         </el-table>
       </div>
 
-      <el-button class="clear-btn" size="small" @click="clearHighlight">清除高亮</el-button>
+      <div v-if="state.days.length" class="timeline-foot">
+        <span>共 {{ state.days.length }} 天 · {{ timelineStats.items }} 个地点</span>
+        <el-button class="clear-btn" size="small" :disabled="!state.highlight" @click="clearHighlight">清除高亮</el-button>
+      </div>
     </template>
   </div>
 </template>
 
 <style scoped>
-.step3 { max-width: 1100px; }
-.panel-head h1 { font-size: 20px; margin: 0; }
-.panel-head p { font-size: 13px; color: var(--color-info, #909399); margin: 4px 0 16px; }
-.switch { margin-bottom: 16px; }
-.card { background: #fff; border: 1px solid var(--el-border-color-lighter, #ebeef5); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
-.trip-rules { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.day-head { display: flex; justify-content: space-between; margin-bottom: 10px; }
-.day-title { font-weight: 600; color: #303133; }
-.day-span { color: var(--color-info, #909399); font-size: 13px; }
-.day-rules { margin-bottom: 10px; font-size: 13px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.rule-chip { cursor: pointer; margin-right: 4px; }
-.unknown-reason { font-size: 11px; color: #909399; line-height: 1.4; margin-top: 3px; }
-.unknown-reason-inline { font-size: 12px; color: #909399; }
-.map-retry { margin-left: auto; }
-.map-day-head { margin-bottom: 10px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-.poi-dot { background: var(--color-bg, #f5f7fa); padding: 4px 10px; border-radius: 12px; font-size: 13px; cursor: pointer; }
-.map-frame { position: relative; aspect-ratio: 800 / 560; width: 100%; }
-.map-frame img { width: 100%; height: 100%; display: block; object-fit: contain; background: #f5f7fa; }
-.map-fb-tag { position: absolute; right: 8px; top: 8px; }
-.map-skeleton { aspect-ratio: 800 / 560; }
-.map-failed { text-align: center; }
-:deep(.is-highlight) td { background: #ffe1a8 !important; }
-:deep(.is-highlight) td:first-child { box-shadow: inset 3px 0 0 #e6a23c; }
-:deep(.el-table th) { color: #303133; font-weight: 600; }
-:deep(.el-table td) { color: #303133; }
+.step3 {
+  width: 100%;
+}
+
+.view-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.timeline-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 13px;
+  color: var(--ink-500);
+  font-size: 12px;
+  background: rgba(255, 254, 251, 0.72);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.timeline-summary b {
+  color: var(--ink-800);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-summary i {
+  width: 1px;
+  height: 11px;
+  background: var(--line-strong);
+}
+
+.timeline-summary .attention,
+.timeline-summary .attention b {
+  color: var(--color-warn);
+}
+
+.view-switch {
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: var(--shadow-xs);
+}
+
+.view-switch :deep(.el-radio-button__inner) {
+  min-width: 64px;
+  padding: 7px 14px;
+  color: var(--ink-500);
+  font-size: 12.5px;
+  background: transparent;
+  border: 0;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+}
+
+.view-switch :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
+  color: #fff;
+  font-weight: 700;
+  background: var(--brand-600);
+  box-shadow: 0 4px 10px rgba(23, 107, 90, 0.22) !important;
+}
+
+.card {
+  padding: 20px 22px;
+  margin-bottom: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.trip-rules {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 13px 16px;
+}
+
+.rules-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 2px;
+  color: var(--ink-500);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rules-label svg {
+  width: 15px;
+  height: 15px;
+  color: var(--brand-600);
+}
+
+.day-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.day-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 17px 22px 14px;
+  background: linear-gradient(100deg, var(--brand-50), transparent 58%);
+}
+
+.day-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.day-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 10px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+  background: var(--brand-700);
+  border-radius: 9px;
+  white-space: nowrap;
+}
+
+.day-heading-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.day-title {
+  overflow: hidden;
+  color: var(--ink-800);
+  font-size: 14px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.day-start {
+  color: var(--ink-400);
+  font-size: 11.5px;
+}
+
+.day-span {
+  flex: none;
+  padding: 4px 10px;
+  color: var(--ink-500);
+  font-size: 12px;
+  font-weight: 650;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.day-rules {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 11px 22px;
+  margin-bottom: 0;
+  font-size: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.poi-name {
+  color: var(--ink-800);
+  font-weight: 650;
+}
+
+.clock-text {
+  color: var(--ink-700);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mobile-scroll-hint {
+  display: none;
+}
+
+.day-card :deep(.el-table) {
+  border-radius: 0;
+}
+
+.day-card :deep(.el-table th.el-table__cell) {
+  background: var(--surface-subtle);
+  border-radius: 0 !important;
+}
+
+.day-card :deep(.el-table td.el-table__cell),
+.day-card :deep(.el-table th.el-table__cell) {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.rule-chip {
+  cursor: pointer;
+  margin: 1px 4px 2px 0;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.rule-chip:hover {
+  filter: brightness(0.96);
+  transform: translateY(-1px);
+}
+
+.unknown-reason {
+  margin-top: 3px;
+  color: var(--ink-400);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.unknown-reason-inline {
+  color: var(--ink-400);
+  font-size: 11.5px;
+}
+
+.timeline-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 2px 0;
+}
+
+.timeline-foot > span {
+  color: var(--ink-400);
+  font-size: 12px;
+}
+
+.map-box {
+  overflow: hidden;
+}
+
+.map-day-head {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.map-day-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.map-date {
+  color: var(--ink-400);
+  font-size: 12px;
+}
+
+.poi-list {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 200px;
+}
+
+.poi-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px 4px 5px;
+  color: var(--ink-600);
+  font-size: 12px;
+  line-height: 1.45;
+  background: var(--surface-subtle);
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+.poi-dot span {
+  display: grid;
+  width: 19px;
+  height: 19px;
+  color: var(--brand-700);
+  font-size: 10px;
+  font-weight: 750;
+  background: var(--brand-50);
+  border-radius: 50%;
+  place-items: center;
+}
+
+.poi-dot:hover {
+  color: var(--brand-700);
+  background: var(--brand-50);
+  border-color: var(--brand-200);
+}
+
+.map-retry {
+  margin-left: auto;
+}
+
+.map-frame {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  aspect-ratio: 800 / 560;
+  background: var(--surface-muted);
+  border-radius: var(--radius-md);
+}
+
+.map-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.map-fb-tag {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.map-skeleton {
+  aspect-ratio: 800 / 560;
+}
+
+.map-empty-tip {
+  margin: 0;
+  color: var(--ink-400);
+  font-size: 12px;
+}
+
+.map-caption {
+  margin: 10px 0 0;
+  color: var(--ink-400);
+  font-size: 11.5px;
+}
+
+:deep(.is-highlight) td {
+  background: #fff4d9 !important;
+}
+
+:deep(.is-highlight) td:first-child {
+  box-shadow: inset 4px 0 0 var(--color-warn);
+}
+
+@media (max-width: 820px) {
+  .timeline-summary {
+    display: none;
+  }
+
+  .view-tools {
+    width: 100%;
+  }
+
+  .day-card {
+    overflow-x: auto;
+  }
+
+  .mobile-scroll-hint {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    padding: 8px 16px 0;
+    color: var(--ink-400);
+    font-size: 10.5px;
+  }
+
+  .mobile-scroll-hint svg {
+    width: 14px;
+    height: 14px;
+    color: var(--brand-500);
+  }
+
+  .day-head {
+    padding: 15px 16px 12px;
+  }
+
+  .day-rules {
+    padding: 10px 16px;
+  }
+
+  .day-card :deep(.el-table) {
+    min-width: 880px;
+  }
+
+  .map-box {
+    padding: 16px;
+  }
+}
 </style>
