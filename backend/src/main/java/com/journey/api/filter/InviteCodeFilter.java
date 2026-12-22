@@ -1,11 +1,13 @@
 package com.journey.api.filter;
 
 import com.journey.api.common.TraceIdContext;
+import com.journey.api.config.CorsConfig;
 import com.journey.api.error.ErrorCode;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -52,9 +54,17 @@ public class InviteCodeFilter extends OncePerRequestFilter {
     private static final String ADMIN_PREFIX = "/api/admin";
 
     private final String inviteCode;
+    private final CorsConfig corsConfig;
 
-    public InviteCodeFilter(@Value("${app.invite-code:}") String inviteCode) {
+    /** 测试兼容构造（不补 CORS 头）。 */
+    public InviteCodeFilter(String inviteCode) {
+        this(inviteCode, null);
+    }
+
+    @Autowired
+    public InviteCodeFilter(@Value("${app.invite-code:}") String inviteCode, CorsConfig corsConfig) {
         this.inviteCode = inviteCode;
+        this.corsConfig = corsConfig;
     }
 
     @Override
@@ -94,6 +104,9 @@ public class InviteCodeFilter extends OncePerRequestFilter {
         ErrorCode errorCode = provided == null || provided.isBlank()
                 ? ErrorCode.UNAUTHORIZED
                 : ErrorCode.FORBIDDEN;
+        if (corsConfig != null) {
+            corsConfig.applyErrorResponseHeaders(request, response);
+        }
         writeError(response, errorCode);
     }
 

@@ -122,8 +122,10 @@ class CorsContractIT {
 
     @Test
     void writeRequestStillNeedsInviteCodeDespiteCors() throws Exception {
-        // CORS 放行不等于免邀请码：预检过了，真实写请求仍要码
+        // CORS 放行不等于免邀请码：预检过了，真实写请求仍要码；
+        // 且过滤器的 401 响应也必须带 ACAO，否则浏览器把它当成网络错误而无法弹邀请码输入框
         mockMvc.perform(post("/api/trips").header("Origin", ALLOWED))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string("Access-Control-Allow-Origin", ALLOWED));
     }
 }

@@ -1,5 +1,6 @@
 package com.journey.api;
 
+import com.journey.api.config.CorsConfig;
 import com.journey.api.filter.InviteCodeFilter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
@@ -175,6 +176,28 @@ class InviteCodeFilterTest {
                 .doesNotContain(CODE);
         // 但必须带 traceId（统一错误体口径）
         assertThat(body).contains("\"traceId\"");
+    }
+
+    @Test
+    void errorResponseCarriesCorsHeadersForAllowedOrigin() throws Exception {
+        CorsConfig cors = new CorsConfig("http://localhost:5173,https://bvhskz.github.io");
+        InviteCodeFilter filter = new InviteCodeFilter(CODE, cors);
+
+        MockHttpServletRequest req = req("POST", "/api/trips");
+        req.addHeader("Origin", "https://bvhskz.github.io");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        filter.doFilter(req, res, chain);
+
+        assertThat(res.getStatus()).isEqualTo(401);
+        assertThat(res.getHeader("Access-Control-Allow-Origin"))
+                .isEqualTo("https://bvhskz.github.io");
+        assertThat(res.getHeader("Access-Control-Expose-Headers")).contains("X-Trace-Id");
+
+        MockHttpServletRequest bad = req("POST", "/api/trips");
+        bad.addHeader("Origin", "https://evil.example.com");
+        MockHttpServletResponse badRes = new MockHttpServletResponse();
+        filter.doFilter(bad, badRes, chain);
+        assertThat(badRes.getHeader("Access-Control-Allow-Origin")).isNull();
     }
 
     // ------------------------------------------------------------ 工具

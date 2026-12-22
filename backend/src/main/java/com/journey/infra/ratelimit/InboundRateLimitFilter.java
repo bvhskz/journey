@@ -1,5 +1,6 @@
 package com.journey.infra.ratelimit;
 
+import com.journey.api.config.CorsConfig;
 import com.journey.api.error.ErrorCode;
 import com.journey.application.RateLimitProperties;
 import jakarta.servlet.FilterChain;
@@ -9,6 +10,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -42,6 +44,7 @@ public class InboundRateLimitFilter extends OncePerRequestFilter {
     };
 
     private final RateLimitProperties properties;
+    private final CorsConfig corsConfig;
 
     /** 每 IP 的当前分钟计数；key = ip + "|" + minuteEpoch。 */
     private final Map<String, AtomicLong> perIp = new ConcurrentHashMap<>();
@@ -57,7 +60,14 @@ public class InboundRateLimitFilter extends OncePerRequestFilter {
      * 缺失时按默认值工作（限流仍然生效，只是配置不可覆盖）。
      */
     public InboundRateLimitFilter(ObjectProvider<RateLimitProperties> propertiesProvider) {
+        this(propertiesProvider, null);
+    }
+
+    @Autowired
+    public InboundRateLimitFilter(ObjectProvider<RateLimitProperties> propertiesProvider,
+                                 CorsConfig corsConfig) {
         this.properties = propertiesProvider.getIfAvailable(RateLimitProperties::new);
+        this.corsConfig = corsConfig;
     }
 
     @Override
@@ -81,7 +91,7 @@ public class InboundRateLimitFilter extends OncePerRequestFilter {
             }
         }
         if (globalCounter.incrementAndGet() > properties.getGlobalPerMinute()) {
-            reject(response, properties.getGlobalPerMinute(), "全局");
+            reject(request, response, properties.getGlobalPerMinute(), "全局");
             return;
         }
 
@@ -90,7 +100,7 @@ public class InboundRateLimitFilter extends OncePerRequestFilter {
         String key = ip + "|" + minute;
         long count = perIp.computeIfAbsent(key, k -> new AtomicLong()).incrementAndGet();
         if (count > properties.getIpPerMinute()) {
-            reject(response, properties.getIpPerMinute(), "IP");
+            reject(request, response, properties.getIpPerMinute(), "IP");
             return;
         }
         // 惰性清理上一分钟的键，避免无限增长
@@ -103,7 +113,8 @@ public class InboundRateLimitFilter extends OncePerRequestFilter {
     }
 
     /** 写 42901 响应，{@code Retry-After} 为距下一分钟开始的秒数。 */
-    private void reject(HttpServletResponse response, int limit, String scope) throws IOException {
+    private void reject(HttpServletRequest request, HttpServletResponse response,
+                        int limit, String scope) throws IOException {
         long now = Instant.now().getEpochSecond();
         long retryAfter = 60 - (now % 60);
         if (retryAfter <= 0) {
@@ -111,6 +122,9 @@ public class InboundRateLimitFilter extends OncePerRequestFilter {
         }
         log.warn("Inbound rate limit exceeded: scope={}, limit={}/min", scope, limit);
 
+        if (corsConfig != null) {
+            corsConfig.applyErrorResponseHeaders(request, response);
+        }
         response.setStatus(ErrorCode.TOO_MANY_REQUESTS.getHttpStatus().value());
         response.setHeader("Retry-After", String.valueOf(retryAfter));
         response.setContentType("application/json;charset=UTF-8");
