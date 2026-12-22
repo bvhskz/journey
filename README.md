@@ -195,7 +195,7 @@ traceId 透传、非法请求（405）与未知路径（404）的统一错误格
 
 ## 部署（GitHub Pages）
 
-前端静态站使用 GitHub Pages 托管：<https://bvhskz.github.io/journey/>，工作流 `.github/workflows/deploy-pages.yml` 在 `main` 更新前端后自动构建部署；后端仍在本机运行，通过 Cloudflare Quick Tunnel 提供 HTTPS API。
+前端静态站使用 GitHub Pages 托管：<https://bvhskz.github.io/journey/>，工作流 `.github/workflows/deploy-pages.yml` 在 `main` 更新前端后自动构建部署；后端仍在本机运行，通过 Cloudflare Quick Tunnel（或 OpenHole）提供 HTTPS API。
 
 - 前端运行时从 `frontend/public/config.js` 读取 `apiBaseUrl`（由工作流按仓库 Variable `JOURNEY_API_BASE_URL` 或 `workflow_dispatch` 输入写入，不写入源码/凭据）
 - 后端需设置 `CORS_ALLOWED_ORIGINS=https://bvhskz.github.io`（可逗号追加本地来源）

@@ -1,7 +1,10 @@
 param(
+  [ValidateSet("cloudflared", "openhole")]
+  [string]$Tunnel = "cloudflared",
   [int]$BackendPort = 8080,
   [string]$Repo = "bvhskz/journey",
   [string]$PagesUrl = "https://bvhskz.github.io/journey/",
+  [string]$Subdomain = "",
   [switch]$NoPagesUpdate
 )
 
@@ -16,8 +19,15 @@ function Test-Backend {
   }
 }
 
-if (-not (Get-Command cloudflared -ErrorAction SilentlyContinue)) {
-  Write-Host "cloudflared not found in PATH. Install it first." -ForegroundColor Red
+$cmd = Get-Command $Tunnel -ErrorAction SilentlyContinue
+if (-not $cmd) {
+  Write-Host "$Tunnel not found in PATH. Install it first." -ForegroundColor Red
+  if ($Tunnel -eq "openhole") {
+    Write-Host "  irm https://openhole.dev/install.ps1 | iex"
+    Write-Host "  (use OpenHole >= 0.1.2; latest is recommended)"
+  } else {
+    Write-Host "  https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/"
+  }
   exit 1
 }
 
@@ -31,12 +41,26 @@ if (-not (Test-Backend)) {
 }
 
 $stamp = Get-Date -Format "yyyyMMddHHmmss"
-$outLog = Join-Path $env:TEMP "journey-cloudflared-$stamp.out.log"
-$errLog = Join-Path $env:TEMP "journey-cloudflared-$stamp.err.log"
+$outLog = Join-Path $env:TEMP "journey-$Tunnel-$stamp.out.log"
+$errLog = Join-Path $env:TEMP "journey-$Tunnel-$stamp.err.log"
 
-Write-Host "Starting cloudflared quick tunnel -> http://localhost:$BackendPort ..."
-$proc = Start-Process -FilePath "cloudflared" `
-  -ArgumentList @("tunnel", "--url", "http://localhost:$BackendPort") `
+if ($Tunnel -eq "cloudflared") {
+  $tunnelArgs = @("tunnel", "--url", "http://localhost:$BackendPort")
+  $urlPattern = 'https://[a-z0-9-]+\.trycloudflare\.com'
+} else {
+  $tunnelArgs = @("$BackendPort", "--host", "127.0.0.1")
+  if ($Subdomain) {
+    $tunnelArgs += @("--subdomain", $Subdomain)
+  }
+  $urlPattern = 'https://[a-z0-9-]+\.ophl\.link'
+  if ($Subdomain) {
+    $urlPattern = 'https://' + [regex]::Escape($Subdomain) + '\.[a-z0-9.-]+'
+  }
+}
+
+Write-Host "Starting $Tunnel tunnel -> http://localhost:$BackendPort ..."
+$proc = Start-Process -FilePath $cmd.Source `
+  -ArgumentList $tunnelArgs `
   -PassThru -WindowStyle Hidden `
   -RedirectStandardOutput $outLog -RedirectStandardError $errLog
 
@@ -46,7 +70,7 @@ try {
     Start-Sleep -Milliseconds 500
     foreach ($log in @($errLog, $outLog)) {
       if (Test-Path $log) {
-        $match = Select-String -Path $log -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' -AllMatches |
+        $match = Select-String -Path $log -Pattern $urlPattern -AllMatches |
           Select-Object -First 1
         if ($match) {
           $tunnelUrl = $match.Matches[0].Value
@@ -56,13 +80,14 @@ try {
     }
     if ($tunnelUrl) { break }
     if ($proc.HasExited) {
-      Write-Host "cloudflared exited unexpectedly. Logs:" -ForegroundColor Red
+      Write-Host "$Tunnel exited unexpectedly. Logs:" -ForegroundColor Red
       if (Test-Path $errLog) { Get-Content $errLog -Tail 30 }
+      if (Test-Path $outLog) { Get-Content $outLog -Tail 30 }
       exit 1
     }
   }
   if (-not $tunnelUrl) {
-    throw "Failed to obtain trycloudflare.com URL within 20 seconds. Check $errLog"
+    throw "Failed to obtain tunnel URL within 20 seconds. Check $errLog and $outLog"
   }
 
   Write-Host "Tunnel URL: $tunnelUrl" -ForegroundColor Green
