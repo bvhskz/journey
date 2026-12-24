@@ -25,6 +25,11 @@ import BrandMark from './BrandMark.vue'
     <main class="report-main">
       <router-view />
     </main>
+
+    <footer class="app-footer no-print">
+      <span>智能行程助手 · 第十一组</span>
+      <span>课程项目，非商业用途</span>
+    </footer>
   </div>
 </template>
 
@@ -50,6 +55,19 @@ import BrandMark from './BrandMark.vue'
   .report-main {
     padding: 20px 14px 52px;
   }
+}
+
+.app-footer {
+  display: flex;
+  justify-content: center;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  width: 100%;
+  max-width: var(--content-max);
+  padding: 0 24px 22px;
+  margin: 0 auto;
+  color: var(--ink-500);
+  font-size: 12px;
 }
 
 @media print {

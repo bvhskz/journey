@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { verifyInviteCode, getInviteCode, hasInviteCode, setInviteCode } from '@/api/invite'
 
-function res(status: number, body: unknown = null) {
+function res(status: number, body: unknown = null, extraHeaders: Record<string, string> = {}) {
     return new Response(JSON.stringify(body), {
         status,
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...extraHeaders },
     })
 }
 
@@ -21,7 +21,7 @@ describe('verifyInviteCode', () => {
         const fetchMock = vi.fn().mockResolvedValue(res(200, { status: 0, data: {} }))
         vi.stubGlobal('fetch', fetchMock)
 
-        await expect(verifyInviteCode('good-code')).resolves.toBe(true)
+        await expect(verifyInviteCode('good-code')).resolves.toEqual({ ok: true, traceId: '' })
         expect(fetchMock).toHaveBeenCalledWith(
             '/api/admin/config',
             expect.objectContaining({ headers: { 'X-Invite-Code': 'good-code' } }),
@@ -29,19 +29,20 @@ describe('verifyInviteCode', () => {
         expect(getInviteCode()).toBe('good-code')
     })
 
-    it('401 无效：清会话并返回 false', async () => {
+    it('401 无效：清会话并返回 ok=false', async () => {
         setInviteCode('old')
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res(401, { status: 40101 })))
 
-        await expect(verifyInviteCode('bad')).resolves.toBe(false)
+        await expect(verifyInviteCode('bad')).resolves.toEqual({ ok: false, traceId: '' })
         expect(hasInviteCode()).toBe(false)
     })
 
-    it('403 无效：清会话并返回 false', async () => {
+    it('403 无效：清会话并返回 ok=false 与 traceId（供错误提示拼接）', async () => {
         setInviteCode('old')
-        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res(403, { status: 40301 })))
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+            res(403, { status: 40301, traceId: 'trace-403' }, { 'X-Trace-Id': 'trace-403' })))
 
-        await expect(verifyInviteCode('bad')).resolves.toBe(false)
+        await expect(verifyInviteCode('bad')).resolves.toEqual({ ok: false, traceId: 'trace-403' })
         expect(hasInviteCode()).toBe(false)
     })
 

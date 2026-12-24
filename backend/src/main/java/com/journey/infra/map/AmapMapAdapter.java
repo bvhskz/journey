@@ -627,7 +627,7 @@ public class AmapMapAdapter implements PoiSearchService, RouteProvider {
     }
 
     private static String text(JsonNode node) {
-        if (node == null || node.isNull()) {
+        if (node == null || node.isNull() || !node.isValueNode()) {
             return null;
         }
         String value = node.asString();

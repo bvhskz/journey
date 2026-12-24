@@ -24,13 +24,13 @@
   --color-primary-hover: var(--brand-500);
   --color-primary-dark: var(--brand-700);
   --color-primary-weak: var(--brand-50);
-  --color-pass: #39845a;
+  --color-pass: #2d6a48;
   --color-pass-weak: #edf7f0;
-  --color-warn: #bb772b;
+  --color-warn: #8a5718;
   --color-warn-weak: #fdf5e8;
-  --color-fail: #c65447;
+  --color-fail: #a83c32;
   --color-fail-weak: #fbefed;
-  --color-info: #6f817c;
+  --color-info: #52635e;
   --color-info-weak: #eff3f2;
   --color-na: #9aa7a3;
 
