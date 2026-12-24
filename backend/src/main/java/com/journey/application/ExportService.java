@@ -107,7 +107,13 @@ public class ExportService {
         int itemCount = days.stream().mapToInt(d -> itemsOf(d).size()).sum();
 
         html.append("<section>\n<h2>行程摘要</h2>\n<table class=\"kv\">\n");
-        kv(html, "目的地", String.valueOf(snap.getOrDefault("destinationCity", "-")));
+        Object destination = snap.get("destination");
+        if (destination == null || String.valueOf(destination).isBlank()) {
+            // 兼容旧快照/旧夹具中的 destinationCity 键
+            destination = snap.get("destinationCity");
+        }
+        kv(html, "目的地",
+                destination == null || String.valueOf(destination).isBlank() ? "-" : String.valueOf(destination));
         kv(html, "开始日期", String.valueOf(snap.getOrDefault("startDate", "-")));
         kv(html, "天数", days.size());
         kv(html, "项目数", itemCount);

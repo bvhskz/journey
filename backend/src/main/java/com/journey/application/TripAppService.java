@@ -39,6 +39,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * 行程应用服务：创建与查询。
@@ -63,6 +64,10 @@ public class TripAppService {
 
     /** 开始日期允许的最远天数：今天起 +90 天内。 */
     private static final int MAX_START_DATE_OFFSET_DAYS = 90;
+
+    /** 多城市/非法目的地分隔符：MVP 仅支持单城市。 */
+    private static final Pattern MULTI_CITY_SEPARATOR =
+            Pattern.compile("[、,，;；/|+＋&＆~～—–\\-\\s]+");
 
     /** 默认交通方式。 */
     private static final String DEFAULT_TRANSPORT_MODE = "TRANSIT";
@@ -294,6 +299,9 @@ public class TripAppService {
      * 业务约束判定，违反时抛 42201。
      */
     private void validateBusinessRules(TripCreateReq req) {
+        if (MULTI_CITY_SEPARATOR.matcher(req.destinationCity().trim()).find()) {
+            throw new BizException(ErrorCode.UNPROCESSABLE, "目的地仅支持单城市，请只填写一个城市");
+        }
         LocalDate today = LocalDate.now(clock);
         LocalDate startDate = req.startDate();
         if (startDate.isBefore(today)) {
