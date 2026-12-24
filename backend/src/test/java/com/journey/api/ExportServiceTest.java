@@ -189,6 +189,24 @@ class ExportServiceTest {
                 .contains("42");
     }
 
+    @Test
+    void rendersDestinationFromSnapshotDestinationKey() {
+        // 生产 inputSnapshot 使用 destination 键（旧快照/夹具才用 destinationCity）；TC-M9-05 回归
+        ReportDto report = new ReportDto(
+                7L, 1L, "1.0.0", "abc123", 88,
+                com.journey.domain.enums.RunStatus.NOT_CONVERGED, 0,
+                List.of(),
+                List.of(),
+                Map.of("destination", "深圳", "startDate", "2026-12-15", "pace", "STANDARD",
+                        "days", List.of(Map.of("dayNo", 1, "items", List.of()))),
+                Map.of(), Map.of());
+        when(reportAppService.getReport(any(), any())).thenReturn(report);
+
+        String html = service.renderHtml(1L, null, "print");
+
+        assertThat(html).contains("<tr><th>目的地</th><td>深圳</td></tr>");
+    }
+
     // ------------------------------------------------------------ fixture
 
     private static ReportDto sampleReport(List<RepairTraceDto> trace) {
