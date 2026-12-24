@@ -172,6 +172,24 @@ class AmapMapAdapterTest {
     }
 
     @Test
+    void searchPoiToleratesArrayValuedFieldsFromAmap() {
+        // 高德对部分关键词（如 番禺/化龙）返回 [] 数组字段；text() 不得因 ArrayNode.asString() 抛 500
+        responder = (hit, path, query) -> ok("""
+                "pois":[
+                  {"id":"B001","name":"番禺","province":[],"cityname":[],"adcode":[],
+                   "location":"113.3,22.9","type":[],"typecode":[],"address":[]}
+                ]""");
+
+        List<PoiCandidate> candidates = adapter("k").searchPoi(
+                new PoiSearchQuery("番禺", "广州", List.of(), null, null, 1, 3));
+
+        assertThat(candidates).hasSize(1);
+        assertThat(candidates.get(0).name()).isEqualTo("番禺");
+        assertThat(candidates.get(0).provinceName()).isNull();
+        assertThat(candidates.get(0).typecode()).isNull();
+    }
+
+    @Test
     void searchPoiNoMatchReturnsEmptyList() {
         responder = (hit, path, query) -> ok("\"pois\":[]");
         assertThat(adapter("k").searchPoi(new PoiSearchQuery("不存在", null, null, null, null, null, null))).isEmpty();

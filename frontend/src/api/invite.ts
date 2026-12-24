@@ -44,19 +44,32 @@ export function clearInviteCode(): void {
   notify()
 }
 
+/** 邀请码校验结果：ok + 后端 traceId（失败提示用，便于定位问题）。 */
+export interface InviteVerifyResult {
+  ok: boolean
+  traceId: string
+}
+
 // 校验邀请码：用 /api/admin/config（GET，需 X-Invite-Code）探测——200 有效 / 40101/40301 无效
 // 校验通过后才写入会话；网络/5xx 抛错且不写入，避免未验证会话被误标“已验证”
-export async function verifyInviteCode(code: string): Promise<boolean> {
+export async function verifyInviteCode(code: string): Promise<InviteVerifyResult> {
   const res = await fetch(apiUrl('/api/admin/config'), {
     headers: { 'X-Invite-Code': code },
   })
+  let traceId = res.headers.get('X-Trace-Id') || ''
+  if (!traceId && !res.ok) {
+    try {
+      const body = await res.json() as { traceId?: string }
+      traceId = body.traceId || ''
+    } catch { /* 非 JSON 响应忽略 */ }
+  }
   if (res.ok) {
     setInviteCode(code)
-    return true
+    return { ok: true, traceId }
   }
   if (res.status === 401 || res.status === 403) {
     clearInviteCode()
-    return false
+    return { ok: false, traceId }
   }
   throw new Error(`INVITE_VERIFY_HTTP_${res.status}`)
 }

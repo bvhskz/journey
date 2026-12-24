@@ -42,10 +42,12 @@ async function confirm() {
   submitting.value = true
   try {
     // 真校验：调 /api/admin/config 探测，无效码（40101）清会话并留在弹窗重输
-    const ok = await verifyInviteCode(code)
-    if (!ok) {
+    const result = await verifyInviteCode(code)
+    if (!result.ok) {
       input.value = ''
-      ElMessage.error('邀请码错误，请重新输入')
+      ElMessage.error(result.traceId
+        ? `邀请码错误，请重新输入（traceId: ${result.traceId}）`
+        : '邀请码错误，请重新输入')
       return
     }
     dialogVisible.value = false

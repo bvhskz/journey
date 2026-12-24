@@ -59,6 +59,11 @@ const tripSummary = computed(() => {
     <main class="app-main" :aria-label="currentTitle">
       <router-view />
     </main>
+
+    <footer class="app-footer">
+      <span>智能行程助手 · 第十一组</span>
+      <span>课程项目，非商业用途</span>
+    </footer>
   </div>
 </template>
 
@@ -140,5 +145,18 @@ const tripSummary = computed(() => {
   .app-main {
     padding: 18px 14px 52px;
   }
+}
+
+.app-footer {
+  display: flex;
+  justify-content: center;
+  gap: 8px 18px;
+  flex-wrap: wrap;
+  width: 100%;
+  max-width: var(--content-max);
+  padding: 0 24px 22px;
+  margin: 0 auto;
+  color: var(--ink-500);
+  font-size: 12px;
 }
 </style>
